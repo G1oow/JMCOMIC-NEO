@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>Direction C · 高效内容台 — 发现漫画 UI/UX 改版预览</title>
+<style>
+/* ============ 预览页外壳（不属于 APP） ============ */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#0D0F13;color:#E8E9ED;font-family:system-ui,-apple-system,'PingFang SC','HarmonyOS Sans SC','Segoe UI','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit}
+.page{max-width:1180px;margin:0 auto;padding:24px 20px 64px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pill-link,.tag{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid #2A2E36;color:#A9AFBA;text-decoration:none}
+.tag{color:#E8B25C;border-color:#3A3222}
+.hero-head{margin-top:22px}
+.eyebrow{font-size:11px;letter-spacing:.18em;color:#8FA8FF}
+.hero-head h1{margin:6px 0 8px;font-size:30px;letter-spacing:.01em}
+.hero-head p{margin:0;max-width:760px;color:#A9AFBA;font-size:14px}
+.switch{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.switch a{font-size:13px;padding:8px 14px;border-radius:999px;border:1px solid #2A2E36;color:#C7CCD6;text-decoration:none}
+.switch a.on{background:#E8E9ED;color:#14161A;border-color:#E8E9ED;font-weight:600}
+.stage{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:36px;align-items:start;margin-top:28px}
+@media (max-width:920px){.stage{grid-template-columns:1fr}}
+.phone{width:406px;height:860px;padding:8px;border-radius:56px;background:linear-gradient(180deg,#2C2F36,#131519);box-shadow:0 0 0 1px #3A3E46,0 34px 70px rgba(0,0,0,.55);margin:0 auto}
+.phone-cap{font-size:12px;color:#7E8590;text-align:center;margin:14px auto 0;max-width:390px}
+.panel{display:grid;gap:14px}
+.panel-card{background:#14171C;border:1px solid #232831;border-radius:18px;padding:16px 18px}
+.panel-card h2{margin:0 0 10px;font-size:13px;letter-spacing:.08em;color:#8FA8FF;font-weight:600}
+.flow{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.flow button{font-size:13px;padding:8px 12px;border-radius:10px;border:1px solid #2A303A;color:#C7CCD6;background:#191D24}
+.flow button.on{background:#E9EAEE;color:#14161A;border-color:#E9EAEE;font-weight:600}
+#notes h3{margin:0 0 6px;font-size:15px;color:#F1F2F5}
+#notes p{margin:10px 0 4px;font-size:12px;letter-spacing:.04em;color:#8FA8FF}
+#notes p:first-of-type{margin-top:6px}
+#notes ul{margin:0;padding-left:18px;font-size:13px;color:#A9AFBA}
+#notes li{margin:4px 0}
+.state-row{display:flex;flex-wrap:wrap;gap:8px}
+.state-row button{font-size:12px;padding:7px 12px;border-radius:999px;border:1px solid #2A303A;color:#C7CCD6}
+.state-row button.on{background:#E9EAEE;color:#14161A;border-color:#E9EAEE;font-weight:600}
+.hint{font-size:12px;color:#7E8590;margin:10px 0 0}
+footer.page-foot{margin-top:40px;font-size:12px;color:#6F7681;border-top:1px solid #232831;padding-top:16px}
+
+/* ============ 手机壳内的 APP（Direction C · 高效内容台） ============ */
+.screen{
+  --bg:#F3F4F6;--surface:#FFFFFF;--s2:#EEF0F3;--s3:#E2E5EA;
+  --ink:#111318;--ink2:#5B6270;--ink3:#8B92A0;--line:#E3E6EC;
+  --brand:#2F5BE0;--brand-soft:#E5EBFF;--brand-ink:#FFFFFF;
+  position:relative;width:390px;height:844px;border-radius:48px;overflow:hidden;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;text-align:left
+}
+.screen button{text-align:inherit}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.ic.f{fill:currentColor;stroke:none}
+.statusbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 30px;font-size:14px;font-weight:600;flex:none;position:relative;z-index:40}
+.sb-icons{display:flex;align-items:center;gap:5px}
+.sb-icons .ic{width:16px;height:16px;stroke-width:2}
+.view{position:absolute;inset:0;display:none;flex-direction:column;background:var(--bg)}
+.view.active{display:flex}
+.scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.homebar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#111318;opacity:.32;z-index:70;pointer-events:none}
+.screen[data-view='reader'] .homebar{background:#fff;opacity:.6}
+
+/* 通用部件 */
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink);flex:none}
+.icon-btn:active{background:var(--s3)}
+.cta{height:48px;border-radius:12px;background:var(--brand);color:var(--brand-ink);font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;width:100%}
+.cta:active{filter:brightness(.94)}
+.cta .ic{width:18px;height:18px}
+.cta.sm{height:38px;width:auto;padding:0 16px;font-size:13px;border-radius:10px}
+.ghost-btn{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 18px;font-size:14px;font-weight:600;color:var(--ink)}
+
+/* 封面占位（CSS 模拟，不是真实封面） */
+.cover{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#C9CDD4;flex:none}
+.cover .glyph{position:relative;z-index:1;font-weight:800;color:rgba(255,255,255,.94);letter-spacing:.06em;text-shadow:0 2px 14px rgba(0,0,0,.28)}
+.cover::before{content:'';position:absolute;inset:0;background:radial-gradient(120% 70% at 18% 8%,rgba(255,255,255,.34),transparent 58%),linear-gradient(180deg,transparent 58%,rgba(0,0,0,.28))}
+.p1{background:linear-gradient(155deg,#27456F,#7FA3C7)}
+.p2{background:linear-gradient(155deg,#6B3442,#D08C7C)}
+.p3{background:linear-gradient(155deg,#2F5946,#9BC3A4)}
+.p4{background:linear-gradient(155deg,#46336E,#B7A0DA)}
+.p5{background:linear-gradient(155deg,#7A4B1F,#E2B077)}
+.p6{background:linear-gradient(155deg,#1F5560,#8BC2C9)}
+.p7{background:linear-gradient(155deg,#5A5E66,#B9BEC8)}
+.p8{background:linear-gradient(155deg,#76324F,#E3A0B7)}
+.p9{background:linear-gradient(155deg,#23415C,#6E9AA8)}
+.p10{background:linear-gradient(155deg,#4A3B2C,#C4A57B)}
+.p11{background:linear-gradient(155deg,#2C2F4A,#8A90C9)}
+.p12{background:linear-gradient(155deg,#5B2F2F,#D48F7E)}
+
+/* 顶部栏与搜索 */
+.appbar{display:flex;align-items:center;justify-content:space-between;padding:2px 8px 4px 16px;flex:none}
+.appbar h2{margin:0;font-size:23px;font-weight:800;letter-spacing:.01em}
+.appbar .actions{display:flex;gap:2px}
+.search-row{display:flex;gap:8px;padding:0 16px 8px;flex:none}
+.field{flex:1;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13.5px;color:var(--ink3)}
+.field .ic{width:19px;height:19px;color:var(--ink2)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip2{flex:none;height:34px;padding:0 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;color:var(--ink2)}
+.chip2.on{background:var(--brand-soft);border-color:transparent;color:var(--brand);font-weight:700}
+.chips .icon-btn{width:34px;height:34px;flex:none}
+.chips .icon-btn .ic{width:19px;height:19px;color:var(--ink2)}
+
+/* 首页 */
+.sec{display:flex;align-items:baseline;justify-content:space-between;padding:14px 16px 8px}
+.sec h3{margin:0;font-size:15px;font-weight:800;letter-spacing:.01em}
+.sec h3 em{font-style:normal;font-weight:500;font-size:12px;color:var(--ink3);margin-left:6px;font-variant-numeric:tabular-nums}
+.sec button{font-size:12.5px;color:var(--ink3);display:flex;align-items:center;gap:1px}
+.sec button .ic{width:15px;height:15px}
+.resume{display:flex;align-items:center;gap:10px;margin:2px 16px 4px;padding:10px 12px;border-radius:14px;background:var(--brand-soft);width:calc(100% - 32px);text-align:left}
+.resume .cover{width:40px;height:52px;border-radius:8px}
+.resume .cover .glyph{font-size:16px}
+.r-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.r-txt strong{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-txt span{font-size:11.5px;color:var(--brand);opacity:.82;font-variant-numeric:tabular-nums}
+.rank-box{margin:0 16px;border-radius:16px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.rank-row{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+.rank-row:last-child{border-bottom:0}
+.rank-row:active{background:var(--s2)}
+.rank-row .rn{width:20px;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink3);text-align:center;flex:none}
+.rank-row.first .rn{color:var(--brand)}
+.rank-row .cover{width:36px;height:46px;border-radius:7px}
+.rank-row .cover .glyph{font-size:15px}
+.rk-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rk-txt strong{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-txt span{font-size:11px;color:var(--ink3)}
+.rk-meta{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums;flex:none}
+.list{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.lrow{display:flex;gap:12px;width:100%;padding:12px 16px;border-bottom:1px solid var(--line);text-align:left}
+.lrow:last-child{border-bottom:0}
+.lrow:active{background:var(--s2)}
+.lrow .cover{width:68px;height:92px;border-radius:8px}
+.lrow .cover .glyph{font-size:26px}
+.l-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-top:1px}
+.l-txt h4{margin:0;font-size:15px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l-sub{margin:0;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l-tags{display:flex;gap:6px;flex-wrap:wrap}
+.l-tags span{font-size:10.5px;line-height:1;padding:4px 7px;border-radius:6px;background:var(--s2);color:var(--ink2)}
+.l-meta{margin:0;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.end-note{text-align:center;font-size:12px;color:var(--ink3);padding:18px 0 6px}
+.home-pad{height:104px}
+
+/* 底部导航 */
+.tabbar{position:absolute;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px 26px;background:var(--surface);border-top:1px solid var(--line)}
+.tabbar[hidden]{display:none}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--ink3);padding-top:4px;min-height:52px}
+.tab-pill{width:56px;height:30px;border-radius:999px;display:grid;place-items:center}
+.tab .ic{width:22px;height:22px}
+.tab.on{color:var(--ink);font-weight:700}
+.tab.on .tab-pill{background:var(--brand-soft);color:var(--brand)}
+
+/* 详情 */
+.topbar2{display:flex;align-items:center;gap:4px;padding:2px 8px;flex:none}
+.topbar2 .t-title{flex:1;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d-wrap{padding:4px 16px 0}
+.d-head{display:flex;gap:14px}
+.d-head .cover{width:88px;height:118px;border-radius:10px;box-shadow:0 8px 20px rgba(17,19,24,.14)}
+.d-head .cover .glyph{font-size:34px}
+.d-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;padding-top:2px}
+.d-info h2{margin:0;font-size:20px;font-weight:800;line-height:1.25}
+.d-info p{margin:0;font-size:12.5px;color:var(--ink2)}
+.d-info .d-meta{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.d-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.d-tags span{font-size:11px;line-height:1;padding:4px 8px;border-radius:6px;background:var(--s2);color:var(--ink2)}
+.dtabs{display:flex;gap:24px;padding:10px 16px 0;margin-top:10px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:15;background:var(--bg)}
+.dtab{position:relative;height:42px;font-size:14px;color:var(--ink2)}
+.dtab.on{color:var(--ink);font-weight:700}
+.dtab.on::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:2px 2px 0 0;background:var(--brand)}
+.dpanel{display:none;padding:14px 16px 24px}
+.dpanel.active{display:block}
+.stat4{display:grid;grid-template-columns:repeat(4,1fr);padding:12px 0;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-align:center}
+.stat4 div{display:flex;flex-direction:column;gap:1px;position:relative}
+.stat4 div+div::before{content:'';position:absolute;left:0;top:3px;bottom:3px;width:1px;background:var(--line)}
+.stat4 b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat4 span{font-size:11px;color:var(--ink3)}
+.block-title{margin:16px 0 8px;font-size:14px;font-weight:800}
+.desc{margin:0;font-size:13px;color:var(--ink2);line-height:1.7}
+.desc.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rail{display:flex;gap:12px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.poster{flex:0 0 102px;display:flex;flex-direction:column;gap:5px;text-align:left}
+.poster .cover{aspect-ratio:3/4;border-radius:8px}
+.poster .cover .glyph{font-size:26px}
+.poster h4{margin:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.poster p{margin:0;font-size:11px;color:var(--ink3)}
+.chapters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cchip{height:40px;border-radius:8px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;color:var(--ink)}
+.cchip .ic{width:13px;height:13px}
+.cchip.read{background:var(--s2);color:var(--ink3);border-color:transparent}
+.cchip.now{border-color:var(--brand);color:var(--brand);font-weight:700;background:var(--brand-soft)}
+.ch-sort{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:var(--ink3)}
+.ch-sort button{display:flex;align-items:center;gap:2px;color:var(--ink3);font-size:12px}
+.ch-sort .ic{width:15px;height:15px}
+.comment{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.comment:last-child{border-bottom:0}
+.c-av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(150deg,#4A5A85,#8AA0C8);flex:none}
+.c-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.c-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.c-top strong{font-size:13px;font-weight:700}
+.c-top span{font-size:11px;color:var(--ink3)}
+.c-body p{margin:0;font-size:13px;color:var(--ink2);line-height:1.6}
+.c-actions{display:flex;gap:14px;font-size:11px;color:var(--ink3);margin-top:2px}
+.actionbar{flex:none;display:flex;align-items:center;gap:2px;padding:8px 12px 28px;background:var(--surface);border-top:1px solid var(--line);position:relative;z-index:30}
+.act{width:50px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--ink2)}
+.act .ic{width:21px;height:21px}
+.actionbar .cta{flex:1;margin-left:8px;width:auto;height:46px}
+
+/* 阅读器 */
+.view.reader{background:#0A0B0D;color:#fff}
+.view.reader .statusbar{position:absolute;top:0;left:0;right:0;color:#fff;z-index:60}
+.r-canvas{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:36px 14px;cursor:pointer}
+.r-page{position:relative;width:100%;max-width:330px;aspect-ratio:3/4.2;border-radius:4px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(160deg,#3B4B66,#96A8BE)}
+.r-page::before{content:'';position:absolute;inset:0;background:radial-gradient(110% 70% at 20% 10%,rgba(255,255,255,.3),transparent 60%),linear-gradient(180deg,transparent 60%,rgba(0,0,0,.35))}
+.r-page .glyph{position:relative;z-index:1;font-size:30px;font-weight:800;color:rgba(255,255,255,.92);letter-spacing:.08em}
+.r-page .r-tag{position:relative;z-index:1;font-size:12px;color:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.35);padding:4px 10px;border-radius:999px}
+.reader-chrome{position:absolute;inset:0;pointer-events:none;z-index:50;transition:opacity .18s ease}
+.view.reader.chrome-hidden .reader-chrome{opacity:0}
+.view.reader.chrome-hidden .reader-chrome *{pointer-events:none}
+.r-top{pointer-events:auto;position:absolute;left:0;right:0;top:0;padding:44px 8px 26px;display:flex;align-items:center;gap:4px;background:linear-gradient(180deg,rgba(0,0,0,.78),rgba(0,0,0,0))}
+.r-ic{color:#fff}
+.r-ic:active{background:rgba(255,255,255,.14)}
+.r-title{flex:1;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-bottom{pointer-events:auto;position:absolute;left:0;right:0;bottom:0;padding:30px 16px;background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0))}
+.r-progress{display:flex;align-items:center;gap:10px;font-size:12px;color:rgba(255,255,255,.8);font-variant-numeric:tabular-nums}
+.r-bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.24);overflow:hidden}
+.r-bar i{display:block;height:100%;background:#fff;border-radius:2px}
+.r-tools{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px}
+.r-tool{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:rgba(255,255,255,.88);padding:6px 0}
+.r-tool:active{opacity:.7}
+
+/* 书架 / 下载 */
+.folds{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 10px;scrollbar-width:none}
+.folds::-webkit-scrollbar{display:none}
+.fold{flex:none;height:34px;padding:0 14px;border-radius:10px;background:var(--surface);border:1px solid var(--line);font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.fold.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.fold.ghost{background:transparent;border-style:dashed;color:var(--ink3)}
+.fold .ic{width:15px;height:15px}
+.dl-row{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:center;width:100%;text-align:left}
+.dl-row:last-child{border-bottom:0}
+.dl-row .cover{width:44px;height:58px;border-radius:7px}
+.dl-row .cover .glyph{font-size:16px}
+.dl-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.dl-txt strong{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-txt span{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.pbar{height:4px;border-radius:2px;background:var(--s3);overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--brand);border-radius:2px}
+.dl-act{width:38px;height:38px;border-radius:50%;background:var(--s2);display:grid;place-items:center;color:var(--ink2);flex:none}
+.dl-act .ic{width:18px;height:18px}
+.done-tag{font-size:11px;font-weight:700;color:#1D7A4C;background:#E2F4EA;padding:4px 8px;border-radius:6px;flex:none}
+
+/* 我的 */
+.p-card{margin:4px 16px 0;padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.p-top{display:flex;align-items:center;gap:12px}
+.avatar{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;color:#fff;background:linear-gradient(150deg,#27456F,#7FA3C7);flex:none}
+.p-top .p-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.p-top strong{font-size:17px;font-weight:800}
+.p-top span{font-size:11.5px;color:var(--ink3)}
+.exp{height:5px;border-radius:3px;background:var(--s2);overflow:hidden}
+.exp i{display:block;height:100%;width:62%;border-radius:3px;background:var(--brand)}
+.p-stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
+.p-stats div{display:flex;flex-direction:column;gap:1px}
+.p-stats b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.p-stats span{font-size:11px;color:var(--ink3)}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 16px 0}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:11.5px;color:var(--ink2)}
+.quick .q-ic{width:34px;height:34px;border-radius:10px;background:var(--brand-soft);display:grid;place-items:center;color:var(--brand)}
+.quick .q-ic .ic{width:18px;height:18px}
+.group-title{margin:18px 20px 8px;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--ink3)}
+.group{margin:0 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;height:54px;padding:0 14px;width:100%;border-bottom:1px solid var(--line);text-align:left}
+.row:last-child{border-bottom:0}
+.row:active{background:var(--s2)}
+.row-ic{width:32px;height:32px;border-radius:9px;background:var(--s2);display:grid;place-items:center;color:var(--ink2);flex:none}
+.row-ic .ic{width:18px;height:18px}
+.row-t{flex:1;font-size:14.5px;font-weight:500}
+.row-trap{font-size:12px;color:var(--ink3)}
+.row .chev{width:18px;height:18px;color:var(--ink3)}
+.row.danger .row-t,.row.danger .row-ic{color:#C0392B}
+.row.danger .row-ic{background:#FBE6E2}
+
+/* 首页状态示例 */
+#view-home .home-state{display:none}
+.screen[data-state='loading'] #view-home .home-normal,
+.screen[data-state='empty'] #view-home .home-normal,
+.screen[data-state='error'] #view-home .home-normal{display:none}
+.screen[data-state='loading'] #view-home .st-loading{display:block}
+.screen[data-state='empty'] #view-home .st-empty{display:flex}
+.screen[data-state='error'] #view-home .st-error{display:flex}
+.st-loading{padding:0 16px 24px}
+.sk{background:linear-gradient(90deg,var(--s2) 25%,#F8F9FB 37%,var(--s2) 63%);background-size:400% 100%;animation:shim 1.3s ease infinite;border-radius:8px}
+@keyframes shim{0%{background-position:100% 0}100%{background-position:0 0}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+.sk-chips{display:flex;gap:8px;margin:4px 0 12px}
+.sk-chips i{display:block;width:56px;height:34px;border-radius:999px}
+.sk-resume{height:72px;border-radius:14px;margin-bottom:14px}
+.sk-line{height:12px;border-radius:6px;margin:10px 0}
+.sk-line.short{width:44%}
+.sk-row{display:flex;gap:12px;padding:12px 0}
+.sk-row .sk-c{width:68px;height:92px;border-radius:8px;flex:none}
+.sk-row .sk-b{flex:1;display:flex;flex-direction:column;gap:8px;padding-top:4px}
+.sk-row .sk-b i{display:block;height:11px;border-radius:5px}
+.sk-row .sk-b i:nth-child(1){width:62%;height:15px}
+.sk-row .sk-b i:nth-child(2){width:40%}
+.sk-row .sk-b i:nth-child(3){width:78%}
+.st-empty,.st-error{flex-direction:column;align-items:center;text-align:center;padding:82px 36px 0;gap:10px}
+.empty-art{width:104px;height:104px;border-radius:24px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink3);margin-bottom:4px}
+.empty-art .ic{width:44px;height:44px;stroke-width:1.5}
+.st-empty h3,.st-error h3{margin:0;font-size:17px;font-weight:800}
+.st-empty p,.st-error p{margin:0;font-size:13px;color:var(--ink3);line-height:1.6}
+.st-empty .ghost-btn{margin-top:8px}
+.err-icon{width:68px;height:68px;border-radius:50%;background:#FBE6E2;display:grid;place-items:center;color:#C0392B;margin-bottom:4px}
+.err-icon .ic{width:32px;height:32px}
+.st-error .cta{width:auto;margin-top:8px;padding:0 26px}
+</style>
+</head>
+<body>
+<svg width='0' height='0' style='position:absolute' aria-hidden='true'>
+  <symbol id='i-home' viewBox='0 0 24 24'><path d='M4 10.6 12 4.2l8 6.4V20a1 1 0 0 1-1 1h-4.4v-6.2H9.4V21H5a1 1 0 0 1-1-1z'/></symbol>
+  <symbol id='i-search' viewBox='0 0 24 24'><circle cx='11' cy='11' r='6.4'/><path d='m16 16 4.4 4.4'/></symbol>
+  <symbol id='i-bookmark' viewBox='0 0 24 24'><path d='M7 4.2h10a1 1 0 0 1 1 1V20.5l-6-4.2-6 4.2V5.2a1 1 0 0 1 1-1z'/></symbol>
+  <symbol id='i-download' viewBox='0 0 24 24'><path d='M12 4v11.2m0 0 4-4m-4 4-4-4M5 19.6h14'/></symbol>
+  <symbol id='i-user' viewBox='0 0 24 24'><circle cx='12' cy='8.4' r='3.6'/><path d='M4.6 20a7.4 7.4 0 0 1 14.8 0'/></symbol>
+  <symbol id='i-heart' viewBox='0 0 24 24'><path d='M12 19.8s-6.9-4.3-6.9-9.3a4 4 0 0 1 6.9-2.8 4 4 0 0 1 6.9 2.8c0 5-6.9 9.3-6.9 9.3z'/></symbol>
+  <symbol id='i-comment' viewBox='0 0 24 24'><path d='M4.2 6.2a2 2 0 0 1 2-2h11.6a2 2 0 0 1 2 2v7.4a2 2 0 0 1-2 2h-6.6l-4.7 3.8v-3.8h-.3a2 2 0 0 1-2-2z'/></symbol>
+  <symbol id='i-calendar' viewBox='0 0 24 24'><rect x='4' y='5.2' width='16' height='15' rx='2.2'/><path d='M4 9.8h16M8.4 3.4v3.2M15.6 3.4v3.2'/></symbol>
+  <symbol id='i-sort' viewBox='0 0 24 24'><path d='M8 5v14m0 0-3.2-3.2M8 19l3.2-3.2M16 19V5m0 0-3.2 3.2M16 5l3.2 3.2'/></symbol>
+  <symbol id='i-play' viewBox='0 0 24 24'><path d='M8.4 5.4v13.2L19 12z'/></symbol>
+  <symbol id='i-pause' viewBox='0 0 24 24'><path d='M9 5.5v13M15 5.5v13' stroke-width='2.6'/></symbol>
+  <symbol id='i-back' viewBox='0 0 24 24'><path d='M15 5.2 8 12l7 6.8'/></symbol>
+  <symbol id='i-chev' viewBox='0 0 24 24'><path d='m9 5.2 7 6.8-7 6.8'/></symbol>
+  <symbol id='i-list' viewBox='0 0 24 24'><path d='M8.4 6.6h11.6M8.4 12h11.6M8.4 17.4h11.6'/><circle cx='4.4' cy='6.6' r='1' fill='currentColor' stroke='none'/><circle cx='4.4' cy='12' r='1' fill='currentColor' stroke='none'/><circle cx='4.4' cy='17.4' r='1' fill='currentColor' stroke='none'/></symbol>
+  <symbol id='i-signal' viewBox='0 0 24 24'><path d='M4 19v-3.4M9.3 19v-7M14.6 19V9.4M20 19V5.6'/></symbol>
+  <symbol id='i-wifi' viewBox='0 0 24 24'><path d='M3.6 9.6a12 12 0 0 1 16.8 0M6.6 13a7.8 7.8 0 0 1 10.8 0M9.6 16.2a3.4 3.4 0 0 1 4.8 0'/><circle cx='12' cy='19.2' r='.9' fill='currentColor' stroke='none'/></symbol>
+  <symbol id='i-battery' viewBox='0 0 24 24'><rect x='2.6' y='8' width='16.4' height='8' rx='2.2'/><path d='M21.4 10.6v2.8' stroke-width='2.4'/></symbol>
+  <symbol id='i-wifi-off' viewBox='0 0 24 24'><path d='M4 4l16 16M9.6 16.2a3.4 3.4 0 0 1 4.8 0M6.6 13a7.8 7.8 0 0 1 4-2.1M3.6 9.6a12 12 0 0 1 5.4-3M14.4 7a12 12 0 0 1 6 2.6'/><circle cx='12' cy='19.2' r='.9' fill='currentColor' stroke='none'/></symbol>
+  <symbol id='i-plus' viewBox='0 0 24 24'><path d='M12 5v14M5 12h14'/></symbol>
+  <symbol id='i-settings' viewBox='0 0 24 24'><path d='M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5'/><circle cx='15' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='13' cy='17' r='2'/></symbol>
+  <symbol id='i-history' viewBox='0 0 24 24'><path d='M4.6 12a7.4 7.4 0 1 0 2.2-5.2L4.6 8.8'/><path d='M4.6 4.8v4h4M12 8.4V12l2.6 1.6'/></symbol>
+  <symbol id='i-check' viewBox='0 0 24 24'><path d='m5.4 12.4 4.2 4.2 9-9.2'/></symbol>
+  <symbol id='i-logout' viewBox='0 0 24 24'><path d='M14 4.4h4.2a1.4 1.4 0 0 1 1.4 1.4v12.4a1.4 1.4 0 0 1-1.4 1.4H14M9.6 8.2 5.6 12l4 3.8M5.8 12h9.4'/></symbol>
+  <symbol id='i-filter' viewBox='0 0 24 24'><path d='M4 6.4h16M7 12h10M10 17.6h4'/></symbol>
+  <symbol id='i-info' viewBox='0 0 24 24'><circle cx='12' cy='12' r='8.4'/><path d='M12 11v5.4M12 7.8v.4'/></symbol>
+</svg>
+
+<div class='page'>
+  <header class='topline'>
+    <a class='pill-link' href='index.html'>← 返回方向对比</a>
+    <span class='tag'>模拟数据 · 静态原型 · 封面为 CSS 占位</span>
+  </header>
+
+  <section class='hero-head'>
+    <div class='eyebrow'>DIRECTION C</div>
+    <h1>高效内容台</h1>
+    <p>把「翻得完、看得清」放在第一位：冷灰底、靛蓝强调色，首页默认单列列表行并排开 阅读 / 喜欢 / 评论 三组数据，卡片封面只占 68dp 宽；详情页把 详情 / 话数 / 评论 收进页内分段 Tab，底部固定 4 个操作 + 主按钮。</p>
+    <nav class='switch' aria-label='方向切换'>
+      <a href='direction-a.html'>A · 刊物式书架</a>
+      <a href='direction-b.html'>B · 沉浸式深色流</a>
+      <a class='on' href='direction-c.html'>C · 高效内容台</a>
+    </nav>
+  </section>
+
+  <main class='stage'>
+    <div class='phone-col'>
+      <div class='phone'>
+        <div class='screen' id='screen' data-state='normal' data-view='home'>
+
+          <!-- 首页 -->
+          <section class='view active' id='view-home'>
+            <div class='statusbar'><span>9:41</span><span class='sb-icons'><svg class='ic'><use href='#i-signal'/></svg><svg class='ic'><use href='#i-wifi'/></svg><svg class='ic'><use href='#i-battery'/></svg></span></div>
+            <div class='scroll'>
+              <div class='home-normal'>
+                <div class='appbar'>
+                  <h2>首页</h2>
+                  <div class='actions'>
+                    <button class='icon-btn' aria-label='签到' data-goto='profile'><svg class='ic'><use href='#i-calendar'/></svg></button>
+                    <button class='icon-btn' aria-label='下载中心' data-goto='download'><svg class='ic'><use href='#i-download'/></svg></button>
+                  </div>
+                </div>
+                <div class='search-row'>
+                  <button class='field' aria-label='搜索作品、作者或标签'><svg class='ic'><use href='#i-search'/></svg><span>搜索作品、作者或标签</span></button>
+                  <button class='icon-btn' aria-label='筛选'><svg class='ic'><use href='#i-filter'/></svg></button>
+                </div>
+                <div style='position:sticky;top:0;z-index:20;background:var(--bg);padding-top:2px'>
+                  <div class='chips' role='tablist' aria-label='首页分类'>
+                    <button class='chip2 on' role='tab' aria-selected='true'>推荐</button>
+                    <button class='chip2' role='tab' aria-selected='false'>人气</button>
+                    <button class='chip2' role='tab' aria-selected='false'>最新</button>
+                    <button class='chip2' role='tab' aria-selected='false'>同人</button>
+                    <button class='chip2' role='tab' aria-selected='false'>单本</button>
+                    <button class='chip2' role='tab' aria-selected='false'>短篇</button>
+                    <button class='chip2' role='tab' aria-selected='false'>韩漫</button>
+                    <button class='icon-btn' aria-label='分类排序'><svg class='ic'><use href='#i-sort'/></svg></button>
+                  </div>
+                </div>
+
+                <div class='resume'>
+                  <span class='cover p1'><span class='glyph'>海</span></span>
+                  <span class='r-txt'><strong>继续阅读 · 深海图书馆</strong><span>第 12 话 · 共 128 话</span></span>
+                  <button class='cta sm' data-goto='reader'>继续</button>
+                </div>
+
+                <div class='sec'><h3>今日热门</h3><button>完整榜单<svg class='ic'><use href='#i-chev'/></svg></button></div>
+                <div class='rank-box'>
+                  <button class='rank-row first' data-goto='detail'><span class='rn'>1</span><span class='cover p1'><span class='glyph'>海</span></span><span class='rk-txt'><strong>深海图书馆</strong><span>阿澈 · 短篇</span></span><span class='rk-meta'>12.4万</span></button>
+                  <button class='rank-row' data-goto='detail'><span class='rn'>2</span><span class='cover p2'><span class='glyph'>夏</span></span><span class='rk-txt'><strong>夏日回声</strong><span>青野 · 日常</span></span><span class='rk-meta'>24.8万</span></button>
+                  <button class='rank-row' data-goto='detail'><span class='rn'>3</span><span class='cover p4'><span class='glyph'>星</span></span><span class='rk-txt'><strong>星轨之下</strong><span>观星者 · 科幻</span></span><span class='rk-meta'>18.3万</span></button>
+                </div>
+
+                <div class='sec'><h3>全部漫画<em>共 128 部</em></h3><button>筛选<svg class='ic'><use href='#i-filter'/></svg></button></div>
+                <div class='list'>
+                  <button class='lrow' data-goto='detail'>
+                    <span class='cover p2'><span class='glyph'>夏</span></span>
+                    <span class='l-txt'>
+                      <h4>夏日回声</h4>
+                      <p class='l-sub'>青野 · 日常</p>
+                      <span class='l-tags'><span>日常</span><span>青春</span></span>
+                      <p class='l-meta'>阅读 24.8万 · 喜欢 12,035 · 评论 412</p>
+                    </span>
+                  </button>
+                  <button class='lrow' data-goto='detail'>
+                    <span class='cover p4'><span class='glyph'>星</span></span>
+                    <span class='l-txt'>
+                      <h4>星轨之下</h4>
+                      <p class='l-sub'>观星者 · 科幻</p>
+                      <span class='l-tags'><span>科幻</span><span>连载</span></span>
+                      <p class='l-meta'>阅读 18.3万 · 喜欢 9,120 · 评论 233</p>
+                    </span>
+                  </button>
+                  <button class='lrow' data-goto='detail'>
+                    <span class='cover p9'><span class='glyph'>夜</span></span>
+                    <span class='l-txt'>
+                      <h4>午夜出租车</h4>
+                      <p class='l-sub'>老猫 · 悬疑</p>
+                      <span class='l-tags'><span>悬疑</span><span>都市</span></span>
+                      <p class='l-meta'>阅读 11.2万 · 喜欢 6,315 · 评论 147</p>
+                    </span>
+                  </button>
+                  <button class='lrow' data-goto='detail'>
+                    <span class='cover p11'><span class='glyph'>机</span></span>
+                    <span class='l-txt'>
+                      <h4>机械之心</h4>
+                      <p class='l-sub'>北屿 · 科幻</p>
+                      <span class='l-tags'><span>科幻</span><span>单本</span></span>
+                      <p class='l-meta'>阅读 9.6万 · 喜欢 5,402 · 评论 88</p>
+                    </span>
+                  </button>
+                  <button class='lrow' data-goto='detail'>
+                    <span class='cover p5'><span class='glyph'>雾</span></span>
+                    <span class='l-txt'>
+                      <h4>雾巷咖啡馆</h4>
+                      <p class='l-sub'>南柚 · 治愈</p>
+                      <span class='l-tags'><span>治愈</span><span>日常</span></span>
+                      <p class='l-meta'>阅读 7.2万 · 喜欢 3,180 · 评论 54</p>
+                    </span>
+                  </button>
+                  <button class='lrow' data-goto='detail'>
+                    <span class='cover p3'><span class='glyph'>山</span></span>
+                    <span class='l-txt'>
+                      <h4>山海食肆</h4>
+                      <p class='l-sub'>圆子 · 治愈</p>
+                      <span class='l-tags'><span>治愈</span><span>美食</span></span>
+                      <p class='l-meta'>阅读 9.0万 · 喜欢 4,560 · 评论 91</p>
+                    </span>
+                  </button>
+                </div>
+                <div class='end-note'>— 已经到底了 · 上滑加载更多 —</div>
+                <div class='home-pad'></div>
+              </div>
+
+              <!-- 状态：加载中 -->
+              <div class='home-state st-loading' aria-label='首页加载中骨架屏'>
+                <div class='sk-chips'><i class='sk'></i><i class='sk'></i><i class='sk'></i><i class='sk'></i><i class='sk'></i></div>
+                <div class='sk sk-resume'></div>
+                <div class='sk-line short'></div>
+                <div class='sk-row'><div class='sk sk-c'></div><div class='sk-b'><i class='sk'></i><i class='sk'></i><i class='sk'></i></div></div>
+                <div class='sk-row'><div class='sk sk-c'></div><div class='sk-b'><i class='sk'></i><i class='sk'></i><i class='sk'></i></div></div>
+                <div class='sk-row'><div class='sk sk-c'></div><div class='sk-b'><i class='sk'></i><i class='sk'></i><i class='sk'></i></div></div>
+              </div>
+              <!-- 状态：空数据 -->
+              <div class='home-state st-empty' aria-label='首页空状态'>
+                <div class='empty-art'><svg class='ic'><use href='#i-bookmark'/></svg></div>
+                <h3>当前分类暂无漫画</h3>
+                <p>内容可能被屏蔽标签全部过滤，可到设置里调整过滤条件。</p>
+                <button class='ghost-btn' data-goto='profile'>去设置看看</button>
+              </div>
+              <!-- 状态：加载失败 -->
+              <div class='home-state st-error' aria-label='首页加载失败'>
+                <div class='err-icon'><svg class='ic'><use href='#i-wifi-off'/></svg></div>
+                <h3>首页加载失败</h3>
+                <p>网络好像开小差了，请检查连接后重试。</p>
+                <button class='cta' data-state-btn='normal'>重新加载</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 详情 -->
+          <section class='view' id='view-detail'>
+            <div class='statusbar'><span>9:41</span><span class='sb-icons'><svg class='ic'><use href='#i-signal'/></svg><svg class='ic'><use href='#i-wifi'/></svg><svg class='ic'><use href='#i-battery'/></svg></span></div>
+            <div class='topbar2'>
+              <button class='icon-btn' aria-label='返回' data-goto='home'><svg class='ic'><use href='#i-back'/></svg></button>
+              <span class='t-title'>深海图书馆</span>
+              <button class='icon-btn' aria-label='收藏'><svg class='ic'><use href='#i-bookmark'/></svg></button>
+            </div>
+            <div class='scroll'>
+              <div class='d-wrap'>
+                <div class='d-head'>
+                  <span class='cover p1'><span class='glyph'>海</span></span>
+                  <div class='d-info'>
+                    <h2>深海图书馆</h2>
+                    <p>阿澈 · 短篇</p>
+                    <span class='d-meta'>共 128 话 · 阅读 12.4 万</span>
+                    <div class='d-tags'><span>悬疑</span><span>短篇</span><span>日常</span><span>+5</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class='dtabs' role='tablist' aria-label='详情分段'>
+                <button class='dtab on' data-dtab='detail' role='tab' aria-selected='true'>详情</button>
+                <button class='dtab' data-dtab='chapters' role='tab' aria-selected='false'>话数 128</button>
+                <button class='dtab' data-dtab='comments' role='tab' aria-selected='false'>评论 132</button>
+              </div>
+
+              <div class='dpanel active' id='dpanel-detail'>
+                <div class='stat4'>
+                  <div><b>12.4万</b><span>阅读</span></div>
+                  <div><b>8,214</b><span>喜欢</span></div>
+                  <div><b>132</b><span>评论</span></div>
+                  <div><b>128</b><span>话数</span></div>
+                </div>
+                <div class='block-title'>简介</div>
+                <p class='desc clamp'>小镇尽头的旧图书馆只在涨潮时开门。管理员说，每一本被海水泡过的书，都会记下一位读者的名字……</p>
+                <div class='block-title'>相关推荐</div>
+                <div class='rail'>
+                  <button class='poster' data-goto='detail'><span class='cover p12'><span class='glyph'>潮</span></span><h4>潮汐来信</h4><p>阿澈</p></button>
+                  <button class='poster' data-goto='detail'><span class='cover p9'><span class='glyph'>夜</span></span><h4>午夜出租车</h4><p>老猫</p></button>
+                  <button class='poster' data-goto='detail'><span class='cover p7'><span class='glyph'>页</span></span><h4>纸页之间</h4><p>牧野</p></button>
+                </div>
+              </div>
+
+              <div class='dpanel' id='dpanel-chapters'>
+                <div class='ch-sort'><span>共 128 话 · 已读 11 话</span><button>倒序<svg class='ic'><use href='#i-sort'/></svg></button></div>
+                <div class='chapters'>
+                  <button class='cchip read' data-goto='reader'><svg class='ic'><use href='#i-check'/></svg>第 1 话</button>
+                  <button class='cchip read' data-goto='reader'><svg class='ic'><use href='#i-check'/></svg>第 2 话</button>
+                  <button class='cchip read' data-goto='reader'><svg class='ic'><use href='#i-check'/></svg>第 3 话</button>
+                  <button class='cchip' data-goto='reader'>第 4 话</button>
+                  <button class='cchip' data-goto='reader'>第 5 话</button>
+                  <button class='cchip' data-goto='reader'>第 6 话</button>
+                  <button class='cchip now' data-goto='reader'><svg class='ic'><use href='#i-play'/></svg>第 12 话</button>
+                  <button class='cchip' data-goto='reader'>第 13 话</button>
+                  <button class='cchip' data-goto='reader'>第 14 话</button>
+                  <button class='cchip' style='grid-column:1 / -1' data-goto='detail'>全部 128 话<svg class='ic'><use href='#i-chev'/></svg></button>
+                </div>
+              </div>
+
+              <div class='dpanel' id='dpanel-comments'>
+                <div class='comment'>
+                  <span class='c-av'>遥</span>
+                  <div class='c-body'>
+                    <div class='c-top'><strong>阿遥</strong><span>2 小时前</span></div>
+                    <p>开头那句「只在涨潮时开门」就把我留住了，分镜节奏很舒服。</p>
+                    <div class='c-actions'><span>赞 128</span><span>回复</span></div>
+                  </div>
+                </div>
+                <div class='comment'>
+                  <span class='c-av' style='background:linear-gradient(150deg,#6B3442,#D08C7C)'>松</span>
+                  <div class='c-body'>
+                    <div class='c-top'><strong>松果</strong><span>昨天</span></div>
+                    <p>第 12 话的反转没想到，作者埋线真细。</p>
+                    <div class='c-actions'><span>赞 64</span><span>回复</span></div>
+                  </div>
+                </div>
+                <div class='comment'>
+                  <span class='c-av' style='background:linear-gradient(150deg,#2F5946,#9BC3A4)'>夜</span>
+                  <div class='c-body'>
+                    <div class='c-top'><strong>夜航船</strong><span>3 天前</span></div>
+                    <p>画风干净，适合半夜慢慢翻。</p>
+                    <div class='c-actions'><span>赞 21</span><span>回复</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <footer class='actionbar'>
+              <button class='act' aria-label='喜欢'><svg class='ic'><use href='#i-heart'/></svg><span>喜欢</span></button>
+              <button class='act' aria-label='收藏'><svg class='ic'><use href='#i-bookmark'/></svg><span>收藏</span></button>
+              <button class='act' aria-label='下载' data-goto='download'><svg class='ic'><use href='#i-download'/></svg><span>下载</span></button>
+              <button class='act' aria-label='评论' data-dtab-jump='comments'><svg class='ic'><use href='#i-comment'/></svg><span>评论</span></button>
+              <button class='cta' data-goto='reader'>继续阅读</button>
+            </footer>
+          </section>
+
+
+          <!-- 阅读器 -->
+          <section class='view reader' id='view-reader'>
+            <div class='statusbar'><span>9:41</span><span class='sb-icons'><svg class='ic'><use href='#i-signal'/></svg><svg class='ic'><use href='#i-wifi'/></svg><svg class='ic'><use href='#i-battery'/></svg></span></div>
+            <div class='r-canvas' role='button' aria-label='单击呼出或隐藏工具栏'>
+              <span class='r-page'><span class='glyph'>第 12 话</span><span class='r-tag'>模拟漫画页 · CSS 占位</span></span>
+            </div>
+            <div class='reader-chrome'>
+              <header class='r-top'>
+                <button class='icon-btn r-ic' aria-label='返回详情' data-goto='detail'><svg class='ic'><use href='#i-back'/></svg></button>
+                <div class='r-title'>第 12 话 · 深海图书馆</div>
+                <button class='icon-btn r-ic' aria-label='目录' data-goto='detail'><svg class='ic'><use href='#i-list'/></svg></button>
+              </header>
+              <footer class='r-bottom'>
+                <div class='r-progress'><span>12 / 24</span><div class='r-bar'><i style='width:50%'></i></div><span>50%</span></div>
+                <div class='r-tools'>
+                  <button class='r-tool' aria-label='上一话'><svg class='ic'><use href='#i-back'/></svg><span>上一话</span></button>
+                  <button class='r-tool' aria-label='目录' data-goto='detail'><svg class='ic'><use href='#i-list'/></svg><span>目录</span></button>
+                  <button class='r-tool' aria-label='设置'><svg class='ic'><use href='#i-settings'/></svg><span>设置</span></button>
+                  <button class='r-tool' aria-label='下一话'><svg class='ic'><use href='#i-chev'/></svg><span>下一话</span></button>
+                </div>
+              </footer>
+            </div>
+          </section>
+
+          <!-- 书架 -->
+          <section class='view' id='view-shelf'>
+            <div class='statusbar'><span>9:41</span><span class='sb-icons'><svg class='ic'><use href='#i-signal'/></svg><svg class='ic'><use href='#i-wifi'/></svg><svg class='ic'><use href='#i-battery'/></svg></span></div>
+            <div class='appbar'><h2>书架</h2><div class='actions'><button class='icon-btn' aria-label='多选编辑'><svg class='ic'><use href='#i-list'/></svg></button></div></div>
+            <div class='scroll'>
+              <div class='folds' role='tablist' aria-label='收藏夹'>
+                <button class='fold on' role='tab' aria-selected='true'>全部 86</button>
+                <button class='fold' role='tab' aria-selected='false'>追更</button>
+                <button class='fold' role='tab' aria-selected='false'>画集</button>
+                <button class='fold ghost' aria-label='新建收藏夹'><svg class='ic'><use href='#i-plus'/></svg>新建</button>
+              </div>
+              <div class='list'>
+                <button class='lrow' data-goto='detail'>
+                  <span class='cover p4'><span class='glyph'>星</span></span>
+                  <span class='l-txt'><h4>星轨之下</h4><p class='l-sub'>观星者 · 科幻</p><span class='l-tags'><span>科幻</span><span>连载</span></span><p class='l-meta'>阅读 18.3万 · 喜欢 9,120</p></span>
+                </button>
+                <button class='lrow' data-goto='detail'>
+                  <span class='cover p2'><span class='glyph'>夏</span></span>
+                  <span class='l-txt'><h4>夏日回声</h4><p class='l-sub'>青野 · 日常</p><span class='l-tags'><span>日常</span><span>青春</span></span><p class='l-meta'>阅读 24.8万 · 喜欢 12,035</p></span>
+                </button>
+                <button class='lrow' data-goto='detail'>
+                  <span class='cover p1'><span class='glyph'>海</span></span>
+                  <span class='l-txt'><h4>深海图书馆</h4><p class='l-sub'>阿澈 · 短篇</p><span class='l-tags'><span>悬疑</span><span>短篇</span></span><p class='l-meta'>阅读 12.4万 · 喜欢 8,214</p></span>
+                </button>
+                <button class='lrow' data-goto='detail'>
+                  <span class='cover p9'><span class='glyph'>夜</span></span>
+                  <span class='l-txt'><h4>午夜出租车</h4><p class='l-sub'>老猫 · 悬疑</p><span class='l-tags'><span>悬疑</span><span>都市</span></span><p class='l-meta'>阅读 11.2万 · 喜欢 6,315</p></span>
+                </button>
+                <button class='lrow' data-goto='detail'>
+                  <span class='cover p6'><span class='glyph'>零</span></span>
+                  <span class='l-txt'><h4>零号观测站</h4><p class='l-sub'>鹤川 · 科幻</p><span class='l-tags'><span>科幻</span><span>3D</span></span><p class='l-meta'>阅读 8.8万 · 喜欢 4,077</p></span>
+                </button>
+                <button class='lrow' data-goto='detail'>
+                  <span class='cover p8'><span class='glyph'>楂</span></span>
+                  <span class='l-txt'><h4>山楂树梢</h4><p class='l-sub'>小满 · 青春</p><span class='l-tags'><span>青春</span><span>日常</span></span><p class='l-meta'>阅读 5.4万 · 喜欢 2,206</p></span>
+                </button>
+              </div>
+              <div class='home-pad'></div>
+            </div>
+          </section>
+
+          <!-- 下载 -->
+          <section class='view' id='view-download'>
+            <div class='statusbar'><span>9:41</span><span class='sb-icons'><svg class='ic'><use href='#i-signal'/></svg><svg class='ic'><use href='#i-wifi'/></svg><svg class='ic'><use href='#i-battery'/></svg></span></div>
+            <div class='appbar'><h2>下载</h2><div class='actions'><button class='icon-btn' aria-label='批量管理'><svg class='ic'><use href='#i-list'/></svg></button></div></div>
+            <div class='chips' role='tablist' aria-label='下载筛选'>
+              <button class='chip2 on' role='tab' aria-selected='true'>全部 12</button>
+              <button class='chip2' role='tab' aria-selected='false'>进行中 2</button>
+              <button class='chip2' role='tab' aria-selected='false'>已完成 10</button>
+            </div>
+            <div class='scroll'>
+              <div class='list'>
+                <button class='dl-row'>
+                  <span class='cover p1'><span class='glyph'>海</span></span>
+                  <span class='dl-txt'><strong>深海图书馆</strong><span>第 1–24 话 · 已缓存 12/24</span><span class='pbar'><i style='width:50%'></i></span></span>
+                  <span class='dl-act' aria-label='暂停'><svg class='ic'><use href='#i-pause'/></svg></span>
+                </button>
+                <button class='dl-row'>
+                  <span class='cover p4'><span class='glyph'>星</span></span>
+                  <span class='dl-txt'><strong>星轨之下</strong><span>第 1–40 话 · 已缓存 8/40</span><span class='pbar'><i style='width:20%'></i></span></span>
+                  <span class='dl-act' aria-label='暂停'><svg class='ic'><use href='#i-pause'/></svg></span>
+                </button>
+                <button class='dl-row'>
+                  <span class='cover p2'><span class='glyph'>夏</span></span>
+                  <span class='dl-txt'><strong>夏日回声</strong><span>第 1–16 话 · 共 16 话</span><span class='pbar'><i style='width:100%'></i></span></span>
+                  <span class='done-tag'>已完成</span>
+                </button>
+                <button class='dl-row'>
+                  <span class='cover p9'><span class='glyph'>夜</span></span>
+                  <span class='dl-txt'><strong>午夜出租车</strong><span>第 1–20 话 · 共 20 话</span><span class='pbar'><i style='width:100%'></i></span></span>
+                  <span class='done-tag'>已完成</span>
+                </button>
+              </div>
+              <div class='home-pad'></div>
+            </div>
+          </section>
+
+          <!-- 我的 -->
+          <section class='view' id='view-profile'>
+            <div class='statusbar'><span>9:41</span><span class='sb-icons'><svg class='ic'><use href='#i-signal'/></svg><svg class='ic'><use href='#i-wifi'/></svg><svg class='ic'><use href='#i-battery'/></svg></span></div>
+            <div class='appbar'><h2>我的</h2><div class='actions'><button class='icon-btn' aria-label='设置'><svg class='ic'><use href='#i-settings'/></svg></button></div></div>
+            <div class='scroll'>
+              <div class='p-card'>
+                <div class='p-top'>
+                  <span class='avatar' aria-hidden='true'>夜</span>
+                  <div class='p-txt'>
+                    <strong>夜航船</strong>
+                    <span>Lv.7 漫画读者 · 经验 620 / 1000</span>
+                    <div class='exp' role='progressbar' aria-valuenow='62' aria-valuemin='0' aria-valuemax='100' aria-label='升级进度'><i></i></div>
+                  </div>
+                </div>
+                <div class='p-stats'>
+                  <div><b>620</b><span>经验</span></div>
+                  <div><b>Lv.7</b><span>等级</span></div>
+                  <div><b>1,280</b><span>金币</span></div>
+                  <div><b>86/200</b><span>收藏</span></div>
+                </div>
+              </div>
+              <div class='quick'>
+                <button data-goto='download'><span class='q-ic'><svg class='ic'><use href='#i-download'/></svg></span>下载中心</button>
+                <button data-goto='shelf'><span class='q-ic'><svg class='ic'><use href='#i-bookmark'/></svg></span>我的收藏</button>
+                <button><span class='q-ic'><svg class='ic'><use href='#i-history'/></svg></span>历史观看</button>
+                <button><span class='q-ic'><svg class='ic'><use href='#i-calendar'/></svg></span>签到</button>
+              </div>
+              <div class='group-title'>我的内容</div>
+              <div class='group'>
+                <button class='row'><span class='row-ic'><svg class='ic'><use href='#i-comment'/></svg></span><span class='row-t'>我的评论</span><svg class='ic chev'><use href='#i-chev'/></svg></button>
+                <button class='row'><span class='row-ic'><svg class='ic'><use href='#i-history'/></svg></span><span class='row-t'>浏览历史</span><svg class='ic chev'><use href='#i-chev'/></svg></button>
+              </div>
+              <div class='group-title'>应用</div>
+              <div class='group'>
+                <button class='row'><span class='row-ic'><svg class='ic'><use href='#i-settings'/></svg></span><span class='row-t'>设置</span><svg class='ic chev'><use href='#i-chev'/></svg></button>
+                <button class='row'><span class='row-ic'><svg class='ic'><use href='#i-info'/></svg></span><span class='row-t'>关于</span><svg class='ic chev'><use href='#i-chev'/></svg></button>
+                <button class='row danger'><span class='row-ic'><svg class='ic'><use href='#i-logout'/></svg></span><span class='row-t'>退出登录</span><svg class='ic chev'><use href='#i-chev'/></svg></button>
+              </div>
+              <div class='home-pad'></div>
+            </div>
+          </section>
+
+          <!-- 底部导航（4 项） -->
+          <nav class='tabbar' id='tabbar' aria-label='主导航'>
+            <button class='tab on' data-tab='home' aria-current='page'><span class='tab-pill'><svg class='ic'><use href='#i-home'/></svg></span><span>首页</span></button>
+            <button class='tab' data-tab='shelf'><span class='tab-pill'><svg class='ic'><use href='#i-bookmark'/></svg></span><span>书架</span></button>
+            <button class='tab' data-tab='download'><span class='tab-pill'><svg class='ic'><use href='#i-download'/></svg></span><span>下载</span></button>
+            <button class='tab' data-tab='profile'><span class='tab-pill'><svg class='ic'><use href='#i-user'/></svg></span><span>我的</span></button>
+          </nav>
+
+          <div class='homebar' aria-hidden='true'></div>
+        </div>
+      </div>
+      <p class='phone-cap'>390 × 844 手机壳 · 可点击：列表行进详情、详情内分段 Tab 可切「详情 / 话数 / 评论」、底部导航切 Tab、阅读器可点击隐藏工具栏</p>
+    </div>
+
+    <aside class='panel'>
+      <div class='panel-card'>
+        <h2>屏幕流（可点击）</h2>
+        <ol class='flow' id='flow'>
+          <li><button data-goto='home' class='on'>1 首页</button></li>
+          <li><button data-goto='detail'>2 漫画详情</button></li>
+          <li><button data-goto='reader'>3 阅读器</button></li>
+          <li><button data-goto='shelf'>4 书架</button></li>
+          <li><button data-goto='download'>5 下载</button></li>
+          <li><button data-goto='profile'>6 我的</button></li>
+        </ol>
+      </div>
+      <div class='panel-card'>
+        <h2>当前屏幕要点</h2>
+        <div id='notes'></div>
+      </div>
+      <div class='panel-card'>
+        <h2>状态示例（首页）</h2>
+        <div class='state-row'>
+          <button data-state-btn='normal' class='on'>正常</button>
+          <button data-state-btn='loading'>加载中</button>
+          <button data-state-btn='empty'>空数据</button>
+          <button data-state-btn='error'>加载失败</button>
+        </div>
+        <p class='hint'>骨架屏按真实列表行结构占位，切换回「正常」即恢复列表。</p>
+      </div>
+    </aside>
+  </main>
+
+  <footer class='page-foot'>
+    Direction C · 高效内容台。所有数据、封面与漫画页均为模拟占位，仅用于比较布局与交互节奏；「今日热门 / 完整榜单」入口在正式方案里需映射到现有 comicRanking 路由或降级隐藏。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var screen = document.getElementById('screen');
+  var views = Array.from(document.querySelectorAll('.view'));
+  var tabbar = document.getElementById('tabbar');
+  var tabViews = ['home', 'shelf', 'download', 'profile'];
+  var current = 'home';
+
+  var notes = {
+    home: {
+      title: '首页（列表优先）',
+      gestures: [
+        '顶部标题与搜索随内容滚动，分类胶囊吸顶',
+        '点「继续」直接回到第 12 话；点任意列表行或热门行进详情',
+        '底部导航 4 项：首页 / 书架 / 下载 / 我的'
+      ],
+      points: [
+        '默认单列列表行：封面 68×92、标题 15sp、两枚标签、一行等宽数据（阅读 / 喜欢 / 评论）',
+        '「今日热门」用紧凑三行 + 右侧阅读量，不占大卡位',
+        '分类胶囊选中态用品牌浅底 + 加粗文字，比实底胶囊轻，滚动时不过分抢眼',
+        '列表行高约 116dp，一屏可看 5 行左右，信息效率优先'
+      ]
+    },
+    detail: {
+      title: '漫画详情（页内分段）',
+      gestures: [
+        '点击「详情 / 话数 128 / 评论 132」切换面板（原型可点），吸顶保留',
+        '底栏「评论」按钮直接跳到评论分段',
+        '底部固定 喜欢 / 收藏 / 下载 / 评论 + 继续阅读'
+      ],
+      points: [
+        '头部只保留封面、标题、作者、话数与 3 个标签，正文交给分段 Tab',
+        '统计四宫格用等宽数字，竖线分隔，不额外套卡片',
+        '话数用 3 列格子，已读压暗带勾，当前话描边高亮；评论直接内嵌复用现有评论数据'
+      ]
+    },
+    reader: {
+      title: '阅读器（最小适配）',
+      gestures: [
+        '单击画布呼出或隐藏工具栏（原型里用点击模拟）',
+        '顶部：返回 + 话数/作品名 + 目录；底部：进度条 + 上一话 / 目录 / 设置 / 下一话'
+      ],
+      points: [
+        '工具栏结构与现有阅读器一致，只统一图标尺寸（22dp）与可点区（48dp）',
+        '进度条与页码使用等宽数字',
+        '不改变原有翻页、缩放与亮度逻辑'
+      ]
+    },
+    shelf: {
+      title: '书架',
+      gestures: [
+        '收藏夹胶囊切换，「新建」为虚线胶囊',
+        '列表行沿用首页行组件，整行可点进详情',
+        '右上角进入多选编辑'
+      ],
+      points: [
+        '收藏列表与首页共用一套行组件，减少维护面',
+        '行内只显示阅读与喜欢两组数字，不堆冗余信息',
+        '空收藏时显示空态插画 + 「去首页逛逛」'
+      ]
+    },
+    download: {
+      title: '下载',
+      gestures: [
+        '顶部筛选：全部 / 进行中 / 已完成',
+        '进行中显示进度条与暂停按钮，已完成显示绿色标签',
+        '左上返回由底部导航承接，右上进入批量管理'
+      ],
+      points: [
+        '下载作为一级 Tab，任务状态一眼可见',
+        '进度条 4dp 贴底排列，百分比复用现有任务字段',
+        '已完成用低饱和绿色标签，不只靠颜色传达（带文字）'
+      ]
+    },
+    profile: {
+      title: '我的',
+      gestures: [
+        '顶部个人卡：头像、等级、经验进度条 + 四格数据',
+        '快捷四宫格：下载中心 / 我的收藏 直接跳对应 Tab',
+        '分组列表：我的内容、应用'
+      ],
+      points: [
+        '数据卡与快捷入口分开，首屏就能看到等级与金币',
+        '行高 54dp、图标 32dp 浅底方块，全应用统一行样式',
+        '退出登录放最后并使用低饱和红，降低误触'
+      ]
+    }
+  };
+
+  function applyState(kind) {
+    screen.dataset.state = kind;
+    document.querySelectorAll('[data-state-btn]').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.stateBtn === kind);
+    });
+  }
+
+  function selectDtab(name) {
+    document.querySelectorAll('.dtab').forEach(function (b) {
+      var on = b.dataset.dtab === name;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.dpanel').forEach(function (p) {
+      p.classList.toggle('active', p.id === 'dpanel-' + name);
+    });
+  }
+
+  function renderNotes(name) {
+    var n = notes[name];
+    var host = document.getElementById('notes');
+    host.innerHTML = '';
+    var h = document.createElement('h3');
+    h.textContent = n.title;
+    host.appendChild(h);
+    var p1 = document.createElement('p');
+    p1.textContent = '手势与交互';
+    host.appendChild(p1);
+    var ul1 = document.createElement('ul');
+    n.gestures.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul1.appendChild(li); });
+    host.appendChild(ul1);
+    var p2 = document.createElement('p');
+    p2.textContent = '设计要点';
+    host.appendChild(p2);
+    var ul2 = document.createElement('ul');
+    n.points.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul2.appendChild(li); });
+    host.appendChild(ul2);
+  }
+
+  function go(name) {
+    if (!document.getElementById('view-' + name)) return;
+    current = name;
+    views.forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + name); });
+    screen.dataset.view = name;
+    var isTab = tabViews.indexOf(name) !== -1;
+    tabbar.hidden = !isTab;
+    tabbar.querySelectorAll('.tab').forEach(function (b) {
+      var on = b.dataset.tab === name;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('#flow button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.goto === name);
+    });
+    var sc = document.querySelector('#view-' + name + ' .scroll');
+    if (sc) sc.scrollTop = 0;
+    applyState('normal');
+    renderNotes(name);
+  }
+
+  function setState(kind) {
+    if (kind !== 'normal' && current !== 'home') go('home');
+    applyState(kind);
+  }
+
+  document.addEventListener('click', function (e) {
+    var st = e.target.closest('[data-state-btn]');
+    if (st) { setState(st.dataset.stateBtn); return; }
+    var dj = e.target.closest('[data-dtab-jump]');
+    if (dj) { go('detail'); selectDtab(dj.dataset.dtabJump); return; }
+    var dt = e.target.closest('.dtab');
+    if (dt) { selectDtab(dt.dataset.dtab); return; }
+    var g = e.target.closest('[data-goto]');
+    if (g) { go(g.dataset.goto); return; }
+    var tab = e.target.closest('.tab');
+    if (tab) { go(tab.dataset.tab); return; }
+    var chip2 = e.target.closest('.chip2');
+    if (chip2) {
+      chip2.parentElement.querySelectorAll('.chip2').forEach(function (c) { c.classList.remove('on'); c.setAttribute('aria-selected', 'false'); });
+      chip2.classList.add('on'); chip2.setAttribute('aria-selected', 'true');
+      return;
+    }
+    var fold = e.target.closest('.fold');
+    if (fold && !fold.classList.contains('ghost')) {
+      fold.parentElement.querySelectorAll('.fold').forEach(function (f) { f.classList.remove('on'); f.setAttribute('aria-selected', 'false'); });
+      fold.classList.add('on'); fold.setAttribute('aria-selected', 'true');
+      return;
+    }
+    if (e.target.closest('.r-canvas')) {
+      document.getElementById('view-reader').classList.toggle('chrome-hidden');
+    }
+  });
+
+  go('home');
+})();
+</script>
+</body>
+</html>
+
