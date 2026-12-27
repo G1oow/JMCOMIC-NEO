@@ -148,10 +148,11 @@ $env:ANDROID_AVD_HOME='F:\AVD'
 
 ### 分支
 
-- 远端与本地都只保留两条分支：`main`（稳定 / 发布）与 `dev`（开发集成）。不允许新建或推送任何临时分支。
+- 远端与本地只保留三条分支：`main`（稳定 / 发布）、`dev`（开发集成）与 `beta`（预发布）。不允许新建或推送任何临时分支。
 - 本地改动与提交只在 `dev` 进行；`main` 只能通过 `dev` → `main` 的 PR 合入，禁止在 `main` 上直接修改或直推。
 - 改动直接提交到 `dev`，一个提交只做一件事；跨主题的改动拆成多个提交，不拆分支。
 - 发版：在 `dev` 更新 `version.properties` 与 `CHANGELOG.md` 并提交，然后开 `dev` → `main` 的 PR；合并后由 CI 依 `version.properties` 创建 `v{VERSION_NAME}` 标签并发布。
+- beta 预发布：`beta` 分支由 `dev` 快进而来，版本提升与 `CHANGELOG.md` 直接提交在 `beta`（`dev` 保留正式版版本号），以 `v{MAJOR.MINOR.PATCH}-beta.N` 标签发版；正式版仍在 `dev` 走 `dev` → `main` 流程。
 
 ### 提交信息
 
@@ -210,11 +211,12 @@ VERSION_NAME=1.2.6
 
 - `VERSION_CODE` 是**正整数**，每次发版 `+1`，只增不减、不复用历史值。写入非整数会让 `versionCode` 为空（`toIntOrNull()` 没有默认值），安装和升级都会出问题。
 - `VERSION_NAME` 用 `MAJOR.MINOR.PATCH` 三段数字，逐段单调递增；不带 `v` 前缀，不带构建号、日期或 `-beta` 之外的标记。应用内更新检查按它逐段比较，命名乱序会让用户收不到更新或反复被提示。
+- 预发布版本号写作 `MAJOR.MINOR.PATCH-beta.N`（如 `2.0.0-beta.1`）。`utils/AppUpdateVersion.kt` 的 `normalizeVersion()` 会截掉第一个 `-` 起的后缀，`compareVersion()` 只比较前三段数字，所以 beta 版会被判为比同基线的正式版更新；`VERSION_CODE` 仍须严格递增（`001` 这类前导零写法的实际值是 1，低于现网会导致 `INSTALL_FAILED_VERSION_DOWNGRADE` 覆盖安装失败）。
 - 标签统一为 `v{VERSION_NAME}`，由 CI 依 `version.properties` 自动创建，不要手打标签；标签与 `version.properties` 不一致会导致 Release 和安装包版本对不上。
 - APK 输出名自动带上版本与短 hash：`jm-mobile_v{versionName}_{gitHash}.apk`；应用内更新按 `jm-mobile_v{versionName}` 前缀挑选下载资产，改命名规则要同步改 `selectApkAsset`。
 - 只有可见变化才升号：纯 CI、文档改动不升 `VERSION_CODE`。
 - 面向用户的变更同步更新 `CHANGELOG.md`（若存在）：平时累积在 `# 未发布` 下，发版时改成 `# vX.Y.Z`，CI 会把该段落写进 Release 说明。
-- Release 必须是非草稿、非预发布并标记为 latest，否则 `releases/latest` 取不到，应用内检查更新会一直认为已是最新。
+- Release 必须是非草稿、非预发布并标记为 latest，否则 `releases/latest` 取不到，应用内检查更新会一直认为已是最新。预发布版本（标签里带 `-`，如 `v2.0.0-beta.1`）例外：CI 以 `--prerelease --latest=false` 发布，`releases/latest` 仍指向最近正式版，普通用户不会收到 beta 提示，只能到 Releases 页手动下载。
 - 已发布的 Release 和标签不要删除或改名：用户端的更新检查与下载链接都指向它们。
 
 ### 签名
@@ -236,7 +238,7 @@ VERSION_NAME=1.2.6
 
 `.github/workflows/android-release.yml`：推送 `v*` 标签或手动 `workflow_dispatch` 时构建 Release APK，构建成功后自动发布到 GitHub Releases（标签 `v{VERSION_NAME}`，资产为 `jm-mobile_v*_*.apk`），同时上传 `jm-mobile-release` artifact（保留 14 天）。需要仓库 Secrets：`JM_RELEASE_KEYSTORE_BASE64`（keystore 的 base64）、`JM_RELEASE_STORE_PASSWORD`、`JM_RELEASE_KEY_ALIAS`、`JM_RELEASE_KEY_PASSWORD`。
 
-- 发布步骤 `Publish GitHub release` 只在 `main` 分支或 `v*` 标签上执行；在分支上验证构建只产出 artifact，不会创建标签和 Release。
+- 发布步骤 `Publish GitHub release` 只在 `main` / `beta` 分支或 `v*` 标签上执行；其他分支上的验证构建只产出 artifact，不会创建标签和 Release。版本名里带 `-` 时按预发布发布（`--prerelease --latest=false`），否则按正式版发布（`--latest`）。
 - 同名 Release 已存在时更新说明并覆盖 APK（`--clobber`），重复构建同一版本不会失败。
 
 - 修 CI 时优先在分支上 `gh workflow run ... --ref <branch>` 验证，再合入 `main`。
