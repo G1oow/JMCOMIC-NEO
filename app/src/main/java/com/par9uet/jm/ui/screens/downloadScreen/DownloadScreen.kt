@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,7 +44,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.screens.LocalMainNavController
+import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
 import com.par9uet.jm.ui.viewModel.DownloadComicGroup
 import com.par9uet.jm.ui.viewModel.DownloadViewModel
 import com.par9uet.jm.store.LocalSettingManager
@@ -53,6 +56,7 @@ import org.koin.compose.viewmodel.koinActivityViewModel
 @Composable
 fun DownloadScreen(
     downloadViewModel: DownloadViewModel = koinActivityViewModel(),
+    useScaffold: Boolean = true,
     localSettingManager: LocalSettingManager = getKoin().get()
 ) {
     val mainNavController = LocalMainNavController.current
@@ -64,13 +68,14 @@ fun DownloadScreen(
     var completeExpanded by rememberSaveable { mutableStateOf(true) }
     var activeExpanded by rememberSaveable { mutableStateOf(true) }
     var errorExpanded by rememberSaveable { mutableStateOf(true) }
+    val bottomClearance = LocalTabBottomContentPadding.current
     val completedColumns = completedGridColumns(localSetting.downloadGridColumns)
     val completedRows = remember(completeGroups, completedColumns) {
         completeGroups.chunked(completedColumns)
     }
 
-    CommonScaffold(title = "下载") {
-        Column {
+    val body: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxSize()) {
             if (editState.editing) {
                 // 仅当选中项中存在"正在缓存"分组时才显示暂停/继续按钮
                 val activeItemIds = remember(activeGroups) {
@@ -100,8 +105,10 @@ fun DownloadScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 12.dp,
-                        vertical = 8.dp
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 8.dp,
+                        bottom = 8.dp + bottomClearance
                     ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -215,34 +222,29 @@ fun DownloadScreen(
             }
         }
     }
+    if (useScaffold) {
+        CommonScaffold(title = "下载") { body() }
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Text(
+                text = "下载",
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.W800,
+            )
+            body()
+        }
+    }
 }
 
 @Composable
 private fun DownloadEmptyState() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 120.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.DownloadDone,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.outlineVariant
-        )
-        Text(
-            text = "暂无缓存任务",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "从漫画详情页点击缓存即可在此查看",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.outline
-        )
-    }
+    EmptyState(
+        icon = Icons.Rounded.DownloadDone,
+        title = "暂无缓存任务",
+        description = "从漫画详情页点击缓存即可在此查看",
+        modifier = Modifier.padding(top = 48.dp),
+    )
 }
 
 @Composable

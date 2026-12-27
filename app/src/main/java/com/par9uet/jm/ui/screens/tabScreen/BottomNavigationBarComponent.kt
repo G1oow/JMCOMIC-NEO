@@ -1,25 +1,27 @@
 package com.par9uet.jm.ui.screens.tabScreen
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
@@ -27,36 +29,42 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.par9uet.jm.R
 import com.par9uet.jm.store.LocalSettingManager
-import com.par9uet.jm.ui.theme.LocalAppMotion
-import com.par9uet.jm.ui.theme.motionStandardEasing
+import com.par9uet.jm.ui.theme.AppBottomBarHeight
+import com.par9uet.jm.ui.theme.AppSizes
+import com.par9uet.jm.ui.theme.ExtendedTheme
 import org.koin.compose.getKoin
+
 @Immutable
-private class CapsuleNavItem(
+private class AppNavItem(
     val route: String,
     val label: String,
     val iconRes: Int? = null,
     val icon: ImageVector? = null,
 )
 
-/**
- * 上层悬浮胶囊底栏：图标挤成一组塞进 stadium 胶囊里，选中项用淡强调色 pill 铺满槽位。
- *
- * 只有屏幕够窄时才用胶囊；宽屏走左侧 [NavigationRailComponent]（由 TabScreen 决定）。
- */
+@Composable
+private fun buildNavItems(showAiEntry: Boolean): List<AppNavItem> = buildList {
+    add(AppNavItem("home", stringResource(R.string.nav_home), iconRes = R.drawable.home_icon))
+    if (showAiEntry) add(AppNavItem("ai", stringResource(R.string.nav_ai), icon = Icons.Rounded.Psychology))
+    add(AppNavItem("collect", stringResource(R.string.nav_collect), icon = Icons.Filled.Bookmark))
+    add(AppNavItem("download", stringResource(R.string.nav_download), icon = Icons.Rounded.Download))
+    add(AppNavItem("user", stringResource(R.string.nav_user), iconRes = R.drawable.person_icon))
+}
+
 @Composable
 fun BottomNavigationBarComponent(
-    chromeState: TabChromeState,
     inset: Dp,
     modifier: Modifier = Modifier,
     localSettingManager: LocalSettingManager = getKoin().get(),
@@ -67,7 +75,6 @@ fun BottomNavigationBarComponent(
     val localSetting by localSettingManager.localSettingState.collectAsState()
     if (currentRoute == "login") return
 
-    // 稳定回调：每次重组给底栏塞新 lambda 会让每个入口白白重组一次。
     val onNavigate: (String) -> Unit = remember(tabNavController, currentRoute) {
         { name ->
             if (name != currentRoute) {
@@ -79,97 +86,79 @@ fun BottomNavigationBarComponent(
             }
         }
     }
+    val items = buildNavItems(localSetting.showAiEntry)
+    val colors = NavigationBarItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = ExtendedTheme.colors.textTertiary,
+    )
 
-    val items = remember(localSetting.showAiEntry) {
-        buildList {
-            add(CapsuleNavItem("home", "首页", iconRes = R.drawable.home_icon))
-            if (localSetting.showAiEntry) {
-                add(CapsuleNavItem("ai", "AI", icon = Icons.Rounded.Psychology))
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(AppBottomBarHeight),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEach { item ->
+                    val selected = currentRoute == item.route
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onNavigate(item.route) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics { contentDescription = item.label },
+                        icon = {
+                            NavIcon(item = item, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        label = {
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        },
+                        alwaysShowLabel = true,
+                        colors = colors,
+                    )
+                }
             }
-            add(CapsuleNavItem("collect", "收藏", icon = Icons.Filled.Bookmark))
-            add(CapsuleNavItem("user", "我的", iconRes = R.drawable.person_icon))
         }
-    }
-
-    FloatingBottomCapsule(state = chromeState, inset = inset, modifier = modifier) {
-        CapsuleNavRow(
-            items = items,
-            currentRoute = currentRoute,
-            onNavigate = onNavigate,
-        )
     }
 }
 
 @Composable
-private fun CapsuleNavRow(
-    items: List<CapsuleNavItem>,
-    currentRoute: String?,
-    onNavigate: (String) -> Unit,
-) {
-    val selectedIndex = items.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
-    val colorScheme = MaterialTheme.colorScheme
-    val motion = LocalAppMotion.current
-    // 颜色只算一次：copy() 每次重组都会生成新的 Color，让修饰符白白重建。
-    val pillColor = remember(colorScheme.primary) { colorScheme.primary.copy(alpha = 0.13f) }
-    // 选中 pill 在槽位之间弹簧滑动，系统关闭动画时立即切换。
-    val pillOffset by animateDpAsState(
-        targetValue = ChromeCapsuleSlotWidth * selectedIndex,
-        animationSpec = if (motion.enabled) {
-            spring(dampingRatio = 0.86f, stiffness = 900f)
-        } else {
-            snap()
-        },
-        label = "capsuleSelectedPill",
-    )
-    Box(modifier = Modifier.padding(ChromeCapsuleInnerInset)) {
-        Box(
-            modifier = Modifier
-                .offset(x = pillOffset)
-                .size(width = ChromeCapsuleSlotWidth, height = ChromeCapsuleItemHeight)
-                .clip(ChromeCapsuleStadium)
-                .background(pillColor)
+private fun NavIcon(item: AppNavItem, tint: androidx.compose.ui.graphics.Color) {
+    val vector = item.icon
+    val res = item.iconRes
+    when {
+        vector != null -> Icon(
+            imageVector = vector,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(AppSizes.IconBar),
         )
-        Row {
-            items.forEachIndexed { index, item ->
-                val selected = index == selectedIndex
-                // 图标颜色跟着 pill 一起过渡，避免切换时颜色瞬跳。
-                val tint by animateColorAsState(
-                    targetValue = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    animationSpec = if (motion.enabled) {
-                        tween(durationMillis = motion.exitMs, easing = motionStandardEasing)
-                    } else {
-                        snap()
-                    },
-                    label = "capsuleIconTint",
-                )
-                Box(
-                    modifier = Modifier
-                        .size(width = ChromeCapsuleSlotWidth, height = ChromeCapsuleItemHeight)
-                        .clip(ChromeCapsuleStadium)
-                        // 不要点击水波纹：选中 pill 的滑动本身就是反馈，多一层涟漪反而重。
-                        .clickable(interactionSource = null, indication = null) { onNavigate(item.route) }
-                        .semantics { contentDescription = item.label },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val vector = item.icon
-                    val res = item.iconRes
-                    when {
-                        vector != null -> Icon(
-                            imageVector = vector,
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(CapsuleNavIconSize),
-                        )
-                        res != null -> Icon(
-                            painter = painterResource(res),
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(CapsuleNavIconSize),
-                        )
-                    }
-                }
-            }
-        }
+        res != null -> Icon(
+            painter = painterResource(res),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(AppSizes.IconBar),
+        )
     }
 }
 
@@ -191,63 +180,40 @@ fun NavigationRailComponent(
         }
     }
 
+    val navMainLabel = stringResource(R.string.nav_main)
+    val items = buildNavItems(localSetting.showAiEntry)
     val itemColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = ExtendedTheme.colors.textTertiary,
     )
 
     NavigationRail(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.semantics { contentDescription = navMainLabel },
     ) {
-        NavigationRailItem(
-            colors = itemColors,
-            icon = {
-                Icon(
-                    painterResource(R.drawable.home_icon),
-                    contentDescription = "首页"
-                )
-            },
-            selected = currentRoute == "home",
-            onClick = { navigate("home") }
-        )
-        if (localSetting.showAiEntry) {
+        items.forEach { item ->
+            val selected = currentRoute == item.route
             NavigationRailItem(
                 colors = itemColors,
+                selected = selected,
+                onClick = { navigate(item.route) },
                 icon = {
-                    Icon(
-                        Icons.Rounded.Psychology,
-                        contentDescription = "AI"
+                    NavIcon(item = item, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                },
+                label = {
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
                     )
                 },
-                selected = currentRoute == "ai",
-                onClick = { navigate("ai") }
+                alwaysShowLabel = true,
+                modifier = Modifier.semantics { contentDescription = item.label },
             )
         }
-        NavigationRailItem(
-            colors = itemColors,
-            icon = {
-                Icon(
-                    Icons.Filled.Bookmark,
-                    contentDescription = "收藏"
-                )
-            },
-            selected = currentRoute == "collect",
-            onClick = { navigate("collect") }
-        )
-        NavigationRailItem(
-            colors = itemColors,
-            icon = {
-                Icon(
-                    painterResource(R.drawable.person_icon),
-                    contentDescription = "我的"
-                )
-            },
-            selected = currentRoute == "user",
-            onClick = { navigate("user") }
-        )
     }
 }
-
-/** 胶囊内图标尺寸，与 M3 导航图标同轴。 */
-private val CapsuleNavIconSize = 24.dp

@@ -12,6 +12,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,6 +121,7 @@ import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.CommonScaffold
 import com.par9uet.jm.ui.components.SelectDialog
 import com.par9uet.jm.ui.components.SelectOption
+import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.motionExitEasing
@@ -1050,13 +1052,14 @@ private fun SettingsSection(
             Text(
                 modifier = Modifier.weight(1f),
                 text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.W700,
+                color = ExtendedTheme.colors.textTertiary
             )
             Icon(
                 imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = ExtendedTheme.colors.textTertiary,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -1080,9 +1083,10 @@ private fun SettingsSection(
             Column(modifier = Modifier.padding(top = 8.dp)) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
                 ) {
                     Column(content = content)
                 }
@@ -1157,10 +1161,10 @@ private fun SettingsBaseRow(
             },
         leadingContent = {
             Surface(
-                modifier = Modifier.size(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                modifier = Modifier.size(34.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
@@ -1168,14 +1172,14 @@ private fun SettingsBaseRow(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(20.dp),
                         imageVector = icon,
                         contentDescription = null
                     )
                 }
             }
         },
-        headlineContent = { Text(text = title, style = MaterialTheme.typography.bodyLarge) },
+        headlineContent = { Text(text = title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface) },
         supportingContent = {
             Text(
                 text = value,
@@ -1186,7 +1190,7 @@ private fun SettingsBaseRow(
             )
         },
         trailingContent = trailingContent,
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
     )
 }
 

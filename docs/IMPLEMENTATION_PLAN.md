@@ -79,3 +79,12 @@ $env:ANDROID_AVD_HOME='F:\AVD'
 ```
 
 **未验证（方案阶段）**：真机观感、AVD 截图、构建与测试均未执行（本轮没有业务代码改动）。本轮只验证了预览的 HTML 结构、内联 JS 语法与文件链接。
+
+## 实施进度（2026-12-27，/PADO）
+
+- **T-01 ~ T-14、T-18**：已实现；其中 T-01~T-04 与 T-05~T-14 主体已通过 `:app:compileDebugKotlin`。
+- **T-15、T-16、T-19**：部分实现（CommonScaffold 与 Token 自动覆盖 20+ 页面；LocalSettingScreen 行样式已统一；其余设置页/自定义 Scaffold 页未逐一改造；硬编码色值仅剩 ColorPaletteScreen 红/绿/蓝滑块）。
+- **T-17**：`readScreen/` 零代码改动；AVD 从详情进入阅读器无崩溃；未逐项手测缩放/亮度/自动翻页/章节切换。
+- **T-20**：AVD 已运行并以 uiautomator 层级验证首页/收藏/下载/我的/详情/阅读器入口/搜索/宽屏侧栏/深色启动；`adb screencap` 输出全黑，无可用像素截图。
+- **T-21**：`:app:compileDebugKotlin`、`:app:testDebugUnitTest`、`:app:assembleDebug` 均退出码 0；未自动提交（等待用户确认）。
+- 详细命令、证据与偏离见 `docs/IMPLEMENTATION_LOG.md`。

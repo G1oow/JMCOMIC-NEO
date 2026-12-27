@@ -4,4 +4,149 @@
     <string name="launcher_disguise_system_tools">系统工具</string>
     <string name="launcher_disguise_gallery">相册</string>
     <string name="launcher_disguise_wooden_fish">木鱼</string>
+
+    <!-- 通用 -->
+    <string name="common_back">返回上一页</string>
+    <string name="common_retry">重试</string>
+    <string name="common_reload">重新加载</string>
+    <string name="common_load_failed">加载失败</string>
+    <string name="common_loading">加载中…</string>
+    <string name="common_load_more">上拉加载更多</string>
+    <string name="common_no_more">— 已经到底了 —</string>
+    <string name="common_clear">清空</string>
+    <string name="common_search">搜索</string>
+
+    <!-- 导航 -->
+    <string name="nav_main">主导航</string>
+    <string name="nav_home">首页</string>
+    <string name="nav_ai">AI</string>
+    <string name="nav_collect">收藏</string>
+    <string name="nav_download">下载</string>
+    <string name="nav_user">我的</string>
+    <string name="tab_login_required">登录后可查看收藏、历史与签到</string>
+
+    <!-- 首页 -->
+    <string name="home_discover">发现</string>
+    <string name="home_featured_eyebrow">本周精选</string>
+    <string name="home_search_hint">搜索作品、作者或标签</string>
+    <string name="home_extract">提取码</string>
+    <string name="home_download_center">下载中心</string>
+    <string name="home_sign">签到</string>
+    <string name="home_hot_updating">正在热更</string>
+    <string name="home_weekly_recommend">每周推荐</string>
+    <string name="home_view_all">查看全部</string>
+    <string name="home_filtered_empty_title">当前分类的漫画已被全部过滤</string>
+    <string name="home_filtered_empty_desc">可在 设置 中调整过滤条件</string>
+    <string name="home_go_settings">去设置看看</string>
+    <string name="home_filtering_blocked">正在筛选屏蔽标签…</string>
+    <string name="home_loading_more">正在加载更多…</string>
+    <string name="home_empty_title">当前分类暂无漫画</string>
+    <string name="home_empty_filtered_desc">内容可能被屏蔽标签全部过滤，可到设置里调整过滤条件。</string>
+    <string name="home_load_failed">首页加载失败，请重试</string>
+    <string name="home_empty_no_data_title">暂无漫画</string>
+    <string name="home_empty_no_data_desc">稍后再来看看吧</string>
+    <string name="home_unknown_author">未知作者</string>
+    <string name="home_start_reading">开始阅读</string>
+    <string name="home_featured_meta">%1$s · 阅读 %2$s</string>
+
+    <!-- 详情 -->
+    <string name="detail_read">阅读</string>
+    <string name="detail_like">喜欢</string>
+    <string name="detail_comment">评论</string>
+    <string name="detail_content_info">内容信息</string>
+    <string name="detail_tags">标签</string>
+    <string name="detail_roles">角色</string>
+    <string name="detail_works">作品</string>
+    <string name="detail_collapse">收起</string>
+    <string name="detail_expand">展开</string>
+    <string name="detail_description">简介</string>
+    <string name="detail_chapters">话数</string>
+    <string name="detail_chapters_count">话数 · %1$d</string>
+    <string name="detail_chapter_count">%1$d 个章节</string>
+    <string name="detail_single_chapter_hint">单篇漫画，点击开始阅读</string>
+    <string name="detail_start_reading">开始阅读</string>
+    <string name="detail_all_chapters">全部话数</string>
+    <string name="detail_no_chapters">暂无章节目录</string>
+    <string name="detail_all_chapters_count">全部 %1$d 话</string>
+    <string name="detail_related">相关推荐</string>
+    <string name="detail_more">更多</string>
+    <string name="detail_continue_chapter">继续阅读 · 第 %1$d 话</string>
+    <string name="detail_start_chapter">开始阅读 · 第 1 话</string>
+    <string name="detail_continue_reading">继续阅读</string>
+    <string name="detail_choose_folder">选择收藏夹</string>
+    <string name="detail_choose_folder_desc">收藏后仍可在收藏页移动位置</string>
+    <string name="detail_all_folder">全部</string>
+    <string name="detail_choose_cache_chapters">选择缓存章节</string>
+    <string name="detail_start_cache">开始缓存</string>
+    <string name="detail_liked">已喜欢</string>
+    <string name="detail_collected">已收藏</string>
+    <string name="detail_cache">缓存</string>
+    <string name="detail_load_failed">加载失败，请稍后重试</string>
+    <string name="detail_back">返回</string>
+    <string name="detail_blocked_tag">已屏蔽「%1$s」</string>
+    <string name="detail_unblocked_tag">已取消屏蔽「%1$s」</string>
+    <string name="detail_tag_blocked_label">屏蔽标签</string>
+    <string name="detail_play_reading">开始阅读</string>
+    <string name="detail_default_folder">默认收藏夹</string>
+
+    <!-- 章节 / 相关 -->
+    <string name="chapter_title">选择章节</string>
+    <string name="chapter_load_failed">章节加载失败，请重试</string>
+    <string name="chapter_empty_title">暂无可选章节</string>
+    <string name="chapter_empty_desc">返回漫画详情后再试一次</string>
+    <string name="chapter_number">第%1$d话</string>
+    <string name="chapter_current_state">%1$s，当前</string>
+    <string name="chapter_read_state">%1$s，已读</string>
+    <string name="relate_title">相关本子</string>
+    <string name="relate_load_failed">相关推荐加载失败，请重试</string>
+    <string name="relate_empty_title">暂无相关漫画</string>
+    <string name="relate_empty_desc">这部作品暂时没有可推荐的相关内容</string>
+
+    <!-- 搜索 / 榜单 / 每周推荐 -->
+    <string name="search_title">搜索</string>
+    <string name="search_history">搜索历史</string>
+    <string name="search_history_empty_title">暂无搜索历史</string>
+    <string name="search_history_empty_desc">搜索过的关键词会显示在这里</string>
+    <string name="search_input_placeholder">搜索漫画名 / 作者 / +标签</string>
+    <string name="search_no_result_title">没有找到相关作品</string>
+    <string name="search_no_result_desc">可以修改关键词、排序或排除标签后重试</string>
+    <string name="search_edit">修改搜索</string>
+    <string name="ranking_empty">当前条件下暂无排行数据</string>
+    <string name="week_title">每周推荐</string>
+    <string name="week_load_failed">每周推荐加载失败，请重试</string>
+    <string name="week_empty_title">暂无每周推荐</string>
+    <string name="week_empty_desc">当前没有可用的期数或分栏</string>
+    <string name="week_empty_filtered">当前筛选下暂无推荐作品</string>
+
+    <!-- 我的 / 收藏 / 下载 -->
+    <string name="user_title">我的</string>
+    <string name="user_content_group">我的内容</string>
+    <string name="user_app_group">应用</string>
+    <string name="user_logout">退出登录</string>
+    <string name="user_login_hint">登录后同步收藏、历史和签到</string>
+    <string name="user_login_button">点击登录</string>
+    <string name="user_download_center">下载中心</string>
+    <string name="user_my_collect">我的收藏</string>
+    <string name="user_history">历史观看</string>
+    <string name="user_my_comments">我的评论</string>
+    <string name="user_sign">签到</string>
+    <string name="user_settings">设置</string>
+    <string name="collect_title">收藏</string>
+    <string name="collect_empty">还没有收藏的漫画</string>
+    <string name="collect_search_hint">搜索漫画名 / 作者 / 标签</string>
+    <string name="collect_clear_search">清除</string>
+    <string name="collect_filter">筛选</string>
+    <string name="collect_new_folder">新建收藏夹</string>
+    <string name="collect_manage_folders">管理收藏夹</string>
+    <string name="collect_sort">排序</string>
+    <string name="download_title">下载</string>
+    <string name="download_empty_title">暂无缓存任务</string>
+    <string name="download_empty_desc">从漫画详情页点击缓存即可在此查看</string>
+    <string name="download_cached_chapters">已缓存 %1$d 章</string>
+    <string name="download_delete_task">删除缓存任务</string>
+    <string name="download_paused">已暂停</string>
+    <string name="download_waiting">等待中</string>
+    <string name="download_error">出错</string>
+    <string name="download_no_author">暂无作者信息</string>
+    <string name="download_chapter_total">共 %1$d 章</string>
 </resources>

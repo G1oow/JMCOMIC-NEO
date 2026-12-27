@@ -91,7 +91,7 @@
 - Do not change without approval: `applicationId`/`namespace`、`ColorPalette` 预设机制、路由表、**阅读器全部实现（`readScreen/*`，含手势/工具栏/逻辑）**、`build.gradle.kts` 依赖
 
 ## Implementation status
-- Status: not started
-- Last implementation update: 2026-12-27 — 仅完成方案包与预览（v2 更新 direction-a 阅读器屏），无业务代码改动
-- Deviations from plan: none
-- Outstanding acceptance items: AC-01…AC-14（未开始）
+- Status: implemented（核心路径已落地并通过编译/单测/APK 构建与 AVD 冒烟；待用户确认后提交）
+- Last implementation update: 2026-12-27 — /PADO 单会话实施 T-01…T-21 主体；新增 IMPLEMENTATION_LOG.md
+- Deviations from plan: 本周推荐横轨改用现有 `getWeekData()` + `weekComicPager`（WeekData 不含漫画列表）；详情底栏相关/章节入口移至内容区；TabChrome.kt 已删除；共享组件文案接入 strings.xml，重写页面内联文案未全量迁移；Login/SignIn/Welcome/DownloadComicDetail 等自定义 Scaffold 页未迁移 CommonScaffold；AVD screencap 全黑导致无像素截图（详见 docs/IMPLEMENTATION_LOG.md §5）
+- Outstanding acceptance items: AC-02/03/04/05/06/07/08/09/10/11/12/14 为部分验证（正常态或代码走查），AC-09 未验证；AC-01/AC-13 通过；AC-12 零改动通过、完整手势回归未逐项手测；T-21 提交待用户确认

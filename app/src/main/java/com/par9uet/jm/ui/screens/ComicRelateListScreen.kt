@@ -6,9 +6,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.Comic
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.EmptyState
+import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
@@ -37,7 +40,6 @@ fun ComicRelateListScreen(
     val localSetting by localSettingManager.localSettingState.collectAsState()
     val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsState()
     val blockedTags = localSetting.blockedTagList
-    // 相关推荐列表来自详情接口，不带标签，先按已有标签过滤，再靠详情校验兜底
     val candidates = remember(comicDetailState.data, blockedTags) {
         comicDetailState.data?.relateComicList?.filterBlockedTags(blockedTags) ?: emptyList()
     }
@@ -59,19 +61,32 @@ fun ComicRelateListScreen(
         when {
             comicDetailState.isLoading && candidates.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
+            comicDetailState.isError && candidates.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    ErrorState(
+                        message = comicDetailState.errorMsg?.ifBlank { "相关推荐加载失败，请重试" }
+                            ?: "相关推荐加载失败，请重试",
+                        onRetry = {
+                            val targetId = comicDetailState.data?.id ?: -1
+                            if (targetId > 0) comicDetailViewModel.getComicDetail(targetId)
+                        },
+                    )
                 }
             }
 
             visibleComics.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (resolving) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     } else {
-                        Text(
-                            text = "暂无相关漫画",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        EmptyState(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = "暂无相关漫画",
+                            description = "这部作品暂时没有可推荐的相关内容",
                         )
                     }
                 }
@@ -80,9 +95,9 @@ fun ComicRelateListScreen(
             else -> {
                 LazyVerticalGrid(
                     columns = adaptiveComicGridCells(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Top),
+                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
-                    contentPadding = PaddingValues(10.dp),
+                    contentPadding = PaddingValues(16.dp),
                 ) {
                     items(
                         visibleComics,

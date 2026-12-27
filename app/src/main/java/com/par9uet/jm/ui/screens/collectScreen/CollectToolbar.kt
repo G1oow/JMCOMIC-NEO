@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.screens.collectScreen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -38,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.par9uet.jm.data.models.CollectComicOrderFilter
+import com.par9uet.jm.ui.theme.AppRadius
 
 /**
  * 收藏页顶部工具条：搜索、收藏夹切换、排序。
@@ -64,7 +67,7 @@ internal fun CollectToolbar(
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MaterialTheme.colorScheme.background,
             tonalElevation = 0.dp,
         ) {
             Column(
@@ -81,10 +84,11 @@ internal fun CollectToolbar(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp),
-                        shape = MaterialTheme.shapes.large,
+                            .height(46.dp),
+                        shape = RoundedCornerShape(AppRadius.search),
                         color = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp),
@@ -94,7 +98,8 @@ internal fun CollectToolbar(
                             Icon(
                                 imageVector = Icons.Rounded.Search,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             BasicTextField(
                                 value = searchText,

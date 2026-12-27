@@ -11,6 +11,11 @@ data class ExtendedColorScheme(
     val contentTag: ColorFamily,
     val roleTag: ColorFamily,
     val workTag: ColorFamily,
+    val success: Color = successLight,
+    val successContainer: Color = successContainerLight,
+    val onSuccessContainer: Color = onSuccessContainerLight,
+    val textTertiary: Color = textTertiaryLight,
+    val textDisabled: Color = textDisabledLight,
 )
 
 val lightScheme = lightColorScheme(
@@ -111,6 +116,11 @@ val extendedLight = ExtendedColorScheme(
 )
 
 val extendedDark = ExtendedColorScheme(
+    success = successDark,
+    successContainer = successContainerDark,
+    onSuccessContainer = onSuccessContainerDark,
+    textTertiary = textTertiaryDark,
+    textDisabled = textDisabledDark,
     contentTag = ColorFamily(
         contentTagDark,
         onContentTagDark,
@@ -149,6 +159,11 @@ fun extendedColorSchemeFor(colorScheme: ColorScheme, isDark: Boolean): ExtendedC
             colorContainer = colorScheme.secondaryContainer,
             onColorContainer = colorScheme.onSecondaryContainer,
         ),
+        success = fallback.success,
+        successContainer = fallback.successContainer,
+        onSuccessContainer = fallback.onSuccessContainer,
+        textTertiary = fallback.textTertiary,
+        textDisabled = fallback.textDisabled,
     )
 }
 

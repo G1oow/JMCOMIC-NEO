@@ -92,9 +92,7 @@ import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.rememberComicListGridState
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
 import com.par9uet.jm.ui.components.adaptiveDialogMaxHeight
-import com.par9uet.jm.ui.screens.tabScreen.ChromeCapsuleBottomMargin
-import com.par9uet.jm.ui.screens.tabScreen.ChromeCapsuleHeight
-import com.par9uet.jm.ui.screens.tabScreen.LocalTabFloatingChrome
+import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
 import com.par9uet.jm.ui.screens.tabScreen.TabHeader
 import com.par9uet.jm.ui.screens.collectScreen.CollectToolbar
 import com.par9uet.jm.ui.viewModel.UserViewModel
@@ -200,15 +198,10 @@ fun UserCollectComicScreen(
     // tab 模式下状态栏空间由外层预留，列表头部只画固定标题，
     // 不读取全局路由，避免切页退场时标题消失导致跳动。
     val listHeader: (@Composable () -> Unit)? = if (useScaffold) null else {
-        { TabHeader(inset = 0.dp, title = "我的收藏") }
+        { TabHeader(inset = 0.dp, title = "收藏") }
     }
 
-    val floatingChrome = LocalTabFloatingChrome.current
-    val bottomClearance = if (floatingChrome != null) {
-        floatingChrome.navigationBarInset + ChromeCapsuleHeight + ChromeCapsuleBottomMargin * 2
-    } else {
-        0.dp
-    }
+    val bottomClearance = LocalTabBottomContentPadding.current
 
     // 搜索 / 收藏夹 / 排序 工具条放进网格 header 随内容一起滚动：不再在拖动过程中收缩，
     // 避免网格高度突变把手指的滑动额外放大成“加速度”。
@@ -273,10 +266,11 @@ fun UserCollectComicScreen(
                         key = { it.id },
                         columns = adaptiveComicGridCells(localSetting.collectGridColumns),
                         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp + bottomClearance),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + bottomClearance),
                         header = gridHeader,
                         enablePullRefresh = false,
+                        emptyText = "还没有收藏的漫画",
                     ) { comic ->
                         Comic(
                             comic = comic,

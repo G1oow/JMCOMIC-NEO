@@ -203,3 +203,13 @@
 - 空/错/载 / 无网络 / 屏蔽标签过滤全部 / 未登录 / 已读章节 / 缺图 均有明确状态与下一步动作。
 - 字体缩放 1.3×：卡片标题 1 行省略、按钮不换行、列表行用 `heightIn`。
 - 深/浅色下正文对比度 ≥4.5:1；选中态同时用形状/字重/图标染色表达，不仅靠颜色。
+
+## 9. 实施后差异记录（2026-12-27，/PADO）
+
+1. **底部导航实现**：使用自定义 64dp Row + M3 `NavigationBarItem`（而非 `NavigationBar` 容器，因其默认高度 80dp），保留 M3 选中药丸指示器、`Role.Tab` 语义与 48dp 触控；`NavigationBarItem` 默认药丸尺寸与设计 56×30dp 略有出入。
+2. **顶部栏**：`CommonScaffold` 采用自定义 56dp Row（statusBarsPadding）而非 M3 `TopAppBar`，以满足 56dp 高度；详情页保留 M3 `TopAppBar` + scrollBehavior。
+3. **本周推荐数据**：`WeekData` 不含漫画列表，首页横轨使用现有 `weekComicPager`（既有接口）；无数据/失败时整块收起；「每周推荐」入口保留在「正在热更」区块动作中。
+4. **详情页**：底栏移除「相关」与「章节」按钮，分别由「相关推荐 · 更多」与话数卡「全部话数」承接；正文新增全宽主 CTA。
+5. **阅读器**：零代码改动，颜色/字阶随 `MaterialTheme` 继承新 Token（DEC-13）。
+6. **文案资源**：共享组件已接入 `strings.xml`；重写页面的内联文案沿用仓库既有硬编码风格，未全量迁移。
+7. **未迁移页面**：Login/SignIn/Welcome/DownloadComicDetail 保留自定义 Scaffold，仅继承 Token。

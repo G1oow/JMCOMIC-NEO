@@ -1,14 +1,15 @@
 package com.par9uet.jm.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,25 +18,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Password
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,91 +52,134 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.par9uet.jm.store.LocalSettingManager
-import com.par9uet.jm.store.UserManager
+import androidx.compose.ui.unit.sp
+import androidx.paging.compose.collectAsLazyPagingItems
+import coil.ImageLoader
+import com.par9uet.jm.cache.comicCoverCacheKey
+import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.data.models.HomeComicSwiperItem
-import com.par9uet.jm.ui.components.Comic
-import com.par9uet.jm.ui.components.HomeCategorySortDialog
+import com.par9uet.jm.network.ComicCoverUrlResolver
+import com.par9uet.jm.store.LocalSettingManager
+import com.par9uet.jm.store.RemoteSettingManager
+import com.par9uet.jm.store.UserManager
+import com.par9uet.jm.ui.components.AppSearchField
+import com.par9uet.jm.ui.components.CategoryTabs
+import com.par9uet.jm.ui.components.Comic as ComicCard
+import com.par9uet.jm.ui.components.ComicGridSkeleton
 import com.par9uet.jm.ui.components.ComicSkeleton
+import com.par9uet.jm.ui.components.EmptyState
+import com.par9uet.jm.ui.components.ErrorState
+import com.par9uet.jm.ui.components.FallbackAsyncImage
+import com.par9uet.jm.ui.components.HomeCategorySortDialog
+import com.par9uet.jm.ui.components.LoadMore
 import com.par9uet.jm.ui.components.ScrollToTopButton
+import com.par9uet.jm.ui.components.SectionHeader
 import com.par9uet.jm.ui.components.TabSkeleton
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
-import com.par9uet.jm.ui.screens.tabScreen.ChromeCapsuleBottomMargin
-import com.par9uet.jm.ui.screens.tabScreen.ChromeCapsuleHeight
-import com.par9uet.jm.ui.screens.tabScreen.LocalTabFloatingChrome
-import com.par9uet.jm.ui.screens.tabScreen.LocalTabHeader
+import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
+import com.par9uet.jm.ui.theme.AppRadius
+import com.par9uet.jm.ui.theme.AppSpacing
+import com.par9uet.jm.ui.theme.revealComicPage
+import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
 import com.par9uet.jm.ui.viewModel.UserViewModel
 import com.par9uet.jm.utils.filterBlockedTags
 import com.par9uet.jm.utils.orderHomeCategories
-import coil.ImageLoader
+import com.par9uet.jm.utils.shimmer
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
 import kotlin.math.abs
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import com.par9uet.jm.ui.theme.revealComicPage
 
-private const val TEXT_DISCOVER = "\u53d1\u73b0\u6f2b\u753b"
-private const val TEXT_FEATURED = "\u7cbe\u9009\u63a8\u8350"
-private const val TEXT_SEARCH_HINT = "\u641c\u7d22\u4f5c\u54c1\u3001\u4f5c\u8005\u6216 tag"
-private const val TEXT_WEEKLY = "\u6bcf\u5468"
-private const val TEXT_DOWNLOAD = "\u4e0b\u8f7d"
-private const val TEXT_SIGN = "\u7b7e\u5230"
-private const val TEXT_EXTRACT = "\u63d0\u53d6"
+private const val TEXT_DISCOVER = "发现"
+private const val TEXT_FEATURED = "本周精选"
+private const val TEXT_SEARCH_HINT = "搜索作品、作者或标签"
+private const val TEXT_EXTRACT = "提取码"
+private const val TEXT_DOWNLOAD = "下载中心"
+private const val TEXT_SIGN = "签到"
 private const val HOME_LOAD_MORE_DISTANCE = 8
+private const val HOME_WEEK_RAIL_LIMIT = 8
+private const val HOME_FEATURED_AFTER = 6
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HomeSkeleton(
-    onSearch: () -> Unit,
-    onDownload: () -> Unit,
-    onRecommend: () -> Unit,
-    onExtract: () -> Unit,
-    onSign: () -> Unit
-) {
-    val fakeTabSize = 6
+private fun HomeSkeleton() {
+    val fakeTabSize = 5
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(start = AppSpacing.lg, end = AppSpacing.lg, top = 4.dp, bottom = AppSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
-        HomeHeader(
-            categoryTitle = "",
-            onSearch = onSearch,
-            onDownload = onDownload,
-            onRecommend = onRecommend,
-            onExtract = onExtract,
-            onSign = onSign
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .shimmer()
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .shimmer()
+            )
+            Spacer(Modifier.width(16.dp))
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .shimmer()
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .clip(RoundedCornerShape(AppRadius.search))
+                .shimmer()
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .horizontalScroll(rememberScrollState()),
+                .height(46.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             for (index in 0 until fakeTabSize) {
-                key(index) {
-                    TabSkeleton(index)
-                }
+                key(index) { TabSkeleton(index) }
             }
         }
-        HorizontalDivider()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .shimmer()
+        )
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -141,31 +187,35 @@ private fun HomeSkeleton(
                 .verticalScroll(rememberScrollState()),
             maxItemsInEachRow = 3,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Top)
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top)
         ) {
-            for (i in 0 until 18) {
-                key(i) {
-                    ComicSkeleton(modifier = Modifier.weight(1f))
-                }
+            for (i in 0 until 9) {
+                key(i) { ComicSkeleton(modifier = Modifier.weight(1f)) }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     comicViewModel: ComicViewModel = koinActivityViewModel(),
     userViewModel: UserViewModel = koinActivityViewModel(),
+    comicDetailViewModel: ComicDetailViewModel = koinActivityViewModel(),
     userManager: UserManager = getKoin().get(),
-    localSettingManager: LocalSettingManager = getKoin().get()
+    localSettingManager: LocalSettingManager = getKoin().get(),
+    remoteSettingManager: RemoteSettingManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
     val homeComicState by comicViewModel.homeComicState.collectAsState()
+    val weekDataState by comicViewModel.weekDataState.collectAsState()
     val isLogin by userManager.isLoginState.collectAsState(false)
     val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsState()
     val localSetting by localSettingManager.localSettingState.collectAsState()
+    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsState()
     val context = LocalContext.current
     val imageLoader: ImageLoader = getKoin().get()
+    val weekPagingItems = comicViewModel.weekComicPager.collectAsLazyPagingItems()
     val onSearch = { mainNavController.navigate("comicSearch") }
     val onDownload = { mainNavController.navigate("download") }
     val onRecommend = { mainNavController.navigate("comicRecommend") }
@@ -181,6 +231,11 @@ fun HomeScreen(
     LaunchedEffect(localSetting.comicApiSource) {
         comicViewModel.getHomeComic(forceRefresh = false)
     }
+    LaunchedEffect(Unit) {
+        if (weekDataState.data == null && !weekDataState.isLoading) {
+            comicViewModel.getWeekData()
+        }
+    }
 
     LaunchedEffect(isLogin, localSetting.comicApiSource) {
         if (isLogin) {
@@ -192,13 +247,7 @@ fun HomeScreen(
     }
 
     if (homeComicState.list.isEmpty() && homeComicState.isLoading) {
-        HomeSkeleton(
-            onSearch = onSearch,
-            onDownload = onDownload,
-            onRecommend = onRecommend,
-            onExtract = onExtract,
-            onSign = onSign
-        )
+        HomeSkeleton()
         return
     }
 
@@ -237,7 +286,8 @@ fun HomeScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val screenWidth = maxWidth
         val allExcludedTags = localSetting.blockedTagList
         val comicList = remember(currentPageData, allExcludedTags) {
             (currentPageData?.list ?: listOf()).filterBlockedTags(allExcludedTags)
@@ -264,7 +314,6 @@ fun HomeScreen(
             null
         }
         val hasMorePages = currentPageData?.nextPage != null
-        // 滑到接近底部就向接口要下一页；首页分类列表与网格共用同一条滚动流。
         LaunchedEffect(categoryId, homeComicState.loadingMoreCategoryId) {
             val activeCategoryId = categoryId ?: return@LaunchedEffect
             snapshotFlow {
@@ -277,20 +326,30 @@ fun HomeScreen(
                 }
             }
         }
-        val floatingChrome = LocalTabFloatingChrome.current
-        val bottomClearance = if (floatingChrome != null) {
-            floatingChrome.navigationBarInset + ChromeCapsuleHeight + ChromeCapsuleBottomMargin * 2
+        val bottomClearance = LocalTabBottomContentPadding.current
+        val featuredComic = visibleComics.firstOrNull()
+        val remainingComics = if (featuredComic != null) visibleComics.drop(1) else visibleComics
+        val firstPosters = remainingComics.take(HOME_FEATURED_AFTER)
+        val restPosters = remainingComics.drop(HOME_FEATURED_AFTER)
+        val weekComics: List<Comic> = if (weekDataState.isError) {
+            emptyList()
         } else {
-            0.dp
+            weekPagingItems.itemSnapshotList.filterNotNull().take(HOME_WEEK_RAIL_LIMIT)
         }
+        val pageBackground = MaterialTheme.colorScheme.background
+
         PullToRefreshBox(
             modifier = Modifier.fillMaxSize(),
             isRefreshing = homeComicState.isLoading,
-            onRefresh = { comicViewModel.getHomeComic() }
+            onRefresh = {
+                comicViewModel.getHomeComic()
+                if (weekDataState.data == null) comicViewModel.getWeekData()
+            }
         ) {
             LazyVerticalGrid(
                 modifier = Modifier
                     .fillMaxSize()
+                    .statusBarsPadding()
                     .revealComicPage(
                         contentKey = selectedTabIndex to currentPageData?.id,
                         ready = visibleComics.isNotEmpty(),
@@ -309,7 +368,6 @@ fun HomeScreen(
                                 totalY += change.position.y - change.previousPosition.y
                             } while (event.changes.any { it.pressed })
 
-                            // 如果分类标签行发生了滚动，说明用户在滑动标签，不触发切换
                             val chipsScrolled = abs(chipsScrollState.value - chipsScrollAtDown) >= 2
                             if (!chipsScrolled &&
                                 abs(totalX) > 72.dp.toPx() &&
@@ -322,49 +380,135 @@ fun HomeScreen(
                                 }
                             }
                         }
-                },
+                    },
                 state = gridState,
                 columns = adaptiveComicGridCells(localSetting.homeGridColumns),
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Top),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp + bottomClearance)
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(
+                    start = AppSpacing.lg,
+                    end = AppSpacing.lg,
+                    top = 4.dp,
+                    bottom = AppSpacing.lg + bottomClearance,
+                )
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    // 顶栏和漫画列表同一条滚动流：滑动时一起滚出屏幕。
-                    LocalTabHeader.current?.invoke()
+                    HomeTopBar(
+                        onSign = onSign,
+                        onDownload = onDownload,
+                    )
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HomeHeader(
-                            categoryTitle = currentPageData?.title.orEmpty(),
-                            onSearch = onSearch,
-                            onDownload = onDownload,
-                            onRecommend = onRecommend,
-                            onExtract = onExtract,
-                            onSign = onSign
-                        )
-                        HomeCategoryChips(
-                            categories = categories,
-                            selectedIndex = selectedTabIndex,
-                            onSelect = onTabClick,
-                            scrollState = chipsScrollState,
-                            onSort = { showCategorySort = true },
+                    AppSearchField(
+                        placeholder = TEXT_SEARCH_HINT,
+                        onClick = onSearch,
+                        trailing = {
+                            Surface(
+                                onClick = onExtract,
+                                modifier = Modifier.height(46.dp),
+                                shape = RoundedCornerShape(AppRadius.search),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 13.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = TEXT_EXTRACT,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    )
+                }
+                stickyHeader {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(pageBackground)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .requiredWidth(screenWidth)
+                                .align(Alignment.Center)
+                                .background(pageBackground)
+                        ) {
+                            CategoryTabs(
+                                items = categories.map { it.id to it.title },
+                                selectedIndex = selectedTabIndex,
+                                onSelect = onTabClick,
+                                scrollState = chipsScrollState,
+                                onSort = if (categories.size > 1) {
+                                    { showCategorySort = true }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
+                }
+                if (featuredComic != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        FeaturedHeroCard(
+                            comic = featuredComic,
+                            imageLoader = imageLoader,
+                            imgHost = remoteSetting.imgHost,
+                            coverCacheDurationHours = localSetting.coverCacheDurationHours,
+                            onClick = {
+                                comicDetailViewModel.reset(featuredComic.id)
+                                mainNavController.navigate("comicDetail/${featuredComic.id}")
+                            },
                         )
                     }
                 }
-                items(items = visibleComics, key = { it.id }) {
-                    Comic(it)
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SectionHeader(
+                        title = "正在热更",
+                        actionLabel = "每周推荐",
+                        onAction = onRecommend,
+                    )
+                }
+                items(items = firstPosters, key = { it.id }) {
+                    ComicCard(it)
+                }
+                if (weekComics.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SectionHeader(
+                                title = "本周推荐",
+                                actionLabel = "查看全部",
+                                onAction = onRecommend,
+                            )
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                lazyRowItems(weekComics, key = { it.id }) { comic ->
+                                    ComicCard(
+                                        comic = comic,
+                                        modifier = Modifier.width(116.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                items(items = restPosters, key = { it.id }) {
+                    ComicCard(it)
                 }
                 if (comicList.isNotEmpty() && visibleComics.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 48.dp, horizontal = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            if (resolvingBlocked || loadingMore) {
+                        if (resolvingBlocked || loadingMore) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp, horizontal = 24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(28.dp),
                                     strokeWidth = 2.dp,
@@ -374,106 +518,58 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            } else {
-                                Text(
-                                    text = "当前分类的漫画已被全部过滤",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "可在 设置 中调整过滤条件",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                )
                             }
+                        } else {
+                            EmptyState(
+                                icon = Icons.Rounded.FilterAlt,
+                                title = "当前分类的漫画已被全部过滤",
+                                description = "可在 设置 中调整过滤条件",
+                                actionLabel = "去设置看看",
+                                onAction = { mainNavController.navigate("appLocalSetting") },
+                            )
                         }
                     }
                 }
                 if (comicList.isEmpty() && !homeComicState.isLoading) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         val isError = homeComicState.isError && homeComicState.list.isEmpty()
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 48.dp, horizontal = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(48.dp),
-                                tint = if (isError) {
-                                    MaterialTheme.colorScheme.error.copy(alpha = 0.72f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                }
+                        when {
+                            isError -> ErrorState(
+                                message = homeComicState.errorMsg?.ifBlank { "首页加载失败，请重试" }
+                                    ?: "首页加载失败，请重试",
+                                onRetry = { comicViewModel.getHomeComic(forceRefresh = true) },
                             )
-                            Text(
-                                text = when {
-                                    isError -> homeComicState.errorMsg?.ifBlank { "首页加载失败，请重试" } ?: "首页加载失败，请重试"
-                                    allExcludedTags.isNotEmpty() -> "当前分类的漫画已被全部过滤"
-                                    else -> "暂无漫画"
-                                },
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+
+                            allExcludedTags.isNotEmpty() -> EmptyState(
+                                icon = Icons.Rounded.FilterAlt,
+                                title = "当前分类暂无漫画",
+                                description = "内容可能被屏蔽标签全部过滤，可到设置里调整过滤条件。",
+                                actionLabel = "去设置看看",
+                                onAction = { mainNavController.navigate("appLocalSetting") },
                             )
-                            if (isError) {
-                                Button(onClick = { comicViewModel.getHomeComic(forceRefresh = true) }) {
-                                    Text("重试")
-                                }
-                            } else if (allExcludedTags.isNotEmpty()) {
-                                Text(
-                                    text = "可在 设置 中调整过滤条件",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                )
-                            }
+
+                            else -> EmptyState(
+                                icon = Icons.Rounded.Search,
+                                title = "暂无漫画",
+                                description = "稍后再来看看吧",
+                            )
                         }
                     }
                 }
                 if (comicList.isNotEmpty() && (loadingMore || loadMoreErrorMsg != null)) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (loadingMore) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            } else if (loadMoreErrorMsg != null) {
-                                Text(
-                                    text = loadMoreErrorMsg,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                                Button(onClick = {
-                                    categoryId?.let { comicViewModel.loadMoreHomeComic(it, force = true) }
-                                }) {
-                                    Text("重试")
-                                }
-                            }
-                        }
+                        LoadMore(
+                            isLoading = loadingMore,
+                            hasMore = hasMorePages,
+                            errorMessage = loadMoreErrorMsg,
+                            onRetry = {
+                                categoryId?.let { comicViewModel.loadMoreHomeComic(it, force = true) }
+                            },
+                        )
                     }
                 } else if (visibleComics.isNotEmpty() && !hasMorePages && !homeComicState.isLoading) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "没有更多数据了",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        LoadMore(isLoading = false, hasMore = false)
                     }
                 }
             }
@@ -481,227 +577,151 @@ fun HomeScreen(
                 gridState = gridState,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + bottomClearance),
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 16.dp + bottomClearance,
+                    ),
             )
         }
     }
 }
 
 @Composable
-private fun HomeHeader(
-    categoryTitle: String,
-    onSearch: () -> Unit,
+private fun HomeTopBar(
+    onSign: () -> Unit,
     onDownload: () -> Unit,
-    onRecommend: () -> Unit,
-    onExtract: () -> Unit,
-    onSign: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.extraLarge),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            tonalElevation = 2.dp
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = TEXT_DISCOVER,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = categoryTitle.ifBlank { TEXT_FEATURED },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .clip(MaterialTheme.shapes.large)
-                        .clickable(onClick = onSearch),
-                    color = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            modifier = Modifier.weight(1f),
-                            text = TEXT_SEARCH_HINT,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeQuickAction(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.Star,
-                label = TEXT_WEEKLY,
-                onClick = onRecommend
-            )
-            HomeQuickAction(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.Password,
-                label = TEXT_EXTRACT,
-                onClick = onExtract
-            )
-            HomeQuickAction(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.Download,
-                label = TEXT_DOWNLOAD,
-                onClick = onDownload
-            )
-            HomeQuickAction(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.CalendarMonth,
-                label = TEXT_SIGN,
-                onClick = onSign
-            )
-        }
-    }
-}
-
-/**
- * 首页分类按钮区。
- * 使用 Row + horizontalScroll，每个子组件用 pointerInput 手动检测点击。
- * 不使用 clickable（本地坐标位移为零导致误判 tap）。
- */
-@Composable
-private fun HomeCategoryChips(
-    categories: List<HomeComicSwiperItem>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    scrollState: ScrollState,
-    onSort: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(scrollState),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            categories.forEachIndexed { index, category ->
-                key(category.id) {
-                    CategoryChipItem(
-                        title = category.title,
-                        selected = selectedIndex == index,
-                        scrollState = scrollState,
-                        onClick = { onSelect(index) },
-                    )
-                }
-            }
-        }
-        if (categories.size > 1) {
-            IconButton(onClick = onSort) {
-                Icon(Icons.Default.SwapVert, contentDescription = "分类排序")
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryChipItem(
-    title: String,
-    selected: Boolean,
-    scrollState: ScrollState,
-    onClick: () -> Unit
-) {
-    val currentOnClick by rememberUpdatedState(onClick)
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
-    val labelColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Surface(
-        modifier = Modifier.pointerInput(Unit) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                val scrollAtDown = scrollState.value
-                do {
-                    val event = awaitPointerEvent()
-                } while (event.changes.any { it.pressed })
-                val scrollDelta = abs(scrollState.value - scrollAtDown)
-                if (scrollDelta < 2) {
-                    currentOnClick()
-                }
-            }
-        },
-        shape = MaterialTheme.shapes.large,
-        color = containerColor,
-        contentColor = labelColor
-    ) {
         Text(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            text = title,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            style = MaterialTheme.typography.labelLarge
+            modifier = Modifier.weight(1f),
+            text = TEXT_DISCOVER,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.W800,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-    }
-}
-
-@Composable
-private fun HomeQuickAction(
-    modifier: Modifier = Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
-    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
-    val borderColor = remember(outlineVariant) {
-        outlineVariant.copy(alpha = 0.35f)
-    }
-    Surface(
-        modifier = modifier
-            .height(46.dp)
-            .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        border = BorderStroke(1.dp, borderColor),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelLarge
+        IconButton(onClick = onSign, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.Default.CalendarMonth,
+                contentDescription = TEXT_SIGN,
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        IconButton(onClick = onDownload, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.Default.Download,
+                contentDescription = TEXT_DOWNLOAD,
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
+}
+
+@Composable
+private fun FeaturedHeroCard(
+    comic: Comic,
+    imageLoader: ImageLoader,
+    imgHost: String,
+    coverCacheDurationHours: Int,
+    onClick: () -> Unit,
+) {
+    val coverUrls = remember(comic.id, comic.coverUrl, imgHost) {
+        ComicCoverUrlResolver.resolve(
+            comicId = comic.id,
+            apiImage = comic.coverUrl,
+            configuredImageHost = imgHost,
+        )
+    }
+    val authorText = comic.authorList.joinToString(", ").ifBlank { "未知作者" }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick),
+    ) {
+        FallbackAsyncImage(
+            coverUrls = coverUrls,
+            cacheKey = comicCoverCacheKey(comic.id, coverCacheDurationHours),
+            cacheEnabled = coverCacheDurationHours > 0,
+            imageLoader = imageLoader,
+            contentDescription = "${comic.name}的封面",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.82f),
+                        )
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, end = 72.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = TEXT_FEATURED,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.W700,
+                letterSpacing = 0.8.sp,
+                color = Color.White.copy(alpha = 0.92f),
+            )
+            Text(
+                text = comic.name,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.W800,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$authorText · 阅读 ${formatCount(comic.readCount)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.82f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 14.dp, bottom = 14.dp)
+                .size(44.dp),
+            shape = CircleShape,
+            color = Color.White,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = "开始阅读",
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.scrim,
+                )
+            }
+        }
+    }
+}
+
+private fun formatCount(value: Int): String = when {
+    value >= 10000 -> {
+        val wan = value / 1000f / 10f
+        "${wan}万"
+    }
+    else -> value.toString()
 }

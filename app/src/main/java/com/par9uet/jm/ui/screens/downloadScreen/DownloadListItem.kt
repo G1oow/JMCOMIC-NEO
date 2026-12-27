@@ -1,6 +1,7 @@
 package com.par9uet.jm.ui.screens.downloadScreen
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -48,6 +49,7 @@ import android.net.Uri
 import com.par9uet.jm.cache.cachePathExists
 import com.par9uet.jm.cache.cachePathHasContent
 import com.par9uet.jm.cache.isDocumentCachePath
+import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.viewModel.DownloadComicGroup
 import com.par9uet.jm.utils.shimmer
 import org.koin.compose.getKoin
@@ -94,11 +96,12 @@ fun DownloadCoverGridItem(
             onClick = onClick,
             onLongClick = onLongClick
         ),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
     ) {
         Box {
             Column(
@@ -111,7 +114,7 @@ fun DownloadCoverGridItem(
                     modifier = Modifier
                         .aspectRatio(3f / 4f)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 )
                 Text(
@@ -123,14 +126,14 @@ fun DownloadCoverGridItem(
                     fontWeight = FontWeight.Medium
                 )
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    shape = RoundedCornerShape(999.dp),
+                    color = ExtendedTheme.colors.successContainer
                 ) {
                     Text(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         text = "已缓存 ${group.chapterCount} 章",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ExtendedTheme.colors.onSuccessContainer
                     )
                 }
             }
@@ -163,11 +166,12 @@ fun DownloadRowItem(
             onClick = onClick,
             onLongClick = onLongClick
         ),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
     ) {
         Row(
             modifier = Modifier
@@ -183,7 +187,7 @@ fun DownloadRowItem(
                 coverPath = group.coverPath,
                 title = group.name,
                 modifier = Modifier
-                    .width(64.dp)
+                    .width(44.dp)
                     .aspectRatio(3f / 4f)
                     .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -196,8 +200,9 @@ fun DownloadRowItem(
                     text = group.name,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.W600,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = if (group.chapterCount > 1) {

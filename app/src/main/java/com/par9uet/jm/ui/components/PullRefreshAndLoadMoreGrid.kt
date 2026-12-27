@@ -7,14 +7,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -22,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -50,7 +50,11 @@ fun <T : Any> PullRefreshAndLoadMoreGrid(
     itemVisible: (item: T) -> Boolean = { true },
     enablePullRefresh: Boolean = true,
     emptyText: String = "当前条件没有漫画",
+    emptyDescription: String? = null,
+    emptyActionLabel: String? = null,
+    onEmptyAction: (() -> Unit)? = null,
     onRefresh: (() -> Unit)? = null,
+    indexedItemContent: (@Composable (index: Int, item: T) -> Unit)? = null,
     itemContent: @Composable ((item: T) -> Unit),
 ) {
     val isRefreshing = lazyPagingItems.loadState.refresh is LoadState.Loading
@@ -68,19 +72,20 @@ fun <T : Any> PullRefreshAndLoadMoreGrid(
             }
             if (lazyPagingItems.itemCount == 0 && !isRefreshing) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        val error = lazyPagingItems.loadState.refresh as? LoadState.Error
-                        Text(
-                            text = error?.error?.message ?: emptyText,
-                            color = if (error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    val error = lazyPagingItems.loadState.refresh as? LoadState.Error
+                    if (error != null) {
+                        ErrorState(
+                            message = error.error.message ?: "加载失败，请重试",
+                            onRetry = { lazyPagingItems.retry() },
                         )
-                        if (error != null) {
-                            Button(onClick = { lazyPagingItems.retry() }) { Text("重试") }
-                        }
+                    } else {
+                        EmptyState(
+                            icon = Icons.Rounded.Search,
+                            title = emptyText,
+                            description = emptyDescription,
+                            actionLabel = emptyActionLabel,
+                            onAction = onEmptyAction,
+                        )
                     }
                 }
             }
@@ -90,53 +95,35 @@ fun <T : Any> PullRefreshAndLoadMoreGrid(
             ) { index ->
                 val item = lazyPagingItems[index]
                 if (item != null && itemVisible(item)) {
-                    itemContent(item)
+                    if (indexedItemContent != null) {
+                        indexedItemContent(index, item)
+                    } else {
+                        itemContent(item)
+                    }
                 }
             }
             when (val appendState = lazyPagingItems.loadState.append) {
                 is LoadState.Loading -> {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .padding(16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        }
+                        LoadMore(isLoading = true, hasMore = true)
                     }
                 }
 
                 is LoadState.Error -> {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("加载失败", color = MaterialTheme.colorScheme.error)
-                            Button(onClick = { lazyPagingItems.retry() }) {
-                                Text("重试")
-                            }
-                        }
+                        LoadMore(
+                            isLoading = false,
+                            hasMore = true,
+                            errorMessage = appendState.error.message ?: "加载失败",
+                            onRetry = { lazyPagingItems.retry() },
+                        )
                     }
                 }
 
                 is LoadState.NotLoading -> {
                     if (appendState.endOfPaginationReached && lazyPagingItems.itemCount > 0) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "没有更多数据了",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
+                            LoadMore(isLoading = false, hasMore = false)
                         }
                     }
                 }

@@ -33,9 +33,10 @@ fun getGitHash() = providers
 androidComponents {
     onVariants { variant ->
         val hash = getGitHash()
+        val coexistSuffix = if (variant.name.contains("coexist", ignoreCase = true)) "_coexist" else ""
         variant.outputs.forEach { output ->
             if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                output.outputFileName.set("jm-mobile_v${versionNameProp}_${hash}.apk")
+                output.outputFileName.set("jm-mobile_v${versionNameProp}_${hash}${coexistSuffix}.apk")
             }
         }
     }
@@ -107,6 +108,14 @@ android {
     }
 
     buildTypes {
+        // 可共存调试包：继承 debug 的调试能力，仅此变体替换 applicationId 后缀；
+        // 默认 debug / release 的 applicationId（jmcomicoi.net）保持不变。
+        create("coexist") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".coexist"
+            versionNameSuffix = "-coexist"
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

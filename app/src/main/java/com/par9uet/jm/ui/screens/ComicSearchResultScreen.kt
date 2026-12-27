@@ -2,6 +2,7 @@ package com.par9uet.jm.ui.screens
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -47,6 +49,8 @@ import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.Comic
 import com.par9uet.jm.ui.components.ComicSkeleton
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.EmptyState
+import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.ScrollToTopButton
 import com.par9uet.jm.ui.components.SelectDialog
@@ -68,8 +72,8 @@ private fun ComicSearchResultSkeleton(
         modifier = modifier.fillMaxSize(),
         columns = columns,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
         items(12) {
             ComicSkeleton(modifier = Modifier.fillMaxWidth())
@@ -175,13 +179,12 @@ fun ComicSearchResultScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(32.dp),
+                                .padding(16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            SearchResultMessageCard(
-                                title = "搜索结果加载失败",
+                            ErrorState(
                                 message = refreshError.error.message ?: "请检查网络后重试",
-                                action = { comicSearchLazyPagingItems.retry() },
+                                onRetry = { comicSearchLazyPagingItems.retry() },
                             )
                         }
                     }
@@ -190,14 +193,15 @@ fun ComicSearchResultScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(32.dp),
+                                .padding(16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            SearchResultMessageCard(
-                                title = "没有找到漫画",
-                                message = "可以修改关键词、排序或排除标签后重试",
-                                action = { navigateToSearchEditor() },
+                            EmptyState(
+                                icon = Icons.Rounded.Search,
+                                title = "没有找到相关作品",
+                                description = "可以修改关键词、排序或排除标签后重试",
                                 actionLabel = "修改搜索",
+                                onAction = { navigateToSearchEditor() },
                             )
                         }
                     }
@@ -209,7 +213,9 @@ fun ComicSearchResultScreen(
                             lazyPagingItems = comicSearchLazyPagingItems,
                             key = { it.id },
                             columns = gridColumns,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             Comic(it)
                         }
@@ -236,11 +242,13 @@ private fun SearchResultSummaryCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
     ) {
         Column(
             modifier = Modifier.padding(start = 16.dp, top = 14.dp, end = 8.dp, bottom = 12.dp),
@@ -322,11 +330,13 @@ private fun OrderFilterRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp),
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
     ) {
         Row(
             modifier = Modifier
@@ -374,11 +384,13 @@ private fun SearchDateFilterRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp),
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
     ) {
         Row(
             modifier = Modifier

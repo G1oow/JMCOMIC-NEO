@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.ImageLoader
@@ -47,6 +49,7 @@ import com.par9uet.jm.retrofit.model.NetWorkResult
 import com.par9uet.jm.store.RemoteSettingManager
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.ToastManager
+import com.par9uet.jm.ui.theme.AppRadius
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -133,6 +136,7 @@ fun ComicCoverImage(
     modifier: Modifier = Modifier.fillMaxWidth(),
     showIdChip: Boolean = false,
     copyOnLongPress: Boolean = false,
+    cornerRadius: Dp = AppRadius.poster,
     remoteSettingManager: RemoteSettingManager = getKoin().get(),
     localSettingManager: LocalSettingManager = getKoin().get(),
     imageLoader: ImageLoader = getKoin().get(),
@@ -164,7 +168,7 @@ fun ComicCoverImage(
             modifier = Modifier
                 .aspectRatio(3f / 4f)
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
+                .clip(RoundedCornerShape(cornerRadius))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
         if (showIdChip) {

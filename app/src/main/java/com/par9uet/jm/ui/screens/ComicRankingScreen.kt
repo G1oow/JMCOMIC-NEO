@@ -1,24 +1,27 @@
 package com.par9uet.jm.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,22 +30,73 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.par9uet.jm.data.models.ComicRankCategory
 import com.par9uet.jm.data.models.ComicRankPeriod
-import com.par9uet.jm.ui.components.Comic
-import com.par9uet.jm.ui.components.ComicSkeleton
 import com.par9uet.jm.ui.components.CommonScaffold
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
+import com.par9uet.jm.ui.components.cards.RankRow
 import com.par9uet.jm.ui.components.rememberComicListGridState
-import com.par9uet.jm.ui.components.adaptiveComicGridCells
+import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.viewModel.ComicViewModel
+import com.par9uet.jm.utils.shimmer
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun RankingSkeleton(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        repeat(6) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(22.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .shimmer()
+                )
+                Box(
+                    modifier = Modifier
+                        .width(46.dp)
+                        .height(61.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .shimmer()
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.75f)
+                            .height(16.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .shimmer()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.45f)
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .shimmer()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComicRankingScreen(
     targetType: String,
@@ -98,16 +152,16 @@ fun ComicRankingScreen(
         onNavigateBack = { mainNavController.popBackStack() },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Card(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(
@@ -132,7 +186,7 @@ fun ComicRankingScreen(
                             )
                         }
                     ) {
-                        Text("普通搜索")
+                        Text("普通搜索", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -141,7 +195,7 @@ fun ComicRankingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -150,63 +204,59 @@ fun ComicRankingScreen(
                         selected = period == option,
                         onClick = { selectPeriod(option) },
                         label = { Text(option.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.primary,
+                        ),
                     )
                 }
             }
 
-            if (isLoading) {
+            if (isLoading && pagingItems.itemCount > 0) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
 
-            if (isLoading && pagingItems.itemCount == 0) {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(10.dp),
-                    maxItemsInEachRow = 3,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Top),
-                ) {
-                    repeat(12) {
-                        ComicSkeleton(modifier = Modifier.weight(1f))
-                    }
+            when {
+                isLoading && pagingItems.itemCount == 0 -> {
+                    RankingSkeleton(modifier = Modifier.fillMaxWidth().weight(1f))
                 }
-            } else if (refreshError != null && pagingItems.itemCount == 0) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+
+                refreshError != null && pagingItems.itemCount == 0 -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = refreshError.error.message ?: "排行加载失败",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        com.par9uet.jm.ui.components.ErrorState(
+                            message = refreshError.error.message ?: "排行加载失败",
+                            onRetry = { pagingItems.retry() },
                         )
-                        Button(onClick = { pagingItems.retry() }) {
-                            Text("重试")
-                        }
                     }
                 }
-            } else {
-                PullRefreshAndLoadMoreGrid(
-                    modifier = Modifier.weight(1f),
-                    gridState = gridState,
-                    lazyPagingItems = pagingItems,
-                    key = { it.id },
-                    columns = adaptiveComicGridCells(localSetting.searchGridColumns),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                ) {
-                    Comic(it)
+
+                else -> {
+                    PullRefreshAndLoadMoreGrid(
+                        modifier = Modifier.weight(1f),
+                        gridState = gridState,
+                        lazyPagingItems = pagingItems,
+                        key = { it.id },
+                        columns = GridCells.Fixed(1),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        emptyText = "当前条件下暂无排行数据",
+                        indexedItemContent = { index, comic ->
+                            RankRow(rank = index + 1, comic = comic)
+                        },
+                        itemContent = {},
+                    )
                 }
             }
         }

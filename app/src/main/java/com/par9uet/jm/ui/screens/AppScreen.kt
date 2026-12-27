@@ -101,7 +101,7 @@ fun AppScreen(
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
                 val currentChapterId = backStackEntry.arguments?.getInt("currentChapterId") ?: -1
-                ComicChapterScreen(currentChapterId = currentChapterId)
+                ComicChapterScreen(currentChapterId = currentChapterId, comicId = id)
             }
             composable(
                 route = "comicRelate/{id}",
