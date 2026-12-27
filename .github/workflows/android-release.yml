@@ -30,6 +30,10 @@ jobs:
           echo "name=$version_name" >> "$GITHUB_OUTPUT"
           echo "code=$version_code" >> "$GITHUB_OUTPUT"
           echo "tag=v$version_name" >> "$GITHUB_OUTPUT"
+          case "$version_name" in
+            *-*) echo "pre=1" >> "$GITHUB_OUTPUT" ;;
+            *) echo "pre=0" >> "$GITHUB_OUTPUT" ;;
+          esac
           echo "版本 $version_name (versionCode $version_code)"
 
       - name: Set up JDK 21
@@ -95,14 +99,15 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             --stacktrace --console=plain
 
-      # 只在 main 或 v* 标签上发布，分支上的验证构建不会产生 Release 和标签。
+      # 只在 main / beta 分支或 v* 标签上发布，分支上的验证构建不会产生 Release 和标签。
       - name: Publish GitHub release
-        if: github.ref_type == 'tag' || github.ref_name == 'main'
+        if: github.ref_type == 'tag' || github.ref_name == 'main' || github.ref_name == 'beta'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
           TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.version.outputs.pre }}
         run: |
           set -euo pipefail
           apk=$(ls app/build/outputs/apk/release/*.apk | head -n1)
@@ -113,7 +118,11 @@ jobs:
             echo "版本 \`$TAG\`（versionCode $VERSION_CODE）"
             echo
             echo "APK 由 GitHub Actions 使用项目自有密钥签名，可直接下载覆盖安装；"
-            echo "应用内的「检查更新」会读取这个 Release。"
+            if [ "$PRERELEASE" = "1" ]; then
+              echo "本版是预发布（prerelease），不会进入应用内的「检查更新」通道，请手动下载安装。"
+            else
+              echo "应用内的「检查更新」会读取这个 Release。"
+            fi
           } > "$notes"
 
           changelog=""
@@ -128,14 +137,22 @@ jobs:
             ' "$changelog" >> "$notes"
           fi
 
+          # 标签带预发布后缀（如 v2.0.0-beta.1）时发布为 prerelease，不占用 releases/latest，
+          # 正式用户的应用内「检查更新」不会收到 beta 提示。
+          if [ "$PRERELEASE" = "1" ]; then
+            release_flags="--prerelease --latest=false"
+          else
+            release_flags="--latest --prerelease=false"
+          fi
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG 已存在，更新说明并覆盖 APK"
-            gh release edit "$TAG" --title "$TAG" --notes-file "$notes" --latest
+            gh release edit "$TAG" --title "$TAG" --notes-file "$notes" $release_flags
             gh release upload "$TAG" "$apk" --clobber
           elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            gh release create "$TAG" "$apk" --title "$TAG" --notes-file "$notes" --latest --verify-tag
+            gh release create "$TAG" "$apk" --title "$TAG" --notes-file "$notes" $release_flags --verify-tag
           else
-            gh release create "$TAG" "$apk" --title "$TAG" --notes-file "$notes" --latest --target "$GITHUB_SHA"
+            gh release create "$TAG" "$apk" --title "$TAG" --notes-file "$notes" $release_flags --target "$GITHUB_SHA"
           fi
           echo "已发布 $TAG"
 
