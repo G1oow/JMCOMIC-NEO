@@ -1,3 +1,15 @@
+# v2.0.0-beta.1
+
+- 全新 UI/UX 排布（Direction A）：首页、详情、搜索、榜单、每周必看、收藏、我的、下载与二级页统一到暖纸 / 近黑中性面与新品牌色；新增 `Spacing.kt`（AppSpacing / AppSizes / AppRadius / AppBottomBarHeight）
+- 底部导航改为固定 4 项（首页 / 收藏 / 下载 / 我的，开启 AI 入口时 AI 为第 2 项），选中 pill + 加粗标签；≥700dp 宽屏改走 NavigationRail，不再显示底栏
+- 新增公共组件：StateViews（空态 / 错误 / 骨架）、ComicPosterCard / ComicRowCard / RankRow、SectionHeader、CategoryTabs、AppSearchField、PrimaryCtaButton、IconActionButton、BottomActionBar、ChapterTile；shimmer 跟随系统动效开关，关闭动画时静态展示
+- 首页重排：搜索栏 + 提取码、吸顶分类 Tab + 排序、精选大卡、3 列海报网格与本周推荐横轨；保留分类滑动、排序、屏蔽标签过滤、分页与下拉刷新
+- 详情页重排：封面头部与三组等宽统计、全宽主 CTA、标签展开、多列话数卡、相关推荐横轨与固定底部操作条；保留收藏夹与章节多选缓存弹窗
+- 通用顶栏改为自定义 56dp 顶栏，20+ 二级页自动继承；登录 / 引导 / 下载详情页与其余设置页仅继承新 token，未逐一重排
+- 阅读页代码零改动
+- 新增 `docs/` 设计方案包（设计系统、实施计划、验收清单）与 `design-previews/` 三套方向预览
+- 兼容性说明：无数据结构、存储格式与导航路由变更，可直接覆盖安装 1.3.0；本版为 beta 预发布（prerelease），不进入应用内「检查更新」通道，需手动下载安装
+
 # v1.3.0
 
 - 设置页各分组支持点击标题折叠与展开，折叠状态在页面重建后保持
