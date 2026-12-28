@@ -767,7 +767,7 @@ private fun ChapterCachePickerDialog(
                         Text(text = if (allSelected) "取消全选" else "全选")
                     }
                     LazyColumn(modifier = Modifier.heightIn(max = adaptiveDialogMaxHeight())) {
-                        itemsIndexed(chapters) { index, chapter ->
+                        itemsIndexed(chapters, key = { _, chapter -> chapter.id }) { index, chapter ->
                             val selected = chapter.id in selectedChapterIds
                             Row(
                                 modifier = Modifier
@@ -1092,7 +1092,7 @@ private fun ChapterPickerDialog(
                     state = listState,
                     modifier = Modifier.heightIn(max = adaptiveDialogMaxHeight())
                 ) {
-                    itemsIndexed(chapters) { index, chapter ->
+                    itemsIndexed(chapters, key = { _, chapter -> chapter.id }) { index, chapter ->
                         val selected = chapter.id == currentChapterId
                         val read = chapter.id in readChapterIds
                         Surface(
