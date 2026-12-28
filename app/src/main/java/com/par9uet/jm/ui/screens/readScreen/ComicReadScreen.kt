@@ -524,11 +524,7 @@ fun ComicReadScreen(
                         }
                     },
                     onComment = {
-                        if (!isLogin) {
-                            mainNavController.navigate("login")
-                        } else {
-                            mainNavController.navigate("comment/$comicId")
-                        }
+                        mainNavController.navigate("comment/$comicId")
                     },
                     onChapterJump = {
                         if (readableChapters.isNotEmpty()) {
