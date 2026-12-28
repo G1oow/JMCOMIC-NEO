@@ -26,4 +26,27 @@ class CountFormatterTest {
         assertEquals("12万", formatWanCount(120000))
         assertEquals("12.5万", formatWanCount(125000))
     }
+
+    @Test
+    fun keepsKCountsBelowOneThousandAsIs() {
+        assertEquals("0", formatKCount(0))
+        assertEquals("999", formatKCount(999))
+    }
+
+    @Test
+    fun showsOneDecimalKBelowTenThousand() {
+        assertEquals("1K", formatKCount(1000))
+        assertEquals("6.1K", formatKCount(6100))
+        assertEquals("9.9K", formatKCount(9949))
+        assertEquals("10K", formatKCount(9999))
+    }
+
+    @Test
+    fun roundsKToWholeNumberFromTenThousand() {
+        assertEquals("10K", formatKCount(10000))
+        assertEquals("61K", formatKCount(61357))
+        assertEquals("1000K", formatKCount(999999))
+        assertEquals("1000K", formatKCount(1000000))
+        assertEquals("1235K", formatKCount(1234567))
+    }
 }

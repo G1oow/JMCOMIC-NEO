@@ -99,7 +99,7 @@ import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.theme.tabular
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.utils.comicTitleFontSizeSp
-import com.par9uet.jm.utils.formatWanCount
+import com.par9uet.jm.utils.formatKCount
 import com.par9uet.jm.utils.normalizeBlockedTag
 import com.par9uet.jm.utils.shimmer
 import org.koin.compose.getKoin
@@ -272,15 +272,15 @@ private fun ComicHeaderInfo(
         ) {
             ComicStatItem(
                 label = "阅读",
-                value = formatWanCount(comic.readCount),
+                value = formatKCount(comic.readCount),
             )
             ComicStatItem(
                 label = "喜欢",
-                value = formatWanCount(comic.likeCount),
+                value = formatKCount(comic.likeCount),
             )
             ComicStatItem(
                 label = "评论",
-                value = formatWanCount(comic.commentCount),
+                value = formatKCount(comic.commentCount),
             )
         }
     }
