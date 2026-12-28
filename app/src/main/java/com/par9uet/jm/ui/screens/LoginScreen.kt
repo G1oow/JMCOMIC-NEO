@@ -83,8 +83,12 @@ fun LoginScreen(
 
     LaunchedEffect(isLogin) {
         if (isLogin) {
-            mainNavController.navigate("tab/user") {
-                popUpTo("login") { inclusive = true }
+            // 登录成功后回到触发登录的页面（如评论页），不丢当前上下文；
+            // 没有可返回的页面时才落回「我的」。
+            if (!mainNavController.popBackStack()) {
+                mainNavController.navigate("tab/user") {
+                    popUpTo("login") { inclusive = true }
+                }
             }
         }
     }

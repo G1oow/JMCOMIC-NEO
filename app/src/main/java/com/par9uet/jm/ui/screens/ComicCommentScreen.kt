@@ -294,9 +294,11 @@ fun ComicCommentArea(
 ) {
     val focusManager = LocalFocusManager.current
     val mainNavController = LocalMainNavController.current
-    val isLogin by userManager.isLoginState.collectAsState(false)
     val userState by userManager.userState.collectAsState()
     val currentUserId = userState.data?.id ?: 0
+    // 直接由 userState 派生登录态：isLoginState 是 map 出来的冷流，
+    // collectAsState(false) 首帧恒为未登录，已登录用户进入评论页会闪一下登录占位。
+    val isLogin = currentUserId > 0
     val localSetting by localSettingManager.localSettingState.collectAsState()
     val activeBlockedKeywordCount = remember(
         localSetting.commentKeywordFilterEnabled,
@@ -354,11 +356,7 @@ fun ComicCommentArea(
     }
 
     if (useScaffold) {
-        LaunchedEffect(isLogin) {
-            if (!isLogin) {
-                mainNavController.navigate("login")
-            }
-        }
+        // 未登录也允许浏览评论，只在点赞/回复/发表等需要身份的动作上引导登录。
         // 标题：优先显示漫画标题，否则显示"评论"
         val comicTitle = comicDetailState.data?.let { "${it.name} · JM${it.id}" } ?: "评论"
         CommonScaffold(title = comicTitle, bottomBar = inputBar) {
