@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_ANT
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_APPLE
+import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_CUSTOM
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_DEFAULT
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_FLUENT
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_FOREST
@@ -444,6 +445,18 @@ fun findColorPalettePreset(id: String?): ColorPalettePreset? =
     colorPalettePresets.firstOrNull { it.id == id }
 
 // ---------- 运行时覆盖：自定义四色 / AMOLED 纯黑 ----------
+
+/** 只在预设选中「自定义」时叠加用户四色；其它预设原样返回，避免残留的自定义色干扰预设。 */
+fun applyCustomColorsForPreset(
+    base: ColorScheme,
+    presetId: String?,
+    isDark: Boolean,
+    customOverride: (Int) -> String?,
+): ColorScheme = if (presetId == COLOR_PALETTE_PRESET_CUSTOM) {
+    applyCustomColors(base, isDark, customOverride)
+} else {
+    base
+}
 
 /** 用用户自定义四色覆盖 base 的主色系角色，未设置的颜色沿用 base。 */
 fun applyCustomColors(

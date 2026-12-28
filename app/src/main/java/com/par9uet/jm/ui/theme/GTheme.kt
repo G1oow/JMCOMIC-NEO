@@ -61,7 +61,7 @@ fun AppTheme(
         // AMOLED 只压中性色到纯黑，主色与文字仍由当前预设决定
         if (isDark && setting.amoledDarkEnabled) scheme = scheme.withAmoledBlack()
         if (!useDynamic) {
-            scheme = applyCustomColors(scheme, isDark) { slot ->
+            scheme = applyCustomColorsForPreset(scheme, setting.colorPalettePreset, isDark) { slot ->
                 when (slot) {
                     0 -> setting.customColorPrimary
                     1 -> setting.customColorSecondary

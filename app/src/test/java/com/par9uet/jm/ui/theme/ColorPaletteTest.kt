@@ -1,6 +1,7 @@
 package com.par9uet.jm.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_CUSTOM
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_DEFAULT
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -84,6 +85,29 @@ class ColorPaletteTest {
         assertEquals(base.secondary, overridden.secondary)
         assertEquals(base.background, overridden.background)
         assertEquals(base, applyCustomColors(base, isDark = false) { null })
+    }
+
+    @Test
+    fun customColorsOnlyApplyToCustomPreset() {
+        val base = colorPalettePresets.first { it.id == "apple" }.light
+        val override = { slot: Int -> if (slot == 0) "#FF4F5F7F" else null }
+        // 残留的自定义色不能在其它预设上生效
+        assertEquals(base, applyCustomColorsForPreset(base, "apple", false, override))
+        assertEquals(base, applyCustomColorsForPreset(base, null, false, override))
+        val custom = applyCustomColorsForPreset(base, COLOR_PALETTE_PRESET_CUSTOM, false, override)
+        assertEquals(Color(0xFF4F5F7F), custom.primary)
+        assertEquals(base.secondary, custom.secondary)
+    }
+
+    @Test
+    fun amoledCombinesWithEveryPreset() {
+        colorPalettePresets.forEach { preset ->
+            val amoled = preset.dark.withAmoledBlack()
+            assertEquals(preset.id, Color(0xFF000000), amoled.background)
+            assertEquals(preset.id, Color(0xFF000000), amoled.surface)
+            assertEquals(preset.id, preset.dark.primary, amoled.primary)
+            assertEquals(preset.id, preset.dark.onSurface, amoled.onSurface)
+        }
     }
 
     @Test

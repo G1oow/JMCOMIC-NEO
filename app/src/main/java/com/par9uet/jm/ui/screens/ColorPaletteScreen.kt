@@ -52,7 +52,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_CUSTOM
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_DEFAULT
 import com.par9uet.jm.data.models.COLOR_PALETTE_PRESET_MONET
-import com.par9uet.jm.data.models.LocalSetting
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.CommonScaffold
 import com.par9uet.jm.ui.theme.colorPalettePresets
@@ -121,8 +120,7 @@ fun ColorPaletteScreen(
                         selectedPreset = localSetting.colorPalettePreset,
                         hasCustomOverride = hasCustomOverride,
                         onSelect = { presetId ->
-                            // 切换预设时清空自定义颜色覆盖
-                            localSettingManager.updateCustomColor(null, null, null, null)
+                            // 只切预设：自定义四色留在设置里，切回「自定义」时继续生效
                             localSettingManager.updateColorPalettePreset(presetId)
                         }
                     )
@@ -254,7 +252,7 @@ private fun PresetGrid(
                 name = "莫奈取色",
                 lightScheme = dynamicLight,
                 darkScheme = dynamicDark,
-                selected = !hasCustomOverride && selectedPreset == COLOR_PALETTE_PRESET_MONET,
+                selected = selectedPreset == COLOR_PALETTE_PRESET_MONET,
                 onClick = { onSelect(COLOR_PALETTE_PRESET_MONET) }
             )
         }
@@ -263,17 +261,25 @@ private fun PresetGrid(
                 name = preset.name,
                 lightScheme = preset.light,
                 darkScheme = preset.dark,
-                selected = !hasCustomOverride && preset.id == selectedPreset,
+                selected = preset.id == selectedPreset,
                 onClick = { onSelect(preset.id) }
             )
         }
         if (hasCustomOverride) {
+            val customSelected = selectedPreset == COLOR_PALETTE_PRESET_CUSTOM
+            val customBorder = if (customSelected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outlineVariant
             Card(
                 onClick = { onSelect(COLOR_PALETTE_PRESET_CUSTOM) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = if (customSelected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = androidx.compose.foundation.BorderStroke(
+                    if (customSelected) 2.dp else 1.dp,
+                    customBorder
                 )
             ) {
                 Row(
@@ -283,24 +289,28 @@ private fun PresetGrid(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "自定义",
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            fontWeight = if (customSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (customSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "已自定义颜色，点击预设恢复",
+                            text = if (customSelected) "正在使用自定义四色" else "已保存的自定义四色，点击切回",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = if (customSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Icon(
-                        Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    if (customSelected) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
                 }
             }
         }
