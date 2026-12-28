@@ -1,13 +1,6 @@
 package com.par9uet.jm.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -23,9 +16,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
@@ -33,6 +29,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -68,11 +65,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -114,6 +111,7 @@ import com.par9uet.jm.ui.components.FallbackAsyncImage
 import com.par9uet.jm.ui.components.HomeCategorySortDialog
 import com.par9uet.jm.ui.components.LoadMore
 import com.par9uet.jm.ui.components.ScrollToTopButton
+import com.par9uet.jm.ui.components.ScrollToTopButtonShadowRoom
 import com.par9uet.jm.ui.components.SectionHeader
 import com.par9uet.jm.ui.components.TabSkeleton
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
@@ -121,11 +119,11 @@ import com.par9uet.jm.ui.screens.tabScreen.HomeBarsCollapseState
 import com.par9uet.jm.ui.screens.tabScreen.LocalHomeBarsCollapseState
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
 import com.par9uet.jm.ui.theme.AppRadius
+import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionEasing
-import com.par9uet.jm.ui.theme.motionExitEasing
 import com.par9uet.jm.ui.theme.revealComicPage
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
@@ -141,6 +139,7 @@ import kotlinx.coroutines.flow.map
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val TEXT_DISCOVER = "发现"
 private const val TEXT_FEATURED = "本周精选"
@@ -159,6 +158,12 @@ private const val HOME_FEATURED_DOT_ACTIVE_WIDTH_DP = 14
 private const val HOME_FEATURED_DOT_STEP_DP = 10
 private const val HOME_FEATURED_INDICATOR_END_DP = 14
 private const val HOME_BARS_COLLAPSE_THRESHOLD_DP = 48
+
+/** 标题行区块（4dp 上间距 + 56dp 标题行 + 14dp 与搜索栏的间距）；只在列表最顶上出现。 */
+private val HOME_TITLE_BLOCK_HEIGHT = 74.dp
+
+/** 顶栏本体：搜索框 + 提取码这一栏的高度。 */
+private val HOME_SEARCH_ROW_HEIGHT = 46.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -345,33 +350,20 @@ private fun HomeContent(
     val collapseThresholdPx = with(LocalDensity.current) {
         HOME_BARS_COLLAPSE_THRESHOLD_DP.dp.toPx()
     }
-    val barsScrollConnection = remember(homeBarsCollapse, collapseThresholdPx) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                // 只统计列表真正消费掉的纵向位移；横向切分类手势与下拉刷新都不会进到这里
-                // Compose onPostScroll 的 consumed.y 在手指下滑（往回滚）时为正，交给状态类统一换算
-                if (consumed.y != 0f) {
-                    homeBarsCollapse?.onNestedPostScroll(consumed.y, collapseThresholdPx)
-                }
-                return Offset.Zero
-            }
-        }
+    val barsScrollModifier = remember(homeBarsCollapse) {
+        if (homeBarsCollapse == null) Modifier else Modifier.nestedScroll(homeBarsCollapse.nestedScrollConnection)
     }
     LaunchedEffect(gridState, homeBarsCollapse, collapseThresholdPx) {
         val collapseState = homeBarsCollapse ?: return@LaunchedEffect
-        // 首次进入或切回首页时按当前滚动位置决定形态
+        // 首次进入或切回首页时按当前滚动位置同步形态，不播动画
         collapseState.syncFromScrollPosition(
-            scrolledBeyondThreshold = gridState.firstVisibleItemIndex > 0 ||
+            collapsed = gridState.firstVisibleItemIndex > 0 ||
                 gridState.firstVisibleItemScrollOffset >= collapseThresholdPx
         )
         snapshotFlow {
             gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
         }.distinctUntilChanged().collect { atTop ->
-            if (atTop) collapseState.expand()
+            if (atTop) collapseState.show()
         }
     }
     // 最近一次切分类的方向，交给列表揭示动画做同方向的微位移
@@ -457,28 +449,19 @@ private fun HomeContent(
                 if (weekDataState.data == null) comicViewModel.getWeekData()
             }
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-            ) {
-                HomeCollapsibleHeader(
-                    collapseState = homeBarsCollapse,
-                    onSign = onSign,
-                    onDownload = onDownload,
-                    onSearch = onSearch,
-                    onExtract = onExtract,
-                )
+            Box(modifier = Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
+                    // 顶栏不再占列表的布局：列表始终铺满并把顶栏高度加到顶部 contentPadding，
+                    // 收起时只把顶栏移出视口，视口尺寸不变，滚动不会多出一段「加速度」
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+                        .fillMaxSize()
+                        .statusBarsPadding()
                         .revealComicPage(
                             contentKey = selectedTabIndex to currentPageData?.id,
                             ready = visibleComics.isNotEmpty(),
                             direction = tabSwitchDirection,
                         )
-                        .nestedScroll(barsScrollConnection)
+                        .then(barsScrollModifier)
                         .pointerInput(selectedTabIndex, categories.map { it.id }) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -515,28 +498,11 @@ private fun HomeContent(
                     contentPadding = PaddingValues(
                         start = AppSpacing.lg,
                         end = AppSpacing.lg,
-                        top = 10.dp,
+                        top = HOME_TITLE_BLOCK_HEIGHT + HOME_SEARCH_ROW_HEIGHT +
+                            AppSizes.MinTouchTarget + 10.dp,
                         bottom = AppSpacing.lg + bottomClearance,
                     )
                 ) {
-                    stickyHeader {
-                        HomeCategoryHeaderRow(
-                            collapseState = homeBarsCollapse,
-                            categories = categories.map { it.id to it.title },
-                            selectedIndex = selectedTabIndex,
-                            onSelect = onTabClick,
-                            scrollState = chipsScrollState,
-                            screenWidth = screenWidth,
-                            background = pageBackground,
-                            onSort = if (categories.size > 1) {
-                                { showCategorySort = true }
-                            } else {
-                                null
-                            },
-                            onSign = onSign,
-                            onDownload = onDownload,
-                        )
-                    }
                     if (featuredPool.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             key(categoryId, featuredPool.size) {
@@ -663,62 +629,142 @@ private fun HomeContent(
                         }
                     }
                 }
+                HomeBarsOverlay(
+                    collapseState = homeBarsCollapse,
+                    gridState = gridState,
+                    screenWidth = screenWidth,
+                    categories = categories.map { it.id to it.title },
+                    selectedIndex = selectedTabIndex,
+                    onSelect = onTabClick,
+                    scrollState = chipsScrollState,
+                    background = pageBackground,
+                    onSort = if (categories.size > 1) {
+                        { showCategorySort = true }
+                    } else {
+                        null
+                    },
+                    onSign = onSign,
+                    onDownload = onDownload,
+                    onSearch = onSearch,
+                    onExtract = onExtract,
+                )
             }
+            val density = LocalDensity.current
+            val tabBarVisible = bottomClearance > 0.dp
+            // 底边避让按「底栏展开」算静态值，收起的落差用收起进度在绘制期补，按钮跟着底栏一起上下移动
+            val scrollToTopBaseClearance = if (tabBarVisible) {
+                with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + AppBottomBarHeight
+            } else {
+                0.dp
+            }
+            val tabBarLiftPx = with(density) { AppBottomBarHeight.toPx() }
             ScrollToTopButton(
                 gridState = gridState,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
+                    // 用摆放期偏移而不是 graphicsLayer：不建独立图层，FAB 的阴影不会在滑动时被重栅格化成方块
+                    .offset {
+                        val lift = if (tabBarVisible) {
+                            (tabBarLiftPx * (homeBarsCollapse?.progress ?: 0f)).roundToInt()
+                        } else {
+                            0
+                        }
+                        IntOffset(0, lift)
+                    }
                     .padding(
                         start = 16.dp,
-                        end = 16.dp,
+                        // 组件内部已为阴影预留了一圈余量，这里扣掉，按钮离屏幕边缘的视觉距离保持不变
+                        end = 16.dp - ScrollToTopButtonShadowRoom,
                         top = 16.dp,
-                        bottom = 16.dp + bottomClearance,
+                        bottom = 16.dp - ScrollToTopButtonShadowRoom + scrollToTopBaseClearance,
                     ),
+                scrollingBackward = { homeBarsCollapse?.scrollingBackward ?: true },
             )
         }
     }
 }
 
+/** 顶栏随列表滚出的位移：标题行滑走前最多移动一个标题区块的高度。 */
+private fun titleScrollPx(gridState: LazyGridState, titleBlockPx: Float): Float {
+    val offset = if (gridState.firstVisibleItemIndex == 0) {
+        gridState.firstVisibleItemScrollOffset.toFloat()
+    } else {
+        titleBlockPx
+    }
+    return offset.coerceIn(0f, titleBlockPx)
+}
+
+/**
+ * 首页覆盖层：标题行、顶栏（搜索 + 提取码）、分类行。
+ *
+ * 只在绘制期做位移（gridState / progress 都在 graphicsLayer 里读），列表视口尺寸与布局始终不变，
+ * 滚动位移不会被栏位变化放大，滚动与手指保持 1:1：
+ * - 标题行（发现 + 签到/下载）只在列表最顶上出现，跟列表滚动 1:1 滑走；
+ * - 顶栏本体只保留搜索 + 提取码这一栏，随收起进度滑出；
+ * - 分类行跟着顶栏走，顶栏收起后钉在状态栏下方。
+ */
 @Composable
-private fun HomeCollapsibleHeader(
+private fun HomeBarsOverlay(
     collapseState: HomeBarsCollapseState?,
+    gridState: LazyGridState,
+    screenWidth: Dp,
+    categories: List<Pair<String, String>>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    scrollState: ScrollState,
+    background: Color,
+    onSort: (() -> Unit)?,
     onSign: () -> Unit,
     onDownload: () -> Unit,
     onSearch: () -> Unit,
     onExtract: () -> Unit,
 ) {
-    val collapsed = collapseState?.collapsed == true
-    val motion = LocalAppMotion.current
-    AnimatedVisibility(
-        visible = !collapsed,
-        enter = if (motion.enabled) {
-            expandVertically(tween(motion.enterMs, easing = motionEasing)) +
-                fadeIn(tween(motion.enterMs, easing = motionEasing))
-        } else {
-            EnterTransition.None
-        },
-        exit = if (motion.enabled) {
-            shrinkVertically(tween(motion.enterMs, easing = motionEasing)) +
-                fadeOut(tween(motion.exitMs, easing = motionExitEasing))
-        } else {
-            ExitTransition.None
-        },
+    val density = LocalDensity.current
+    val titleBlockPx = with(density) { HOME_TITLE_BLOCK_HEIGHT.toPx() }
+    val searchRowPx = with(density) { HOME_SEARCH_ROW_HEIGHT.toPx() }
+    // 覆盖层裁剪在状态栏下方：栏位滑出时直接被裁掉，不会在状态栏那一条里露出来
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .clipToBounds()
     ) {
         Column(
-            modifier = Modifier.padding(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            // 固定占满标题区块高度，滑走时顶部不会露出内容
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(HOME_TITLE_BLOCK_HEIGHT)
+                .graphicsLayer { translationY = -titleScrollPx(gridState, titleBlockPx) }
+                .background(background),
         ) {
             HomeTopBar(
                 onSign = onSign,
                 onDownload = onDownload,
+                modifier = Modifier
+                    .padding(horizontal = AppSpacing.lg)
+                    .padding(top = 4.dp),
             )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = HOME_TITLE_BLOCK_HEIGHT)
+                .graphicsLayer {
+                    val titleScroll = titleScrollPx(gridState, titleBlockPx)
+                    translationY = -(titleScroll + searchRowPx * (collapseState?.progress ?: 0f))
+                }
+                .background(background),
+        ) {
             AppSearchField(
                 placeholder = TEXT_SEARCH_HINT,
                 onClick = onSearch,
+                modifier = Modifier
+                    .padding(horizontal = AppSpacing.lg)
+                    .height(HOME_SEARCH_ROW_HEIGHT),
                 trailing = {
                     Surface(
                         onClick = onExtract,
-                        modifier = Modifier.height(46.dp),
+                        modifier = Modifier.height(HOME_SEARCH_ROW_HEIGHT),
                         shape = RoundedCornerShape(AppRadius.search),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -736,13 +782,21 @@ private fun HomeCollapsibleHeader(
                     }
                 }
             )
+            HomeCategoryHeaderRow(
+                categories = categories,
+                selectedIndex = selectedIndex,
+                onSelect = onSelect,
+                scrollState = scrollState,
+                screenWidth = screenWidth,
+                background = background,
+                onSort = onSort,
+            )
         }
     }
 }
 
 @Composable
 private fun HomeCategoryHeaderRow(
-    collapseState: HomeBarsCollapseState?,
     categories: List<Pair<String, String>>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
@@ -750,10 +804,7 @@ private fun HomeCategoryHeaderRow(
     screenWidth: Dp,
     background: Color,
     onSort: (() -> Unit)?,
-    onSign: () -> Unit,
-    onDownload: () -> Unit,
 ) {
-    val collapsed = collapseState?.collapsed == true
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -775,25 +826,6 @@ private fun HomeCategoryHeaderRow(
                 scrollState = scrollState,
                 onSort = onSort,
             )
-            if (collapsed) {
-                // 顶栏收起后签到/下载缩为小图标留在吸顶行，入口始终可达
-                IconButton(onClick = onSign, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarMonth,
-                        contentDescription = TEXT_SIGN,
-                        modifier = Modifier.size(AppSizes.IconBar),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                IconButton(onClick = onDownload, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.Download,
-                        contentDescription = TEXT_DOWNLOAD,
-                        modifier = Modifier.size(AppSizes.IconBar),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
         }
     }
 }
@@ -802,9 +834,10 @@ private fun HomeCategoryHeaderRow(
 private fun HomeTopBar(
     onSign: () -> Unit,
     onDownload: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(56.dp),
         verticalAlignment = Alignment.CenterVertically,

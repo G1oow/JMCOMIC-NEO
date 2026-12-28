@@ -1,8 +1,6 @@
 package com.par9uet.jm.ui.screens.tabScreen
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,10 +38,8 @@ import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.screens.UserCollectComicScreen
 import com.par9uet.jm.ui.screens.UserScreen
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadScreen
-import com.par9uet.jm.ui.theme.AppBottomBarCollapsedHeight
 import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.LocalAppMotion
-import com.par9uet.jm.ui.theme.motionEasing
 import org.koin.compose.getKoin
 
 @Composable
@@ -52,7 +48,7 @@ fun TabScreen(
     userManager: UserManager = getKoin().get(),
 ) {
     val tabNavController = rememberNavController()
-    val homeBarsCollapse = remember { HomeBarsCollapseState() }
+    val homeBarsCollapse = rememberHomeBarsCollapseState()
     val motion = LocalAppMotion.current
     val mainNavController = LocalMainNavController.current
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -79,20 +75,16 @@ fun TabScreen(
         ) {
             val useNavigationRail = maxWidth >= 700.dp
             val showBottomBar = !useNavigationRail
-            // 底栏收缩只在首页启用，其他 Tab 与宽屏侧栏保持完整形态
-            val bottomBarCollapsed = currentRoute == "home" &&
-                !useNavigationRail &&
-                homeBarsCollapse.collapsed
-            val bottomBarHeight by animateDpAsState(
-                targetValue = if (bottomBarCollapsed) {
-                    AppBottomBarCollapsedHeight
-                } else {
-                    AppBottomBarHeight
-                },
-                animationSpec = tween(durationMillis = motion.enterMs, easing = motionEasing),
-                label = "tabBottomBarHeight",
-            )
-            val bottomContentPadding = if (useNavigationRail) 0.dp else bottomBarHeight + navigationBarInset
+            // 底栏收起只在首页启用，其他 Tab 与宽屏侧栏保持完整形态
+            val barsCollapseActive = currentRoute == "home" && !useNavigationRail
+            // 收起进度在布局阶段读取，这里只在「是否已收到底」翻转时重组
+            val barsCollapsed = barsCollapseActive && homeBarsCollapse.collapsed
+            // 内容底部避让：收到底后把整栏高度让出来，其余时候保持整栏高度，避免拖动中反复改内边距
+            val bottomContentPadding = when {
+                useNavigationRail -> 0.dp
+                barsCollapsed -> navigationBarInset
+                else -> AppBottomBarHeight + navigationBarInset
+            }
             CompositionLocalProvider(LocalTabBottomContentPadding provides bottomContentPadding) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -163,7 +155,7 @@ fun TabScreen(
                     if (showBottomBar) {
                         BottomNavigationBarComponent(
                             inset = navigationBarInset,
-                            collapsed = bottomBarCollapsed,
+                            progress = { if (barsCollapseActive) homeBarsCollapse.progress else 0f },
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }

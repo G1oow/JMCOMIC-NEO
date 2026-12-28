@@ -55,6 +55,7 @@ import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.ScrollToTopButton
+import com.par9uet.jm.ui.components.ScrollToTopButtonShadowRoom
 import com.par9uet.jm.ui.components.SelectDialog
 import com.par9uet.jm.ui.components.SelectOption
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
@@ -247,7 +248,13 @@ fun ComicSearchResultScreen(
                                 gridState = gridState,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                                    // 组件内部已为阴影预留余量，这里扣掉，视觉边距不变
+                                    .padding(
+                                        start = 16.dp,
+                                        end = 16.dp - ScrollToTopButtonShadowRoom,
+                                        top = 16.dp,
+                                        bottom = 16.dp - ScrollToTopButtonShadowRoom,
+                                    ),
                             )
                         }
                     }

@@ -42,6 +42,3 @@ object AppRadius {
 
 /** Tab 固定底栏高度（不含系统导航栏 inset）。 */
 val AppBottomBarHeight = AppSizes.BottomBarHeight
-
-/** 首页滚动时收起的底栏高度：只留图标，仍满足 48dp 触控热区。 */
-val AppBottomBarCollapsedHeight = AppSizes.MinTouchTarget
