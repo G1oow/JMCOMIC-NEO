@@ -972,6 +972,8 @@ private fun ReadSideBarAction(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // 让点击波纹贴合圆角，而不是铺满整块直角矩形
+            .clip(RoundedCornerShape(22.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
