@@ -98,6 +98,7 @@ import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
 import com.par9uet.jm.ui.viewModel.UserViewModel
 import com.par9uet.jm.utils.filterBlockedTags
+import com.par9uet.jm.utils.formatWanCount
 import com.par9uet.jm.utils.orderHomeCategories
 import com.par9uet.jm.utils.shimmer
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -691,7 +692,7 @@ private fun FeaturedHeroCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "$authorText · 阅读 ${formatCount(comic.readCount)}",
+                text = "$authorText · 阅读 ${formatWanCount(comic.readCount)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.82f),
                 maxLines = 1,
@@ -716,12 +717,4 @@ private fun FeaturedHeroCard(
             }
         }
     }
-}
-
-private fun formatCount(value: Int): String = when {
-    value >= 10000 -> {
-        val wan = value / 1000f / 10f
-        "${wan}万"
-    }
-    else -> value.toString()
 }

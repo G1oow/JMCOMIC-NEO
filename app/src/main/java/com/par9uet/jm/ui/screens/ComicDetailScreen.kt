@@ -100,6 +100,7 @@ import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.theme.tabular
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
+import com.par9uet.jm.utils.formatWanCount
 import com.par9uet.jm.utils.normalizeBlockedTag
 import com.par9uet.jm.utils.shimmer
 import org.koin.compose.getKoin
@@ -255,15 +256,15 @@ private fun ComicHeaderInfo(
         ) {
             ComicStatItem(
                 label = "阅读",
-                value = formatStatCount(comic.readCount),
+                value = formatWanCount(comic.readCount),
             )
             ComicStatItem(
                 label = "喜欢",
-                value = formatStatCount(comic.likeCount),
+                value = formatWanCount(comic.likeCount),
             )
             ComicStatItem(
                 label = "评论",
-                value = formatStatCount(comic.commentCount),
+                value = formatWanCount(comic.commentCount),
             )
         }
     }
@@ -1123,9 +1124,4 @@ private fun ComicDetailBottomBar(
             modifier = Modifier.weight(1f),
         )
     }
-}
-
-private fun formatStatCount(value: Int): String = when {
-    value >= 10000 -> "${value / 1000f / 10f}万"
-    else -> value.toString()
 }
