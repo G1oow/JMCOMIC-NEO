@@ -123,7 +123,7 @@ import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.LocalAppMotion
-import com.par9uet.jm.ui.theme.motionEasing
+import com.par9uet.jm.ui.theme.motionStandardEasing
 import com.par9uet.jm.ui.theme.revealComicPage
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
@@ -152,12 +152,29 @@ private const val HOME_WEEK_RAIL_LIMIT = 8
 private const val HOME_FEATURED_AFTER = 6
 private const val HOME_FEATURED_POOL_SIZE = 5
 private const val HOME_FEATURED_ROTATE_MS = 4_000L
+
+/** 扣掉轮换动画后至少留出的停留时间，避免系统动画放慢时几乎不停顿。 */
+private const val HOME_FEATURED_ROTATE_MIN_GAP_MS = 1_200L
+
+/** 相对落位页每偏离一页，卡片缩小的比例与淡出的透明度。 */
+private const val HOME_FEATURED_PAGE_SCALE_STEP = 0.07f
+private const val HOME_FEATURED_PAGE_FADE_STEP = 0.30f
 private const val HOME_FEATURED_LOOP_PAGES = Int.MAX_VALUE
 private const val HOME_FEATURED_DOT_SIZE_DP = 6
 private const val HOME_FEATURED_DOT_ACTIVE_WIDTH_DP = 14
 private const val HOME_FEATURED_DOT_STEP_DP = 10
 private const val HOME_FEATURED_INDICATOR_END_DP = 14
 private const val HOME_BARS_COLLAPSE_THRESHOLD_DP = 48
+
+private val HOME_FEATURED_CARD_HEIGHT = 200.dp
+
+/** 分页偏移（0 = 落位正中，±1 = 相邻一页）对应的缩放：离得越远缩得越小。 */
+internal fun featuredPageScale(relative: Float): Float =
+    1f - HOME_FEATURED_PAGE_SCALE_STEP * abs(relative).coerceIn(0f, 1f)
+
+/** 分页偏移对应的透明度：滑出的卡轻微淡出，滑入的卡从半透明淡入。 */
+internal fun featuredPageAlpha(relative: Float): Float =
+    1f - HOME_FEATURED_PAGE_FADE_STEP * abs(relative).coerceIn(0f, 1f)
 
 /** 标题行区块（4dp 上间距 + 56dp 标题行 + 14dp 与搜索栏的间距）；只在列表最顶上出现。 */
 private val HOME_TITLE_BLOCK_HEIGHT = 74.dp
@@ -893,15 +910,18 @@ private fun FeaturedHeroCarousel(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val autoRotate = motion.enabled && looped
+    // 动画播完才算空闲并重新计时，所以停留时间要扣掉动画时长，整体仍是约 4 秒换一张
+    val rotateGapMs = (HOME_FEATURED_ROTATE_MS - motion.autoCarouselTurnMs)
+        .coerceAtLeast(HOME_FEATURED_ROTATE_MIN_GAP_MS)
     // 切 Tab、进详情或退到后台时这段计时随 RESUMED 一并取消，回来重新计满间隔，不跳页
-    LaunchedEffect(poolKey, autoRotate, lifecycleOwner) {
+    LaunchedEffect(poolKey, autoRotate, lifecycleOwner, rotateGapMs) {
         if (!autoRotate) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             snapshotFlow { pagerState.isScrollInProgress || isPointerDown }
                 .distinctUntilChanged()
                 .collectLatest { busy ->
                     if (busy) return@collectLatest
-                    delay(HOME_FEATURED_ROTATE_MS)
+                    delay(rotateGapMs)
                     rotationTick++
                 }
         }
@@ -911,14 +931,17 @@ private fun FeaturedHeroCarousel(
         if (rotationTick == 0 || !autoRotate) return@LaunchedEffect
         pagerState.animateScrollToPage(
             page = pagerState.currentPage + 1,
-            animationSpec = tween(durationMillis = motion.pageTurnMs, easing = motionEasing),
+            animationSpec = tween(
+                durationMillis = motion.autoCarouselTurnMs,
+                easing = motionStandardEasing,
+            ),
         )
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(200.dp)
+            .height(HOME_FEATURED_CARD_HEIGHT)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -944,6 +967,17 @@ private fun FeaturedHeroCarousel(
                 imgHost = imgHost,
                 coverCacheDurationHours = coverCacheDurationHours,
                 onClick = { onComicClick(comic) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(HOME_FEATURED_CARD_HEIGHT)
+                    .graphicsLayer {
+                        // 离落位页越远越缩、越淡；在绘制期读滚动偏移，拖动不触发重组
+                        val relative = (page - pagerState.currentPage) - pagerState.currentPageOffsetFraction
+                        val scale = featuredPageScale(relative)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = featuredPageAlpha(relative)
+                    },
             )
         }
         if (looped) {
@@ -996,6 +1030,7 @@ private fun FeaturedHeroCard(
     imgHost: String,
     coverCacheDurationHours: Int,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val coverUrls = remember(comic.id, comic.coverUrl, imgHost) {
         ComicCoverUrlResolver.resolve(
@@ -1024,7 +1059,7 @@ private fun FeaturedHeroCard(
         0.dp
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)

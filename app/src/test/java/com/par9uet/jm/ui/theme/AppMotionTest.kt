@@ -66,6 +66,14 @@ class AppMotionTest {
     }
 
     @Test
+    fun carouselAutoTurnIsSlowerThanManualPageTurnAndStopsWithAnimationsOff() {
+        val normal = appMotionPolicy(35, 1f)
+        assertTrue(normal.autoCarouselTurnMs > normal.pageTurnMs)
+        assertTrue(normal.autoCarouselTurnMs in 320..520)
+        assertEquals(0, appMotionPolicy(35, 0f).autoCarouselTurnMs)
+    }
+
+    @Test
     fun expandCollapseFollowsEnterDuration() {
         assertEquals(0, appMotionPolicy(35, 0f).expandCollapseMs)
         val normal = appMotionPolicy(35, 1f)

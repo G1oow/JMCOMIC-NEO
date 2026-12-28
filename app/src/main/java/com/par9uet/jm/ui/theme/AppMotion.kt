@@ -61,6 +61,14 @@ data class AppMotionPolicy(
         get() = if (!enabled) 0 else enterMs
 
     /**
+     * 首页精选自动轮换的滑动时长：比手动翻页慢一倍左右。
+     * 手动翻页是跟手操作，180ms 刚好；自动轮换没有手势铺垫，用同样时长加强调减速
+     * （起步即走完大半路程）会像瞬移，所以单独拉长并配标准缓动。
+     */
+    val autoCarouselTurnMs: Int
+        get() = if (!enabled) 0 else (enterMs * 2).coerceIn(320, 520)
+
+    /**
      * M3 序贯切换时间拆分：前段（~35%）退出页完全淡出，后段（~65%）进入页再显现。
      * 两页在时间轴上严格错开，杜绝透明叠加导致的「上一页残影」。
      */
