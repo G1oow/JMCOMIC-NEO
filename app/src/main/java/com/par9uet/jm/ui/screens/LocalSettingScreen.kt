@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Download
@@ -121,6 +122,7 @@ import com.par9uet.jm.ui.components.CommonScaffold
 import com.par9uet.jm.ui.components.SelectDialog
 import com.par9uet.jm.ui.components.SelectOption
 import com.par9uet.jm.ui.theme.ExtendedTheme
+import com.par9uet.jm.ui.theme.findColorPalettePreset
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.motionExitEasing
@@ -271,13 +273,19 @@ fun LocalSettingScreen(
                     SettingsRow(Icons.Rounded.DarkMode, "\u4e3b\u9898", themeTextMap[localSetting.theme].orEmpty()) {
                         openSetting(SettingType.Theme)
                     }
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Contrast,
+                        title = "AMOLED 纯黑深色",
+                        value = localSetting.amoledDarkEnabled,
+                        onCheckedChange = localSettingManager::updateAmoledDarkEnabled
+                    )
                     SettingsRow(
                         icon = Icons.Rounded.Palette,
                         title = "\u8c03\u8272\u677f",
                         value = when (localSetting.colorPalettePreset) {
                             "custom" -> "\u81ea\u5b9a\u4e49"
                             "monet" -> "\u83ab\u5948\u53d6\u8272"
-                            else -> "\u9884\u8bbe\u65b9\u6848"
+                            else -> findColorPalettePreset(localSetting.colorPalettePreset)?.name ?: "\u9ed8\u8ba4\u84dd"
                         }
                     ) {
                         mainNavController.navigate("colorPalette")

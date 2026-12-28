@@ -304,6 +304,9 @@ class LocalSettingManager(
             )
         }
 
+    fun updateAmoledDarkEnabled(enabled: Boolean) =
+        updateSetting { it.copy(amoledDarkEnabled = enabled) }
+
     fun updateColorPalettePreset(preset: String) =
         updateSetting { it.copy(colorPalettePreset = preset) }
 

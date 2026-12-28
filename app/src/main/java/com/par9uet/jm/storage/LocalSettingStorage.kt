@@ -167,6 +167,8 @@ class LocalSettingStorage(
                         (normalizedDuressPassword.isNotBlank() || normalizedDuressPattern.isNotBlank()),
                     appLockDuressPassword = normalizedDuressPassword,
                     appLockDuressPattern = normalizedDuressPattern,
+                    amoledDarkEnabled = savedJson.hasField("amoledDarkEnabled") &&
+                        saved.amoledDarkEnabled,
                     colorPalettePreset = if (savedJson.hasField("colorPalettePreset")) {
                         saved.colorPalettePreset
                     } else {

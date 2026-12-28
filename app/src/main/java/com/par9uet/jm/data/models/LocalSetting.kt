@@ -52,6 +52,8 @@ data class LocalSetting(
         "dark",
     ),
     val theme: String = "auto",
+    // 深色风格：开启后深色模式（含 auto 跟随系统）使用 AMOLED 纯黑中性色
+    val amoledDarkEnabled: Boolean = false,
     val shunt: String = "1",
     val shuntList: List<String> = listOf(
         "1",
@@ -177,5 +179,10 @@ const val COLOR_PALETTE_PRESET_OCEAN = "ocean"
 const val COLOR_PALETTE_PRESET_SUNSET = "sunset"
 const val COLOR_PALETTE_PRESET_FOREST = "forest"
 const val COLOR_PALETTE_PRESET_LAVENDER = "lavender"
+const val COLOR_PALETTE_PRESET_APPLE = "apple"
+const val COLOR_PALETTE_PRESET_MATERIAL = "material"
+const val COLOR_PALETTE_PRESET_GITHUB = "github"
+const val COLOR_PALETTE_PRESET_FLUENT = "fluent"
+const val COLOR_PALETTE_PRESET_ANT = "ant"
 const val COLOR_PALETTE_PRESET_CUSTOM = "custom"
 const val COLOR_PALETTE_PRESET_MONET = "monet"
