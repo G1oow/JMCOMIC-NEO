@@ -51,16 +51,19 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = AppSpacing.xxl, vertical = 40.dp),
+            .padding(horizontal = AppSpacing.xxl, vertical = 40.dp)
+            // 空态由骨架整体替换而来，播报等级低于错误态
+            .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
         // 裸图标：去掉原来的大色块底，放大到 64dp 补偿视觉重量，颜色跟随主色
+        // padding 必须在外层，否则图标本身会被压成 60dp
         Icon(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier
-                .padding(bottom = 4.dp)
+                .padding(bottom = AppSpacing.xs)
                 .size(64.dp),
             tint = MaterialTheme.colorScheme.primary,
         )
