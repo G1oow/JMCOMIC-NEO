@@ -385,9 +385,9 @@ private fun RouteLatencyRow(
     onTest: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onSelect != null) Modifier.clickable(onClick = onSelect) else Modifier),
+        onClick = { onSelect?.invoke() },
+        enabled = onSelect != null,
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer

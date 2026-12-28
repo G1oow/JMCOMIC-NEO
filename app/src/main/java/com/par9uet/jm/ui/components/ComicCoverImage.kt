@@ -72,23 +72,26 @@ fun ComicIdChip(
     var detailInfoText by remember { mutableStateOf("") }
     var detailLoading by remember { mutableStateOf(false) }
 
+    val shape = MaterialTheme.shapes.small
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.combinedClickable(
-            onClick = {
-                clipboardManager.setText(AnnotatedString(comicId.toString()))
-                toastManager.showAsync("已复制漫画编码：$comicId")
-            },
-            onLongClick = {
-                detailLoading = true
-                showDetailDialog = true
-                scope.launch {
-                    detailInfoText = buildComicDetailText(comicRepository, comicId)
-                    detailLoading = false
-                }
-            },
-        ),
+        shape = shape,
+        modifier = modifier
+            .clip(shape)
+            .combinedClickable(
+                onClick = {
+                    clipboardManager.setText(AnnotatedString(comicId.toString()))
+                    toastManager.showAsync("已复制漫画编码：$comicId")
+                },
+                onLongClick = {
+                    detailLoading = true
+                    showDetailDialog = true
+                    scope.launch {
+                        detailInfoText = buildComicDetailText(comicRepository, comicId)
+                        detailLoading = false
+                    }
+                },
+            ),
     ) {
         Text(
             text = "JM$comicId",
@@ -180,6 +183,7 @@ fun ComicCoverImage(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(end = 10.dp, top = 10.dp)
+                    .clip(MaterialTheme.shapes.small)
                     .combinedClickable(
                         onClick = {
                             clipboardManager.setText(AnnotatedString(comic.id.toString()))

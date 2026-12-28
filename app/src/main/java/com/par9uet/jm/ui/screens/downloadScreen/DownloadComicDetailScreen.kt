@@ -686,6 +686,7 @@ private fun LocalCachedChapterDirectoryCard(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
                             .clickable(enabled = chapter.isAvailable) { onRead(chapter) },
                         shape = MaterialTheme.shapes.medium,
                         color = chapterColor,

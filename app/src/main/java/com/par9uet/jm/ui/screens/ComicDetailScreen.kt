@@ -2,9 +2,7 @@ package com.par9uet.jm.ui.screens
 
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -84,6 +81,7 @@ import com.par9uet.jm.store.ReadHistoryManager
 import com.par9uet.jm.store.ToastManager
 import com.par9uet.jm.store.UserManager
 import com.par9uet.jm.ui.components.BottomActionBar
+import com.par9uet.jm.ui.components.CapsuleChip
 import com.par9uet.jm.ui.components.ChapterMultiSelectDialog
 import com.par9uet.jm.ui.components.ChapterTile
 import com.par9uet.jm.ui.components.Comic as ComicCard
@@ -299,62 +297,30 @@ private fun ComicTagGroup(
                 key(tag) { content(tag) }
             }
             if (moreCount > 0 || expanded) {
-                Surface(
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .clickable(onClick = onToggleExpand),
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                CapsuleChip(
+                    label = if (expanded) "收起" else "+$moreCount",
+                    onClick = onToggleExpand,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = ExtendedTheme.colors.textTertiary,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = if (expanded) "收起" else "+$moreCount",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ExtendedTheme.colors.textTertiary,
-                            maxLines = 1,
-                        )
-                    }
-                }
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ComicDetailTag(
     label: String,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier
-            .heightIn(min = 36.dp)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onLongClickLabel = "屏蔽标签",
-            ),
-        shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    CapsuleChip(
+        label = label,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = "屏蔽标签",
+    )
 }
 
 @Composable
@@ -1033,9 +999,8 @@ private fun FolderPickerSheet(
                 val entry = sortedFolders.entries.elementAt(index)
                 val selected = entry.key == "0"
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(entry.key) },
+                    onClick = { onSelect(entry.key) },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                 ) {

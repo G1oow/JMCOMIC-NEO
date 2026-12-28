@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -204,6 +205,7 @@ private fun AppToastBanner(
         Surface(
             modifier = Modifier
                 .widthIn(min = 132.dp, max = 380.dp)
+                .clip(MaterialTheme.shapes.large)
                 .clickable(onClick = { snackbarData.dismiss() }),
             shape = MaterialTheme.shapes.large,
             color = palette.containerColor,
