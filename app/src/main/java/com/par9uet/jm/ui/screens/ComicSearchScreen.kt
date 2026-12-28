@@ -1,6 +1,5 @@
 package com.par9uet.jm.ui.screens
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,6 +29,7 @@ import com.par9uet.jm.ui.components.ContentPhase
 import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.components.SectionHeader
+import com.par9uet.jm.ui.components.comicSearchResultRoute
 import com.par9uet.jm.ui.viewModel.ComicViewModel
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
@@ -55,7 +55,7 @@ fun ComicSearchScreen(
         if (query.isBlank()) return
         historySearchManager.addItem(query)
         mainNavController.navigate(
-            "comicSearchResult/${Uri.encode(query)}?mainTag=$initialMainTag"
+            comicSearchResultRoute(query, mainTag = initialMainTag)
         )
     }
 

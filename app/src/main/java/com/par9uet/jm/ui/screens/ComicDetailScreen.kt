@@ -1,6 +1,5 @@
 package com.par9uet.jm.ui.screens
 
-import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -96,6 +95,7 @@ import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.IconActionButton
 import com.par9uet.jm.ui.components.PrimaryCtaButton
 import com.par9uet.jm.ui.components.SectionHeader
+import com.par9uet.jm.ui.components.comicSearchResultRoute
 import com.par9uet.jm.ui.components.comicTagSearchRoute
 import com.par9uet.jm.ui.components.copyComicText
 import com.par9uet.jm.ui.components.sharedComicCover
@@ -671,7 +671,7 @@ fun ComicDetailScreen(
     }
 
     fun searchTag(tag: String) {
-        mainNavController.navigate("comicSearchResult/${Uri.encode(tag)}")
+        mainNavController.navigate(comicSearchResultRoute(tag, backToOrigin = true))
     }
 
     fun searchContentTag(tag: String) {

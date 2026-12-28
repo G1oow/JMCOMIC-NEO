@@ -42,6 +42,7 @@ import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.cards.RankRow
+import com.par9uet.jm.ui.components.comicSearchResultRoute
 import com.par9uet.jm.ui.components.rememberComicListGridState
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.viewModel.ComicViewModel
@@ -184,9 +185,7 @@ fun ComicRankingScreen(
                     }
                     TextButton(
                         onClick = {
-                            mainNavController.navigate(
-                                "comicSearchResult/${android.net.Uri.encode(title)}"
-                            )
+                            mainNavController.navigate(comicSearchResultRoute(title))
                         }
                     ) {
                         Text("普通搜索", style = MaterialTheme.typography.labelLarge)

@@ -86,6 +86,7 @@ private fun ComicSearchResultSkeleton(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComicSearchResultScreen(
+    backToOrigin: Boolean = false,
     comicViewModel: ComicViewModel = koinActivityViewModel(),
     comicDetailViewModel: ComicDetailViewModel = koinActivityViewModel(),
     localSettingManager: LocalSettingManager = getKoin().get(),
@@ -116,8 +117,17 @@ fun ComicSearchResultScreen(
         }
     }
 
-    BackHandler {
+    // 标签/作者入口进入的结果页，返回直接 pop 回来源页，不再落到搜索编辑页
+    fun navigateBack() {
+        if (backToOrigin) {
+            mainNavController.popBackStack()
+            return
+        }
         navigateToSearchEditor()
+    }
+
+    BackHandler {
+        navigateBack()
     }
 
     LaunchedEffect(searchComicIdState) {
@@ -137,7 +147,7 @@ fun ComicSearchResultScreen(
 
     CommonScaffold(
         title = "搜索结果",
-        onNavigateBack = { navigateToSearchEditor() },
+        onNavigateBack = { navigateBack() },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             SearchResultSummaryCard(

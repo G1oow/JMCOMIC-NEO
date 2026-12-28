@@ -156,21 +156,26 @@ fun AppScreen(
             }
             composable(route = "extractCode") { ExtractCodeScreen() }
             composable(
-                route = "comicSearchResult/{searchContent}?mainTag={mainTag}",
+                route = "comicSearchResult/{searchContent}?mainTag={mainTag}&backToOrigin={backToOrigin}",
                 arguments = listOf(
                     navArgument(name = "searchContent") { type = NavType.StringType },
                     navArgument(name = "mainTag") {
                         type = NavType.IntType
                         defaultValue = 0
                     },
+                    navArgument(name = "backToOrigin") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
                 ),
             ) { backStackEntry ->
                 val searchContent = backStackEntry.arguments?.getString("searchContent") ?: ""
                 val mainTag = backStackEntry.arguments?.getInt("mainTag") ?: 0
+                val backToOrigin = backStackEntry.arguments?.getBoolean("backToOrigin") ?: false
                 LaunchedEffect(searchContent, mainTag) {
                     comicViewModel.changeSearchComicContent(searchContent, mainTag)
                 }
-                ProvideSharedElementHost { ComicSearchResultScreen() }
+                ProvideSharedElementHost { ComicSearchResultScreen(backToOrigin = backToOrigin) }
             }
             composable(
                 route = "comicRanking/{targetType}/{targetValue}?period={period}",

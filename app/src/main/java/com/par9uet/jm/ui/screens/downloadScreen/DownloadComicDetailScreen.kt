@@ -79,6 +79,7 @@ import com.par9uet.jm.ui.components.ComicIdChip
 import com.par9uet.jm.ui.components.copyComicText
 import com.par9uet.jm.ui.components.copyComicCover
 import com.par9uet.jm.ui.components.CopyableComicAuthor
+import com.par9uet.jm.ui.components.comicSearchResultRoute
 import coil.request.ImageRequest
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.viewModel.DownloadComicDetailViewModel
@@ -586,7 +587,7 @@ private fun LocalCachedHeroCard(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         detailState.authorList.distinct().forEach { author ->
                             CopyableComicAuthor(author) {
-                                navController.navigate("comicSearchResult/${Uri.encode(author)}")
+                                navController.navigate(comicSearchResultRoute(author, backToOrigin = true))
                             }
                         }
                     }
