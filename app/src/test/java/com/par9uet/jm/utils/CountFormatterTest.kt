@@ -46,8 +46,15 @@ class CountFormatterTest {
     fun roundsKToWholeNumberFromTenThousand() {
         assertEquals("10K", formatKCount(10000))
         assertEquals("61K", formatKCount(61357))
-        assertEquals("1000K", formatKCount(999999))
-        assertEquals("1000K", formatKCount(1000000))
-        assertEquals("1235K", formatKCount(1234567))
+        assertEquals("999K", formatKCount(999499))
+    }
+
+    @Test
+    fun switchesToMegaOnceWholeKReachesOneThousand() {
+        assertEquals("1M", formatKCount(999500))
+        assertEquals("1M", formatKCount(999999))
+        assertEquals("1M", formatKCount(1000000))
+        assertEquals("1.2M", formatKCount(1234567))
+        assertEquals("10M", formatKCount(9999999))
     }
 }

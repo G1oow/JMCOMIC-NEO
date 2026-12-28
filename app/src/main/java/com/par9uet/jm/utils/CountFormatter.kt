@@ -12,21 +12,29 @@ internal fun formatWanCount(value: Int): String {
 }
 
 /**
- * 详情页阅读/喜欢/评论计数，统一以 K 为单位：
+ * 详情页阅读/喜欢/评论计数，统一以 K/M 为单位：
  * - < 1000：原样输出；
  * - 1000–9999：保留 1 位小数并去掉尾随 `.0`（1000 → 1K、6100 → 6.1K），
  *   该区间按 0.1K 四舍五入，9950 及以上会进位成 10K；
- * - ≥ 10000：四舍五入到整数 K（61357 → 61K）。
+ * - ≥ 10000：四舍五入到整数 K（61357 → 61K）；整数 K 进位到 1000 时改用 M，
+ *   保留 1 位小数并去掉尾随 `.0`（999999 → 1M、1234567 → 1.2M）。
  */
 internal fun formatKCount(value: Int): String {
     if (value < K_THRESHOLD) return value.toString()
     if (value < K_DECIMAL_LIMIT) return formatTenths(value, tenthsDivisor = 100, unit = "K")
-    return "${roundHalfUp(value, 1000)}K"
+    val thousands = roundHalfUp(value, 1000)
+    // 整数 K 进位到 1000K 时改用 M，避免出现「1000K」这类读数
+    return if (thousands < K_ROLLOVER) {
+        "${thousands}K"
+    } else {
+        formatTenths(value, tenthsDivisor = 100_000, unit = "M")
+    }
 }
 
 private const val WAN_THRESHOLD = 10000
 private const val K_THRESHOLD = 1000
 private const val K_DECIMAL_LIMIT = 10000
+private const val K_ROLLOVER = 1000L
 
 /**
  * 以 0.1 个 [unit] 为单位四舍五入后拼接文本：[tenthsDivisor] 是「0.1 个单位」对应的数值步长。
