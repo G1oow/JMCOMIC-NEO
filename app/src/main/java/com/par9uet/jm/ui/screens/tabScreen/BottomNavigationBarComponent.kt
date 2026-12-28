@@ -1,5 +1,7 @@
 package com.par9uet.jm.ui.screens.tabScreen
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,9 +43,12 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.par9uet.jm.R
 import com.par9uet.jm.store.LocalSettingManager
+import com.par9uet.jm.ui.theme.AppBottomBarCollapsedHeight
 import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.ExtendedTheme
+import com.par9uet.jm.ui.theme.LocalAppMotion
+import com.par9uet.jm.ui.theme.motionEasing
 import org.koin.compose.getKoin
 
 @Immutable
@@ -67,8 +72,15 @@ private fun buildNavItems(showAiEntry: Boolean): List<AppNavItem> = buildList {
 fun BottomNavigationBarComponent(
     inset: Dp,
     modifier: Modifier = Modifier,
+    collapsed: Boolean = false,
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
+    val motion = LocalAppMotion.current
+    val barHeight by animateDpAsState(
+        targetValue = if (collapsed) AppBottomBarCollapsedHeight else AppBottomBarHeight,
+        animationSpec = tween(durationMillis = motion.enterMs, easing = motionEasing),
+        label = "bottomBarHeight",
+    )
     val tabNavController = LocalTabNavController.current
     val backStackEntryState by tabNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntryState?.destination?.route
@@ -109,7 +121,7 @@ fun BottomNavigationBarComponent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(AppBottomBarHeight),
+                    .height(barHeight),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -125,15 +137,19 @@ fun BottomNavigationBarComponent(
                         icon = {
                             NavIcon(item = item, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         },
-                        label = {
-                            Text(
-                                text = item.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                            )
+                        label = if (collapsed) {
+                            null
+                        } else {
+                            {
+                                Text(
+                                    text = item.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                )
+                            }
                         },
-                        alwaysShowLabel = true,
+                        alwaysShowLabel = !collapsed,
                         colors = colors,
                     )
                 }

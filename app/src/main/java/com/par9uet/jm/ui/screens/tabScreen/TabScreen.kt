@@ -1,5 +1,7 @@
 package com.par9uet.jm.ui.screens.tabScreen
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -40,8 +43,10 @@ import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.screens.UserCollectComicScreen
 import com.par9uet.jm.ui.screens.UserScreen
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadScreen
+import com.par9uet.jm.ui.theme.AppBottomBarCollapsedHeight
 import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.LocalAppMotion
+import com.par9uet.jm.ui.theme.motionEasing
 import org.koin.compose.getKoin
 
 @Composable
@@ -51,6 +56,7 @@ fun TabScreen(
     localSettingManager: LocalSettingManager = getKoin().get()
 ) {
     val tabNavController = rememberNavController()
+    val homeBarsCollapse = remember { HomeBarsCollapseState() }
     val motion = LocalAppMotion.current
     val mainNavController = LocalMainNavController.current
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -75,7 +81,10 @@ fun TabScreen(
     }
     val pageBackground = MaterialTheme.colorScheme.background
 
-    CompositionLocalProvider(LocalTabNavController provides tabNavController) {
+    CompositionLocalProvider(
+        LocalTabNavController provides tabNavController,
+        LocalHomeBarsCollapseState provides homeBarsCollapse,
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -84,7 +93,20 @@ fun TabScreen(
             val useNavigationRail = maxWidth >= 700.dp
             val hideBottomBar = currentRoute == "ai" && imeVisible
             val showBottomBar = !useNavigationRail && !hideBottomBar
-            val bottomContentPadding = if (useNavigationRail) 0.dp else AppBottomBarHeight + navigationBarInset
+            // 底栏收缩只在首页启用，其他 Tab 与宽屏侧栏保持完整形态
+            val bottomBarCollapsed = currentRoute == "home" &&
+                !useNavigationRail &&
+                homeBarsCollapse.collapsed
+            val bottomBarHeight by animateDpAsState(
+                targetValue = if (bottomBarCollapsed) {
+                    AppBottomBarCollapsedHeight
+                } else {
+                    AppBottomBarHeight
+                },
+                animationSpec = tween(durationMillis = motion.enterMs, easing = motionEasing),
+                label = "tabBottomBarHeight",
+            )
+            val bottomContentPadding = if (useNavigationRail) 0.dp else bottomBarHeight + navigationBarInset
             CompositionLocalProvider(LocalTabBottomContentPadding provides bottomContentPadding) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -166,6 +188,7 @@ fun TabScreen(
                     if (showBottomBar) {
                         BottomNavigationBarComponent(
                             inset = navigationBarInset,
+                            collapsed = bottomBarCollapsed,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
@@ -180,4 +203,4 @@ val LocalTabNavController = staticCompositionLocalOf<NavHostController> {
 }
 
 /** Tab 壳内页面底部需要避让固定底栏的高度（已含系统导航栏 inset）；宽屏侧栏或独立页面为 0。 */
-val LocalTabBottomContentPadding = staticCompositionLocalOf<Dp> { 0.dp }
+val LocalTabBottomContentPadding = compositionLocalOf<Dp> { 0.dp }
