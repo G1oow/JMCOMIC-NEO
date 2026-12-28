@@ -557,7 +557,10 @@ private fun LocalCachedHeroCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(modifier = Modifier.width(142.dp)) {
+            Column(
+                modifier = Modifier.width(142.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 LocalCover(
                     title = detailState.title,
                     coverPath = detailState.coverPath,
@@ -565,12 +568,7 @@ private fun LocalCachedHeroCard(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (detailState.remoteCoverComicId > 0) {
-                    ComicIdChip(
-                        comicId = detailState.remoteCoverComicId,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp),
-                    )
+                    ComicIdChip(comicId = detailState.remoteCoverComicId)
                 }
             }
             Column(
