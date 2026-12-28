@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +79,7 @@ import com.par9uet.jm.ui.components.Comment
 import com.par9uet.jm.ui.components.CommentSkeleton
 import com.par9uet.jm.ui.components.CommonScaffold
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
+import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.utils.canDeleteComment
 import com.par9uet.jm.utils.resolveActiveCommentKeywords
@@ -564,7 +566,13 @@ private fun CommentInputBar(
     onLogin: () -> Unit,
     onSuccess: () -> Unit,
 ) {
-    if (!isLogin) {
+    val motion = LocalAppMotion.current
+    AnimatedContent(
+        targetState = isLogin,
+        transitionSpec = { motion.contentCrossfade() },
+        label = "commentInputBar",
+    ) { loggedIn ->
+        if (!loggedIn) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -655,6 +663,7 @@ private fun CommentInputBar(
                 }
             }
         }
+    }
     }
 }
 

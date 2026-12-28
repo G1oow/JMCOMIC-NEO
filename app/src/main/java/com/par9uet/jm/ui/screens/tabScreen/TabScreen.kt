@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.screens.tabScreen
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -124,7 +125,12 @@ fun TabScreen(
                             }
                             composable("collect") {
                                 Box(modifier = Modifier.fillMaxSize().background(pageBackground)) {
-                                    if (isLogin) {
+                                    AnimatedContent(
+                                        targetState = isLogin,
+                                        transitionSpec = { motion.contentCrossfade() },
+                                        label = "collectTabLoginState",
+                                    ) { loggedIn ->
+                                        if (loggedIn) {
                                         UserCollectComicScreen(useScaffold = false)
                                     } else {
                                         Box(
@@ -138,6 +144,7 @@ fun TabScreen(
                                                 onLogin = { mainNavController.navigate("login") },
                                             )
                                         }
+                                    }
                                     }
                                 }
                             }

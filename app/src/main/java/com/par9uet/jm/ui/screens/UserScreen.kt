@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,10 +54,12 @@ import coil.compose.AsyncImage
 import com.par9uet.jm.data.models.User
 import com.par9uet.jm.store.RemoteSettingManager
 import com.par9uet.jm.store.UserManager
+import com.par9uet.jm.ui.components.ExpandableContent
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabHeader
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.ExtendedTheme
+import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.tabular
 import com.par9uet.jm.ui.viewModel.UserViewModel
 import kotlinx.coroutines.launch
@@ -324,6 +327,7 @@ fun UserScreen(
     val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()
     val mainNavController = LocalMainNavController.current
     val bottomClearance = LocalTabBottomContentPadding.current
+    val motion = LocalAppMotion.current
 
     fun checkLoginThenDo(onDo: () -> Unit) {
         if (!isLogin) {
@@ -360,14 +364,20 @@ fun UserScreen(
         ) {
             LocalTabHeader.current?.invoke()
             val user = userState.data
-            if (isLogin && user != null) {
-                UserHeader(
-                    user = user,
-                    imgHost = remoteSetting.imgHost
-                )
-            } else {
-                LoginHeader {
-                    mainNavController.navigate("login")
+            AnimatedContent(
+                targetState = isLogin && user != null,
+                transitionSpec = { motion.contentCrossfade() },
+                label = "userHeader",
+            ) { loggedIn ->
+                if (loggedIn && user != null) {
+                    UserHeader(
+                        user = user,
+                        imgHost = remoteSetting.imgHost
+                    )
+                } else {
+                    LoginHeader {
+                        mainNavController.navigate("login")
+                    }
                 }
             }
 
@@ -413,7 +423,7 @@ fun UserScreen(
                     label = "设置",
                     onClick = { mainNavController.navigate("appLocalSetting") }
                 )
-                if (isLogin) {
+                ExpandableContent(visible = isLogin) {
                     MenuItem(
                         icon = Icons.AutoMirrored.Filled.Logout,
                         label = "退出登录",

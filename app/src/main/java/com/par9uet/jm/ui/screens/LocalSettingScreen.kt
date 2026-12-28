@@ -118,6 +118,7 @@ import com.par9uet.jm.data.models.LocalSetting
 import com.par9uet.jm.network.DohManager
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ExpandableContent
 import com.par9uet.jm.ui.components.SelectDialog
 import com.par9uet.jm.ui.components.SelectOption
 import com.par9uet.jm.ui.theme.ExtendedTheme
@@ -377,7 +378,7 @@ fun LocalSettingScreen(
                     ) {
                         openSetting(SettingType.ComicApiSource)
                     }
-                    ExpandableSettingItems(visible = localSetting.comicApiSource == COMIC_API_SOURCE_NETWORK || localSetting.comicApiSource == COMIC_API_SOURCE_MIXED) {
+                    ExpandableContent(visible = localSetting.comicApiSource == COMIC_API_SOURCE_NETWORK || localSetting.comicApiSource == COMIC_API_SOURCE_MIXED) {
                         SettingsRow(Icons.Rounded.Api, "API", localSetting.api) {
                             openSetting(SettingType.Api)
                         }
@@ -385,14 +386,14 @@ fun LocalSettingScreen(
                             openSetting(SettingType.Shunt)
                         }
                     }
-                    ExpandableSettingItems(visible = localSetting.comicApiSource == COMIC_API_SOURCE_BUILTIN || localSetting.comicApiSource == COMIC_API_SOURCE_MIXED) {
+                    ExpandableContent(visible = localSetting.comicApiSource == COMIC_API_SOURCE_BUILTIN || localSetting.comicApiSource == COMIC_API_SOURCE_MIXED) {
                         SettingsSwitchRow(
                             icon = Icons.Rounded.Recommend,
                             title = "\u504f\u597d\u63a8\u8350",
                             value = localSetting.preferenceRecommendEnabled,
                             onCheckedChange = { localSettingManager.updatePreferenceRecommendEnabled(it) }
                         )
-                        ExpandableSettingItems(visible = localSetting.preferenceRecommendEnabled) {
+                        ExpandableContent(visible = localSetting.preferenceRecommendEnabled) {
                             Text(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                                 text = "\u5f00\u542f\u540e\u5c06\u8bf7\u6c42\u7f51\u7edc API \u83b7\u53d6\u57fa\u4e8e\u767b\u5f55\u8d26\u53f7\u7684\u4e2a\u6027\u5316\u63a8\u8350\uff0c\u53ef\u80fd\u4e0d\u7a33\u5b9a",
@@ -424,7 +425,7 @@ fun LocalSettingScreen(
                         value = localSetting.readerBrightnessEnabled,
                         onCheckedChange = localSettingManager::updateReaderBrightnessEnabled,
                     )
-                    ExpandableSettingItems(visible = localSetting.readerBrightnessEnabled) {
+                    ExpandableContent(visible = localSetting.readerBrightnessEnabled) {
                         ReaderBrightnessControls(
                             light = localSetting.readerLightBrightnessPercent,
                             dark = localSetting.readerDarkBrightnessPercent,
@@ -502,7 +503,7 @@ fun LocalSettingScreen(
                         value = localSetting.readMemoryOptEnabled,
                         onCheckedChange = { localSettingManager.updateReadMemoryOptEnabled(it) }
                     )
-                    ExpandableSettingItems(visible = localSetting.readMemoryOptEnabled) {
+                    ExpandableContent(visible = localSetting.readMemoryOptEnabled) {
                         Text(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                             text = "\u5f00\u542f\u540e\u9650\u5236\u5e76\u53d1\u89e3\u7801\u6570\u5e76\u964d\u4f4e\u91c7\u6837\u7387\uff0c\u7f13\u89e3\u4f4e\u7aef\u8bbe\u5907 OOM\uff1b\u63a8\u8350\u503c 2",
@@ -1090,34 +1091,6 @@ private fun SettingsSection(
                 }
             }
         }
-    }
-}
-
-/** 开关 / 选项关联的子项显隐：与设置分组一致的高度 + 淡入动画，避免整行突然出现把列表顶一下。 */
-@Composable
-private fun ExpandableSettingItems(
-    visible: Boolean,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val motion = LocalAppMotion.current
-    AnimatedVisibility(
-        visible = visible,
-        enter = if (motion.enabled) {
-            expandVertically(
-                animationSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionEasing)
-            ) + fadeIn(tween(durationMillis = motion.expandCollapseMs, easing = motionEasing))
-        } else {
-            EnterTransition.None
-        },
-        exit = if (motion.enabled) {
-            shrinkVertically(
-                animationSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionExitEasing)
-            ) + fadeOut(tween(durationMillis = motion.expandCollapseMs, easing = motionExitEasing))
-        } else {
-            ExitTransition.None
-        },
-    ) {
-        Column(content = content)
     }
 }
 
