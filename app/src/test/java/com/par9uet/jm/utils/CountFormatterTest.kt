@@ -38,6 +38,7 @@ class CountFormatterTest {
         assertEquals("1K", formatKCount(1000))
         assertEquals("6.1K", formatKCount(6100))
         assertEquals("9.9K", formatKCount(9949))
+        assertEquals("10K", formatKCount(9950))
         assertEquals("10K", formatKCount(9999))
     }
 
