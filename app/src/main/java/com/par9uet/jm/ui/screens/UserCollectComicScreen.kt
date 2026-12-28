@@ -180,6 +180,8 @@ fun UserCollectComicScreen(
         folderList.filterKeys { it != "0" }.forEach { (id, name) -> result[id] = name }
         result
     }
+    // entries 视图每次重组都会新建包装对象，这里随 folders 一起固化
+    val folderEntries = remember(folders) { folders.entries.toList() }
 
     val selectedComics: List<com.par9uet.jm.data.models.Comic> = remember(collectComicLazyPagingItems.itemSnapshotList, collectEditState.selectedComicIds) {
         collectComicLazyPagingItems.itemSnapshotList.filterNotNull().filter { it.id in collectEditState.selectedComicIds }
@@ -483,7 +485,7 @@ fun UserCollectComicScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(folders.entries.toList(), key = { it.key }) { (folderId, folderName) ->
+                    items(folderEntries, key = { it.key }) { (folderId, folderName) ->
                         Surface(
                             shape = MaterialTheme.shapes.medium,
                             color = if (selectedFolderId == folderId.toIntOrNull())
@@ -929,6 +931,7 @@ private fun MoveFolderSheet(
     val availableFolders = remember(folders, currentFolderId) {
         folders.filterKeys { it != "0" && it.toIntOrNull() != currentFolderId }
     }
+    val availableFolderEntries = remember(availableFolders) { availableFolders.entries.toList() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -957,7 +960,7 @@ private fun MoveFolderSheet(
                 LazyColumn(
                     modifier = Modifier.heightIn(max = adaptiveDialogMaxHeight(360.dp))
                 ) {
-                    items(availableFolders.entries.toList(), key = { it.key }) { (folderId, folderName) ->
+                    items(availableFolderEntries, key = { it.key }) { (folderId, folderName) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
