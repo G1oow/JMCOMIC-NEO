@@ -60,7 +60,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +72,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.APP_LOCK_TYPE_PASSWORD
 import com.par9uet.jm.data.models.APP_LOCK_TYPE_PATTERN
 import com.par9uet.jm.data.models.APP_LOCK_METHOD_BIOMETRIC
@@ -120,13 +120,13 @@ fun WelcomeScreen(
     dohManager: DohManager = getKoin().get(),
     userViewModel: UserViewModel = koinActivityViewModel(),
 ) {
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val loginState by userViewModel.loginState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val loginState by userViewModel.loginState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val biometricCaps = remember(context) { biometricCapabilities(context) }
     val totalSteps = 12
-    val dohLatency by dohManager.latencyState.collectAsState()
+    val dohLatency by dohManager.latencyState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf(0) }

@@ -42,7 +42,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -65,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.kizitonwose.calendar.compose.CalendarState
 import com.kizitonwose.calendar.compose.ContentHeightMode
@@ -124,9 +124,9 @@ fun SignInScreen(
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val userState by userManager.userState.collectAsState()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val userState by userManager.userState.collectAsStateWithLifecycle()
     val userId = userState.data?.id ?: 0
     val supportsMakeup = localSetting.comicApiSource == COMIC_API_SOURCE_BUILTIN ||
         localSetting.comicApiSource == COMIC_API_SOURCE_MIXED
@@ -135,13 +135,13 @@ fun SignInScreen(
     val currentMonth = remember(today) { today.yearMonth }
     val startMonth = remember { currentMonth.minusMonths(500) }
     val endMonth = remember { currentMonth.plusMonths(500) }
-    val signDataState by userViewModel.signDataState.collectAsState()
-    val signInState by userViewModel.signInState.collectAsState()
-    val localCheckInSubmissions by userViewModel.localCheckInSubmissions.collectAsState()
-    val makeupCheckInState by userViewModel.makeupCheckInState.collectAsState()
-    val signInHistoryOptionsState by userViewModel.signInHistoryOptionsState.collectAsState()
-    val selectedSignInHistoryYear by userViewModel.selectedSignInHistoryYear.collectAsState()
-    val signInHistoryMonthsState by userViewModel.signInHistoryMonthsState.collectAsState()
+    val signDataState by userViewModel.signDataState.collectAsStateWithLifecycle()
+    val signInState by userViewModel.signInState.collectAsStateWithLifecycle()
+    val localCheckInSubmissions by userViewModel.localCheckInSubmissions.collectAsStateWithLifecycle()
+    val makeupCheckInState by userViewModel.makeupCheckInState.collectAsStateWithLifecycle()
+    val signInHistoryOptionsState by userViewModel.signInHistoryOptionsState.collectAsStateWithLifecycle()
+    val selectedSignInHistoryYear by userViewModel.selectedSignInHistoryYear.collectAsStateWithLifecycle()
+    val signInHistoryMonthsState by userViewModel.signInHistoryMonthsState.collectAsStateWithLifecycle()
     var showMakeupDatePicker by remember { mutableStateOf(false) }
     val signMaxDay by remember {
         derivedStateOf {

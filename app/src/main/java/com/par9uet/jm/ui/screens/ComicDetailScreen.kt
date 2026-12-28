@@ -60,7 +60,6 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.data.models.ComicChapter
 import com.par9uet.jm.storage.ComicReadHistory
@@ -626,10 +626,10 @@ fun ComicDetailScreen(
 ) {
     val mainNavController = LocalMainNavController.current
     val scrollState = rememberScrollState()
-    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsState()
-    val readHistory by readHistoryManager.readHistoryState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val isLogin by userManager.isLoginState.collectAsState(false)
+    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsStateWithLifecycle()
+    val readHistory by readHistoryManager.readHistoryState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
     var showDownloadChapterDialog by remember { mutableStateOf(false) }
     var selectedChapterIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val toastManager: ToastManager = getKoin().get()
@@ -959,8 +959,8 @@ fun ComicDetailScreen(
             }
         }
 
-        val showFolderPicker by comicDetailViewModel.showFolderPicker.collectAsState()
-        val folderList by comicDetailViewModel.folderList.collectAsState()
+        val showFolderPicker by comicDetailViewModel.showFolderPicker.collectAsStateWithLifecycle()
+        val folderList by comicDetailViewModel.folderList.collectAsStateWithLifecycle()
         if (showFolderPicker) {
             FolderPickerSheet(
                 comicId = comic.id,

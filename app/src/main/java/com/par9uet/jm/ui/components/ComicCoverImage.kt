@@ -19,7 +19,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -142,8 +142,8 @@ fun ComicCoverImage(
     imageLoader: ImageLoader = getKoin().get(),
     toastManager: ToastManager = getKoin().get(),
 ) {
-    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val clipboardManager = LocalClipboardManager.current
     val comicRepository: ComicRepository = getKoin().get()
     val scope = rememberCoroutineScope()

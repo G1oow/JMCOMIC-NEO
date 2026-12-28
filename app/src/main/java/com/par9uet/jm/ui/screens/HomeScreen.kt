@@ -47,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil.ImageLoader
 import com.par9uet.jm.cache.comicCoverCacheKey
@@ -208,12 +208,12 @@ fun HomeScreen(
     remoteSettingManager: RemoteSettingManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
-    val homeComicState by comicViewModel.homeComicState.collectAsState()
-    val weekDataState by comicViewModel.weekDataState.collectAsState()
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsState()
+    val homeComicState by comicViewModel.homeComicState.collectAsStateWithLifecycle()
+    val weekDataState by comicViewModel.weekDataState.collectAsStateWithLifecycle()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val imageLoader: ImageLoader = getKoin().get()
     val weekPagingItems = comicViewModel.weekComicPager.collectAsLazyPagingItems()

@@ -85,7 +85,6 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,6 +107,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.AiChatConversation
 import com.par9uet.jm.data.models.AiChatModel
 import com.par9uet.jm.data.models.AiChatMessage
@@ -134,8 +134,8 @@ fun AiChatScreen(
     toastManager: ToastManager = getKoin().get(),
     localSettingManager: LocalSettingManager = getKoin().get()
 ) {
-    val uiState by aiChatViewModel.uiState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val uiState by aiChatViewModel.uiState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
     val activeConversation = uiState.conversations.firstOrNull {

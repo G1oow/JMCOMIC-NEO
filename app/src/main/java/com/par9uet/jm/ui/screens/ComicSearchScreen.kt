@@ -16,12 +16,12 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.store.HistorySearchManager
 import com.par9uet.jm.ui.components.AppSearchInputField
 import com.par9uet.jm.ui.components.ComicSearchHistoryTag
@@ -42,11 +42,11 @@ fun ComicSearchScreen(
 ) {
     val mainNavController = LocalMainNavController.current
     val focusRequester = remember { FocusRequester() }
-    val searchComicFilterState by comicViewModel.searchComicFilterState.collectAsState()
+    val searchComicFilterState by comicViewModel.searchComicFilterState.collectAsStateWithLifecycle()
     val effectiveSearchContent = searchComicFilterState.searchContent.ifBlank { initialSearchContent }
     val editableInitialContent = remember(effectiveSearchContent) { effectiveSearchContent.trim() }
     val textFieldState = rememberTextFieldState(initialText = editableInitialContent)
-    val historySearchState by historySearchManager.historySearchState.collectAsState()
+    val historySearchState by historySearchManager.historySearchState.collectAsStateWithLifecycle()
 
     fun search(text: String) {
         val query = text.trim()

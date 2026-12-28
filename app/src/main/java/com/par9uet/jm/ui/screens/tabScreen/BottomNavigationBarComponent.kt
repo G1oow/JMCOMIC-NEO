@@ -24,7 +24,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.par9uet.jm.R
@@ -72,7 +72,7 @@ fun BottomNavigationBarComponent(
     val tabNavController = LocalTabNavController.current
     val backStackEntryState by tabNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntryState?.destination?.route
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     if (currentRoute == "login") return
 
     val onNavigate: (String) -> Unit = remember(tabNavController, currentRoute) {
@@ -169,7 +169,7 @@ fun NavigationRailComponent(
     val tabNavController = LocalTabNavController.current
     val backStackEntryState by tabNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntryState?.destination?.route
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
 
     fun navigate(name: String) {
         if (name == currentRoute) return

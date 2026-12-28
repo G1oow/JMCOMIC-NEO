@@ -12,7 +12,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,6 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.ComicChapter
 import com.par9uet.jm.ui.components.ComicPicImage
 import com.par9uet.jm.ui.theme.LocalAppMotion
@@ -69,8 +69,8 @@ fun ComicSeamPageRead(
     val context = LocalContext.current
     val motion = LocalAppMotion.current
     val scope = rememberCoroutineScope()
-    val comicPicState by comicReadViewModel.comicPicState.collectAsState()
-    val seamChapters by comicReadViewModel.seamChaptersState.collectAsState()
+    val comicPicState by comicReadViewModel.comicPicState.collectAsStateWithLifecycle()
+    val seamChapters by comicReadViewModel.seamChaptersState.collectAsStateWithLifecycle()
     val list = comicPicState.data ?: emptyList()
     val activeChapterId = comicReadViewModel.activeChapterId.intValue
     val chapterIndex = remember(readableChapters, activeChapterId) {

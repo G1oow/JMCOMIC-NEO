@@ -51,7 +51,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -74,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.CHAPTER_TRANSITION_ELASTIC
 import com.par9uet.jm.data.models.CHAPTER_TRANSITION_SEAMED
 import com.par9uet.jm.data.models.CHAPTER_TRANSITION_SEAMLESS
@@ -112,7 +112,7 @@ fun ComicReadScreen(
     val size = comicReadViewModel.size
     val isShowToolbar by comicReadViewModel.isShowToolBar
     var currentIndexState by comicReadViewModel.currentIndexState
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     var brightnessOverride by rememberSaveable { mutableIntStateOf(0) }
     val systemDark = isSystemInDarkTheme()
     val brightnessPercent = readerBrightnessPercent(
@@ -127,11 +127,11 @@ fun ComicReadScreen(
         localSetting.readerDarkBrightnessPercent,
         brightnessOverride,
     )
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val comicPicState by comicReadViewModel.comicPicState.collectAsState()
-    val comicDetailState by comicReadViewModel.comicDetailState.collectAsState()
-    val localChapterList by comicReadViewModel.localChapterList.collectAsState()
-    val readHistory by readHistoryManager.readHistoryState.collectAsState()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val comicPicState by comicReadViewModel.comicPicState.collectAsStateWithLifecycle()
+    val comicDetailState by comicReadViewModel.comicDetailState.collectAsStateWithLifecycle()
+    val localChapterList by comicReadViewModel.localChapterList.collectAsStateWithLifecycle()
+    val readHistory by readHistoryManager.readHistoryState.collectAsStateWithLifecycle()
     val comic = comicDetailState.data
     val loading = comicPicState.isLoading
     val initialReaderIndex = if (size > 0) currentIndexState.coerceIn(0, size - 1) else 0

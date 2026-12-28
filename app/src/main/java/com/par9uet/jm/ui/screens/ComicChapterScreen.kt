@@ -14,12 +14,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.ui.components.ChapterTile
 import com.par9uet.jm.ui.components.CommonScaffold
 import com.par9uet.jm.ui.components.EmptyState
@@ -38,11 +38,11 @@ fun ComicChapterScreen(
     readHistoryManager: ReadHistoryManager = getKoin().get(),
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
-    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsState()
+    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsStateWithLifecycle()
     val comic = comicDetailState.data
     val comicChapterList = comic?.comicChapterList ?: listOf()
-    val readHistory by readHistoryManager.readHistoryState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val readHistory by readHistoryManager.readHistoryState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val readChapterIds = remember(comic, readHistory, localSetting.chapterReadingMemoryEnabled) {
         if (localSetting.chapterReadingMemoryEnabled) {
             comic?.let {

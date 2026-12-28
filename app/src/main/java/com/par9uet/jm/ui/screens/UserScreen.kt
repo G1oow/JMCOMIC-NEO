@@ -38,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -49,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.par9uet.jm.data.models.User
 import com.par9uet.jm.store.RemoteSettingManager
@@ -319,9 +319,9 @@ fun UserScreen(
     userViewModel: UserViewModel = koinActivityViewModel()
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val userState by userManager.userState.collectAsState()
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsState()
+    val userState by userManager.userState.collectAsStateWithLifecycle()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()
     val mainNavController = LocalMainNavController.current
     val bottomClearance = LocalTabBottomContentPadding.current
 

@@ -17,7 +17,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -64,14 +64,14 @@ fun App(
     userManager: UserManager = getKoin().get(),
     appUpdateManager: AppUpdateManager = getKoin().get(),
 ) {
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
 
     // 锁定状态：初始为 true（启动即锁定），等待本地设置加载完成后根据 appLockEnabled 决定
     // 这样可以避免启动时主界面内容闪现后再显示锁屏
     var isLocked by remember { mutableStateOf(true) }
     // 冷启动尚未解锁时不创建业务页面；解锁过一次后保留页面组合，确保系统文件选择器回调不丢失。
     var hasUnlockedOnce by remember { mutableStateOf(false) }
-    val settingsLoaded by localSettingManager.initializedState.collectAsState()
+    val settingsLoaded by localSettingManager.initializedState.collectAsStateWithLifecycle()
     // NSFW 警告本次会话是否已处理
     var sessionNsfwDismissed by remember { mutableStateOf(false) }
     // 首次启动引导
@@ -79,8 +79,8 @@ fun App(
     // 开屏过渡：「跳过」按钮一秒后出现，首页首批数据到达或用户点击跳过时结束。
     var splashSkipped by rememberSaveable { mutableStateOf(false) }
     var splashSkipVisible by rememberSaveable { mutableStateOf(false) }
-    val homeComicState by comicViewModel.homeComicState.collectAsState()
-    val appUpdateState by appUpdateManager.state.collectAsState()
+    val homeComicState by comicViewModel.homeComicState.collectAsStateWithLifecycle()
+    val appUpdateState by appUpdateManager.state.collectAsStateWithLifecycle()
 
     fun enterDuressMode() {
         DuressSession.active = true

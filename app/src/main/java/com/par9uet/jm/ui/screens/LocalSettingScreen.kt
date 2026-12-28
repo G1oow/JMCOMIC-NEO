@@ -85,7 +85,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +126,7 @@ import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.motionExitEasing
 import com.par9uet.jm.utils.resolveActiveCommentKeywords
 import org.koin.compose.getKoin
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -195,8 +195,8 @@ fun LocalSettingScreen(
 ) {
     val mainNavController = LocalMainNavController.current
     val context = LocalContext.current
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val dohStatus by dohManager.status.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val dohStatus by dohManager.status.collectAsStateWithLifecycle()
     var settingType by remember { mutableStateOf<SettingType>(SettingType.Api) }
     var isOpenSettingSelectDialog by remember { mutableStateOf(false) }
     var showCachePathDialog by remember { mutableStateOf(false) }

@@ -44,7 +44,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +67,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -294,12 +294,12 @@ fun ComicCommentArea(
 ) {
     val focusManager = LocalFocusManager.current
     val mainNavController = LocalMainNavController.current
-    val userState by userManager.userState.collectAsState()
+    val userState by userManager.userState.collectAsStateWithLifecycle()
     val currentUserId = userState.data?.id ?: 0
     // 直接由 userState 派生登录态：isLoginState 是 map 出来的冷流，
-    // collectAsState(false) 首帧恒为未登录，已登录用户进入评论页会闪一下登录占位。
+    // collectAsStateWithLifecycle(false) 首帧恒为未登录，已登录用户进入评论页会闪一下登录占位。
     val isLogin = currentUserId > 0
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val activeBlockedKeywordCount = remember(
         localSetting.commentKeywordFilterEnabled,
         localSetting.commentBlockedKeywords,
@@ -313,7 +313,7 @@ fun ComicCommentArea(
     }
     val commentInputFocusRequester = remember { FocusRequester() }
     val commentLazyPagingItems = comicDetailViewModel.commentPager.collectAsLazyPagingItems()
-    val likedCommentIds by comicDetailViewModel.likedCommentIds.collectAsState()
+    val likedCommentIds by comicDetailViewModel.likedCommentIds.collectAsStateWithLifecycle()
     var replyComment by remember(comicId) { mutableStateOf<Comment?>(null) }
     var deleteCommentTarget by remember(comicId) { mutableStateOf<Comment?>(null) }
     // 评论列表拥有自己的滚动容器。评论列表到达边界时，不把剩余手势继续传给详情页，
@@ -329,7 +329,7 @@ fun ComicCommentArea(
     }
 
     // 评论页独立使用时拉取漫画详情，用于在标题栏显示漫画标题与 JM 编码
-    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsState()
+    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsStateWithLifecycle()
     LaunchedEffect(comicId) {
         comicDetailViewModel.changeCommentComicId(comicId)
         // 仅当当前详情不是该漫画时才拉取
@@ -599,7 +599,7 @@ private fun CommentInputBar(
             color = MaterialTheme.colorScheme.surfaceContainer
         ) {
             val textFieldState = rememberTextFieldState()
-            val commentComicState by comicDetailViewModel.commentComicState.collectAsState()
+            val commentComicState by comicDetailViewModel.commentComicState.collectAsStateWithLifecycle()
             fun comment() {
                 val content = textFieldState.text.toString().trim()
                 if (content.isBlank()) return

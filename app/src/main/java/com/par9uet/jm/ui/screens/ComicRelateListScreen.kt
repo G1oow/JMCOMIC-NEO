@@ -12,12 +12,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.Comic
 import com.par9uet.jm.ui.components.CommonScaffold
@@ -36,9 +36,9 @@ fun ComicRelateListScreen(
     comicViewModel: ComicViewModel = koinActivityViewModel(),
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
-    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsState()
+    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsStateWithLifecycle()
     val blockedTags = localSetting.blockedTagList
     val candidates = remember(comicDetailState.data, blockedTags) {
         comicDetailState.data?.relateComicList?.filterBlockedTags(blockedTags) ?: emptyList()

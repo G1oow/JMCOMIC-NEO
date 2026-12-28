@@ -66,7 +66,6 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,6 +79,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil.ImageLoader
@@ -140,17 +140,17 @@ fun UserCollectComicScreen(
     val imageLoader: ImageLoader = getKoin().get()
     val userManager: UserManager = getKoin().get()
     val collectComicLazyPagingItems = userViewModel.collectComicPager.collectAsLazyPagingItems()
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val order by userViewModel.collectComicOrder.collectAsState()
-    val collectComicFilter by userViewModel.collectComicFilter.collectAsState()
-    val tagCountMap by userViewModel.collectTagCounts.collectAsState()
-    val roleCountMap by userViewModel.collectRoleCounts.collectAsState()
-    val authorCountMap by userViewModel.collectAuthorCounts.collectAsState()
-    val typeCountMap by userViewModel.collectTypeCounts.collectAsState()
-    val selectedFolderId by userViewModel.selectedFolderId.collectAsState()
-    val folderList by userViewModel.folderList.collectAsState()
-    val collectEditState by userViewModel.collectEditState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val order by userViewModel.collectComicOrder.collectAsStateWithLifecycle()
+    val collectComicFilter by userViewModel.collectComicFilter.collectAsStateWithLifecycle()
+    val tagCountMap by userViewModel.collectTagCounts.collectAsStateWithLifecycle()
+    val roleCountMap by userViewModel.collectRoleCounts.collectAsStateWithLifecycle()
+    val authorCountMap by userViewModel.collectAuthorCounts.collectAsStateWithLifecycle()
+    val typeCountMap by userViewModel.collectTypeCounts.collectAsStateWithLifecycle()
+    val selectedFolderId by userViewModel.selectedFolderId.collectAsStateWithLifecycle()
+    val folderList by userViewModel.folderList.collectAsStateWithLifecycle()
+    val collectEditState by userViewModel.collectEditState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val comicGridState = rememberComicListGridState(Triple(order, collectComicFilter, selectedFolderId))
     var draftSelectedTags by remember { mutableStateOf<Set<String>>(emptySet()) }
     var draftSelectedRoles by remember { mutableStateOf<Set<String>>(emptySet()) }

@@ -44,7 +44,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +54,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.AiPersona
 import com.par9uet.jm.store.ToastManager
 import com.par9uet.jm.ui.components.CommonScaffold
@@ -68,7 +68,7 @@ fun PersonaManagerScreen(
     personaViewModel: PersonaViewModel = koinViewModel(),
     toastManager: ToastManager = getKoin().get(),
 ) {
-    val uiState by personaViewModel.uiState.collectAsState()
+    val uiState by personaViewModel.uiState.collectAsStateWithLifecycle()
     var editingPersona by remember { mutableStateOf<AiPersona?>(null) }
     var deletingPersona by remember { mutableStateOf<AiPersona?>(null) }
 

@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.ComicPicImageState
 import com.par9uet.jm.data.models.ImageResultState
 import kotlinx.coroutines.launch
@@ -50,7 +50,7 @@ fun ComicPicImage(
     val imageResult = comicPicImageState.imageResultState
     val toast: ToastManager = getKoin().get()
     val settings: LocalSettingManager = getKoin().get()
-    val localSetting by settings.localSettingState.collectAsState()
+    val localSetting by settings.localSettingState.collectAsStateWithLifecycle()
     var saving by remember(comicPicImageState) { mutableStateOf(false) }
     var pendingImage by remember(comicPicImageState) { mutableStateOf<Bitmap?>(null) }
     var confirmationImage by remember(comicPicImageState) { mutableStateOf<Bitmap?>(null) }

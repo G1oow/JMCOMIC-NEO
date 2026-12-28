@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_NETWORK
@@ -89,10 +89,10 @@ fun ComicSearchResultScreen(
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val comicSearchLazyPagingItems = comicViewModel.searchComicPager.collectAsLazyPagingItems()
-    val comicSearchFilterState by comicViewModel.searchComicFilterState.collectAsState()
-    val searchComicIdState by comicViewModel.searchComicIdState.collectAsState()
+    val comicSearchFilterState by comicViewModel.searchComicFilterState.collectAsStateWithLifecycle()
+    val searchComicIdState by comicViewModel.searchComicIdState.collectAsStateWithLifecycle()
     val isEmbeddedSearch = localSetting.comicApiSource != COMIC_API_SOURCE_NETWORK
     LaunchedEffect(localSetting.comicApiSource) {
         comicViewModel.normalizeSearchFilterForApiSource(localSetting.comicApiSource)

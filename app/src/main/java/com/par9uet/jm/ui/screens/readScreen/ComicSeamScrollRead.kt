@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +23,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.ComicChapter
 import com.par9uet.jm.data.models.ComicPicImageState
 import com.par9uet.jm.data.models.ImageResultState
@@ -60,8 +60,8 @@ fun ComicSeamScrollRead(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val seamChapters by comicReadViewModel.seamChaptersState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val seamChapters by comicReadViewModel.seamChaptersState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val activeChapterId = comicReadViewModel.activeChapterId.intValue
 
     val orderedChapters = remember(readableChapters, seamChapters) {

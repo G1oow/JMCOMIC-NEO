@@ -15,7 +15,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -25,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.par9uet.jm.data.models.WeekData
 import com.par9uet.jm.ui.components.Comic
@@ -80,8 +80,8 @@ private fun ComicWeekCategorySelect(
 fun ComicWeekRecommendScreen(
     comicViewModel: ComicViewModel = koinActivityViewModel()
 ) {
-    val weekDataState by comicViewModel.weekDataState.collectAsState()
-    val weekFilterState by comicViewModel.weekFilterState.collectAsState()
+    val weekDataState by comicViewModel.weekDataState.collectAsStateWithLifecycle()
+    val weekFilterState by comicViewModel.weekFilterState.collectAsStateWithLifecycle()
     val weekRecommendComicPagingItems = comicViewModel.weekComicPager.collectAsLazyPagingItems()
     val comicGridState = rememberComicListGridState(weekFilterState)
     val weekCategoryFilter by remember(weekFilterState) {
