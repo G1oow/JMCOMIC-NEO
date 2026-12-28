@@ -61,6 +61,7 @@ import com.par9uet.jm.data.models.APP_LOCK_TYPE_PASSWORD
 import com.par9uet.jm.data.models.APP_LOCK_TYPE_PATTERN
 import com.par9uet.jm.data.models.APP_LOCK_METHOD_BIOMETRIC
 import com.par9uet.jm.data.models.APP_LOCK_RULE_REQUIRED
+import com.par9uet.jm.ui.components.DialogEnterAnimation
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.utils.authenticateWithBiometrics
 import com.par9uet.jm.utils.canUseBiometricAuth
@@ -671,6 +672,7 @@ fun SetAppLockPasswordDialog(
     }
 
     BasicAlertDialog(onDismissRequest = onDismiss) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier.widthIn(max = 400.dp),
             colors = CardDefaults.cardColors(
@@ -762,6 +764,7 @@ fun SetAppLockPasswordDialog(
                     Text("取消")
                 }
             }
+        }
         }
     }
 }

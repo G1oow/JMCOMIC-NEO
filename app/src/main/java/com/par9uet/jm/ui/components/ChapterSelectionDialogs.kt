@@ -179,6 +179,7 @@ private fun ChapterDialogLayout(
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
+        DialogEnterAnimation {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -212,6 +213,7 @@ private fun ChapterDialogLayout(
                     footer()
                 }
             }
+        }
         }
     }
 }

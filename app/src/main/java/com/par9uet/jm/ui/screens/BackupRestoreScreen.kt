@@ -80,6 +80,7 @@ import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.RemoteSettingManager
 import com.par9uet.jm.store.ToastManager
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.DialogEnterAnimation
 import com.par9uet.jm.ui.components.FallbackAsyncImage
 import com.par9uet.jm.ui.components.SelectDialog
 import com.par9uet.jm.ui.components.SelectOption
@@ -611,6 +612,7 @@ private fun BackupContentPickerDialog(
     onDismiss: () -> Unit,
 ) {
     BasicAlertDialog(onDismissRequest = onDismiss) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier.widthIn(max = 440.dp),
             colors = CardDefaults.cardColors(
@@ -664,6 +666,7 @@ private fun BackupContentPickerDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -679,6 +682,7 @@ private fun RestoreContentPickerDialog(
     var comicCacheOn by remember { mutableStateOf(backup.meta.includeComicCache) }
 
     BasicAlertDialog(onDismissRequest = onDismiss) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier.widthIn(max = 440.dp),
             colors = CardDefaults.cardColors(
@@ -745,6 +749,7 @@ private fun RestoreContentPickerDialog(
                     }) { Text("下一步", fontWeight = FontWeight.Bold) }
                 }
             }
+        }
         }
     }
 }
@@ -920,6 +925,7 @@ private fun VerifyPasswordDialog(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     BasicAlertDialog(onDismissRequest = onDismiss) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier.widthIn(max = 400.dp),
             colors = CardDefaults.cardColors(
@@ -967,6 +973,7 @@ private fun VerifyPasswordDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -979,6 +986,7 @@ private fun VerifyPatternDialog(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     BasicAlertDialog(onDismissRequest = onDismiss) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier.widthIn(max = 400.dp),
             colors = CardDefaults.cardColors(
@@ -1025,6 +1033,7 @@ private fun VerifyPatternDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -1051,6 +1060,7 @@ private fun ComicCacheRestoreDialog(
     val selectedIds = remember { mutableStateOf(groups.map { it.id }.toSet()) }
 
     BasicAlertDialog(onDismissRequest = onDismiss) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier.widthIn(max = 520.dp),
             colors = CardDefaults.cardColors(
@@ -1136,6 +1146,7 @@ private fun ComicCacheRestoreDialog(
                     }) { Text("恢复", fontWeight = FontWeight.Bold) }
                 }
             }
+        }
         }
     }
 }

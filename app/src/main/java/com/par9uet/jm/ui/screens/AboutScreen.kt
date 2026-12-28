@@ -83,6 +83,7 @@ import com.par9uet.jm.store.AppUpdateLineSpeedTestState
 import com.par9uet.jm.store.AppUpdateManager
 import com.par9uet.jm.store.formatBytes
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.DialogEnterAnimation
 import com.par9uet.jm.utils.APP_UPDATE_MIRROR_AUTO
 import com.par9uet.jm.utils.APP_UPDATE_MIRRORS
 import com.par9uet.jm.utils.APP_UPDATE_RELEASES_URL
@@ -852,6 +853,7 @@ private fun ReleaseDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -936,6 +938,7 @@ private fun ReleaseDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -958,6 +961,7 @@ private fun UpdateDownloadDialog(
         onDismissRequest = { if (isDone) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = isDone)
     ) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1106,6 +1110,7 @@ private fun UpdateDownloadDialog(
                     }
                 }
             }
+        }
         }
     }
 }
