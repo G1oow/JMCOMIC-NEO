@@ -56,7 +56,7 @@ data class AppMotionPolicy(
     val sharedElementMs: Int
         get() = if (!enabled) 0 else (enterMs * 1.25f).roundToInt().coerceIn(180, 350)
 
-    /** 展开 / 收起（详情页区块、设置关联子项）：与页内切换同一时长基准。 */
+    /** 页内元素状态变化（区块展开收起、Tab 指示器滑动）：与页内切换同一时长基准。 */
     val expandCollapseMs: Int
         get() = if (!enabled) 0 else enterMs
 
