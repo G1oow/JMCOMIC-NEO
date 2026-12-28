@@ -98,6 +98,7 @@ import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.theme.tabular
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
+import com.par9uet.jm.utils.comicTitleFontSizeSp
 import com.par9uet.jm.utils.formatWanCount
 import com.par9uet.jm.utils.normalizeBlockedTag
 import com.par9uet.jm.utils.shimmer
@@ -231,10 +232,14 @@ private fun ComicHeaderInfo(
         Text(
             text = comic.name,
             modifier = Modifier.copyComicText(comic.name),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = comicTitleFontSizeSp(comic.name.length).sp,
+            ),
             lineHeight = 1.25.em,
             fontWeight = FontWeight.W800,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
         )
         if (comic.authorList.isNotEmpty()) {
             FlowRow(
