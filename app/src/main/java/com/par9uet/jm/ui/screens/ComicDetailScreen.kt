@@ -639,7 +639,7 @@ private fun ComicChapterDirectoryCard(
             } else {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    maxItemsInEachRow = 2,
+                    maxItemsInEachRow = if (chaptersExpanded) 4 else 2,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
