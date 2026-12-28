@@ -19,7 +19,7 @@
 
 JMcomic NEO 是一个 Android 漫画客户端：界面使用 Kotlin、Jetpack Compose 与 Material 3 实现，内置 [JUKOMU/JMComic-Api-Java](https://github.com/JUKOMU/JMComic-Api-Java) 作为默认数据源，同时保留可切换的网络 API 入口。应用只有 `:app` 一个 Android 模块（Android 6.0+），网络、缓存、下载与 AI 对话统一按 `Service / DAO / Storage → Repository → ViewModel → StateFlow → Composable` 分层。
 
-本仓库是 [G1oow/jmcomic-next](https://github.com/G1oow/jmcomic-next) 的二次开发分支，也就是这条 fork 链上的「next 的 next」，因此得名 NEO。当前版本 **2.0.0-beta.1**（代号「刊物式书架」）：在保留上游全部功能的前提下重做整套界面语言，并换上全新的应用图标。
+本仓库源自 [G1oow/jmcomic-next](https://github.com/G1oow/jmcomic-next) 的 beta 分支，已独立为 NEO 仓库，使用新的包名（`io.github.g1oow.jmcomicneo`）与签名，与旧版互不影响、可同机共存。当前版本 **2.0.0-beta.1**（代号「刊物式书架」）：在保留上游全部功能的前提下重做整套界面语言，并换上全新的应用图标。
 
 ## 致谢上游
 
