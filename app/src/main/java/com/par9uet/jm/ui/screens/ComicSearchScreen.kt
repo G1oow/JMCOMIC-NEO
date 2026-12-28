@@ -26,6 +26,8 @@ import com.par9uet.jm.store.HistorySearchManager
 import com.par9uet.jm.ui.components.AppSearchInputField
 import com.par9uet.jm.ui.components.ComicSearchHistoryTag
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.components.SectionHeader
 import com.par9uet.jm.ui.viewModel.ComicViewModel
@@ -91,26 +93,29 @@ fun ComicSearchScreen(
                     },
                 )
             }
-            if (historySearchState.isEmpty()) {
-                item {
-                    EmptyState(
-                        icon = Icons.Rounded.History,
-                        title = "暂无搜索历史",
-                        description = "搜索过的关键词会显示在这里",
-                    )
-                }
-            } else {
-                item {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        historySearchState.forEach { tag ->
-                            ComicSearchHistoryTag(
-                                label = tag,
-                                onClick = { search(tag) }
-                            )
+            item {
+                ContentStateCrossfade(
+                    state = if (historySearchState.isEmpty()) ContentPhase.Empty else ContentPhase.Content,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { phase ->
+                    if (phase == ContentPhase.Empty) {
+                        EmptyState(
+                            icon = Icons.Rounded.History,
+                            title = "暂无搜索历史",
+                            description = "搜索过的关键词会显示在这里",
+                        )
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            historySearchState.forEach { tag ->
+                                ComicSearchHistoryTag(
+                                    label = tag,
+                                    onClick = { search(tag) }
+                                )
+                            }
                         }
                     }
                 }
