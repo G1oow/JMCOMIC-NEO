@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Material 3 Expressive 8 瓣饼干形（primary），镂空出圆角描边的 JM 字标露出 surface 底色 -->
+    <!-- Material 3 Expressive 8 瓣饼干形（primary），镂空等宽圆角几何 JM 字标（视觉居中校准）露出 surface 底色 -->
     <path
         android:fillColor="#D0BCFF"
         android:fillType="evenOdd"

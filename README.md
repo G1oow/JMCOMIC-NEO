@@ -45,7 +45,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 | 公共组件 | 新增 `ComicPosterCard`、`ComicRowCard`、`RankRow`、`StateViews`（加载 / 空 / 错误）、`CategoryTabs`、`AppSearchField`、`PrimaryCtaButton`、`IconActionButton`、`BottomActionBar`、`ChapterTile`、`SectionHeader`；骨架屏 shimmer 跟随系统动效开关，关闭动画时静态展示 |
 | 首页与详情 | 首页重排为搜索栏 + 提取码、吸顶分类 Tab + 排序、精选大卡、3 列海报网格与本周推荐横轨；详情页改为封面头部 + 三组等宽统计、全宽主 CTA、标签展开、多列话数卡、相关推荐横轨与固定底部操作条 |
 | 二级页 | 通用顶栏改为自定义 56dp 顶栏，20+ 二级页自动继承；榜单改单列 `RankRow`，搜索、每周必看、收藏、我的与下载页统一新组件与三态 |
-| 应用图标 | 全新矢量自适应图标，采用 Google Material 3 深色令牌与 Expressive 形状语言：墨底（`#141218`）+ 浅紫（`#D0BCFF`）8 瓣饼干形徽章，徽章内镂空出 MiSans Bold 字形的 `JM` 字标（M 横向收窄至 86%）露出底色；附 `monochrome` 主题图标与旧版启动器位图 |
+| 应用图标 | 矢量自适应图标，采用 Google Material 3 深色令牌与 Expressive 形状语言：墨底（`#141218`）+ 浅紫（`#D0BCFF`）8 瓣饼干形徽章，徽章内镂空等宽圆角几何 `JM` 字标露出底色；附 `monochrome` 主题图标与旧版启动器位图，图层源文件见 `design/icon-layers/` |
 | 设计文档 | 新增 `docs/` 设计方案包（设计系统、实施计划、验收清单）与 `design-previews/` 三套方向预览 |
 | 兼容性 | 阅读器代码零改动；无数据结构、存储格式与导航路由变更，可直接覆盖安装 1.3.0 |
 
@@ -171,6 +171,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 │       ├── AndroidManifest.xml  权限、入口 Activity、桌面图标别名
 │       ├── java/com/par9uet/jm/ Kotlin 源码
 │       └── res/                 矢量自适应图标、主题、字符串等资源
+├── design/icon-layers/          应用图标图层源文件（SVG 分层 + Android 矢量 XML）
 ├── design-previews/             2.0.0「刊物式书架」设计方向预览（HTML）
 ├── docs/                        设计方案包与验证记录
 ├── gradle/libs.versions.toml    依赖与插件版本目录

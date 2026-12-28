@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 单色剪影：饼干形镂空出圆角描边的 JM 字标 -->
+    <!-- 单色剪影：饼干形镂空等宽圆角几何 JM 字标 -->
     <path
         android:fillColor="#FFFFFFFF"
         android:fillType="evenOdd"
