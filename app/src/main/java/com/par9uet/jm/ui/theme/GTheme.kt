@@ -1,6 +1,10 @@
 package com.par9uet.jm.ui.theme
 
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -83,17 +87,95 @@ fun AppTheme(
         }
     }
 
-    CompositionLocalProvider(LocalExtendedColors provides extendedColorScheme) {
+    val motion = LocalAppMotion.current
+    val animatedColorScheme = animateColorScheme(colorScheme, motion)
+    val animatedExtendedColors = animateExtendedColorScheme(extendedColorScheme, motion)
+    CompositionLocalProvider(LocalExtendedColors provides animatedExtendedColors) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = animatedColorScheme,
             typography = AppTypography,
             shapes = AppShapes,
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                color = colorScheme.background,
+                color = animatedColorScheme.background,
                 content = content
             )
         }
     }
+}
+
+/** 主题 / 配色预设切换时把各色槽渐变过去，避免整屏瞬切；时长与曲线走 AppMotionPolicy。 */
+@Composable
+private fun animateColorScheme(target: ColorScheme, motion: AppMotionPolicy): ColorScheme {
+    if (!motion.enabled) return target
+    val spec = tween<Color>(durationMillis = motion.expandCollapseMs, easing = motionStandardEasing)
+    @Composable
+    fun animate(color: Color, label: String): Color =
+        animateColorAsState(targetValue = color, animationSpec = spec, label = label).value
+    return target.copy(
+        primary = animate(target.primary, "primary"),
+        onPrimary = animate(target.onPrimary, "onPrimary"),
+        primaryContainer = animate(target.primaryContainer, "primaryContainer"),
+        onPrimaryContainer = animate(target.onPrimaryContainer, "onPrimaryContainer"),
+        inversePrimary = animate(target.inversePrimary, "inversePrimary"),
+        secondary = animate(target.secondary, "secondary"),
+        onSecondary = animate(target.onSecondary, "onSecondary"),
+        secondaryContainer = animate(target.secondaryContainer, "secondaryContainer"),
+        onSecondaryContainer = animate(target.onSecondaryContainer, "onSecondaryContainer"),
+        tertiary = animate(target.tertiary, "tertiary"),
+        onTertiary = animate(target.onTertiary, "onTertiary"),
+        tertiaryContainer = animate(target.tertiaryContainer, "tertiaryContainer"),
+        onTertiaryContainer = animate(target.onTertiaryContainer, "onTertiaryContainer"),
+        background = animate(target.background, "background"),
+        onBackground = animate(target.onBackground, "onBackground"),
+        surface = animate(target.surface, "surface"),
+        onSurface = animate(target.onSurface, "onSurface"),
+        surfaceVariant = animate(target.surfaceVariant, "surfaceVariant"),
+        onSurfaceVariant = animate(target.onSurfaceVariant, "onSurfaceVariant"),
+        surfaceTint = animate(target.surfaceTint, "surfaceTint"),
+        inverseSurface = animate(target.inverseSurface, "inverseSurface"),
+        inverseOnSurface = animate(target.inverseOnSurface, "inverseOnSurface"),
+        error = animate(target.error, "error"),
+        onError = animate(target.onError, "onError"),
+        errorContainer = animate(target.errorContainer, "errorContainer"),
+        onErrorContainer = animate(target.onErrorContainer, "errorContainer"),
+        outline = animate(target.outline, "outline"),
+        outlineVariant = animate(target.outlineVariant, "outlineVariant"),
+        scrim = animate(target.scrim, "scrim"),
+        surfaceBright = animate(target.surfaceBright, "surfaceBright"),
+        surfaceDim = animate(target.surfaceDim, "surfaceDim"),
+        surfaceContainer = animate(target.surfaceContainer, "surfaceContainer"),
+        surfaceContainerHigh = animate(target.surfaceContainerHigh, "surfaceContainerHigh"),
+        surfaceContainerHighest = animate(target.surfaceContainerHighest, "surfaceContainerHighest"),
+        surfaceContainerLow = animate(target.surfaceContainerLow, "surfaceContainerLow"),
+        surfaceContainerLowest = animate(target.surfaceContainerLowest, "surfaceContainerLowest"),
+    )
+}
+
+/** 扩展色（标签色、成功色等）同样随主题切换渐变。 */
+@Composable
+private fun animateExtendedColorScheme(target: ExtendedColorScheme, motion: AppMotionPolicy): ExtendedColorScheme {
+    if (!motion.enabled) return target
+    val spec = tween<Color>(durationMillis = motion.expandCollapseMs, easing = motionStandardEasing)
+    @Composable
+    fun animate(color: Color, label: String): Color =
+        animateColorAsState(targetValue = color, animationSpec = spec, label = label).value
+    @Composable
+    fun animateFamily(family: ColorFamily, label: String): ColorFamily = ColorFamily(
+        color = animate(family.color, "$label.color"),
+        onColor = animate(family.onColor, "$label.onColor"),
+        colorContainer = animate(family.colorContainer, "$label.colorContainer"),
+        onColorContainer = animate(family.onColorContainer, "$label.onColorContainer"),
+    )
+    return ExtendedColorScheme(
+        contentTag = animateFamily(target.contentTag, "contentTag"),
+        roleTag = animateFamily(target.roleTag, "roleTag"),
+        workTag = animateFamily(target.workTag, "workTag"),
+        success = animate(target.success, "success"),
+        successContainer = animate(target.successContainer, "successContainer"),
+        onSuccessContainer = animate(target.onSuccessContainer, "onSuccessContainer"),
+        textTertiary = animate(target.textTertiary, "textTertiary"),
+        textDisabled = animate(target.textDisabled, "textDisabled"),
+    )
 }
