@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -1135,6 +1136,17 @@ private fun FolderPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
+    // 文件夹表每次重组都会进入 LazyColumn 的内容 lambda；这里按 folderList 引用只重排一次，
+    // 并固化成 List，避免每次滚动都对 LinkedHashMap 的 entries 做 elementAt 线性遍历
+    val sortedFolders = remember(folderList) {
+        linkedMapOf<String, String>().apply {
+            folderList["0"]?.let { put("0", it) }
+            folderList.filterKeys { it != "0" }.forEach { (id, name) -> put(id, name) }
+            if (containsKey("0").not() && folderList.isNotEmpty()) {
+                put("0", "全部")
+            }
+        }.entries.toList()
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -1176,15 +1188,7 @@ private fun FolderPickerSheet(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val sortedFolders = linkedMapOf<String, String>().apply {
-                folderList["0"]?.let { put("0", it) }
-                folderList.filterKeys { it != "0" }.forEach { (id, name) -> put(id, name) }
-                if (containsKey("0").not() && folderList.isNotEmpty()) {
-                    put("0", "全部")
-                }
-            }
-            items(sortedFolders.size) { index ->
-                val entry = sortedFolders.entries.elementAt(index)
+            items(sortedFolders, key = { it.key }) { entry ->
                 val selected = entry.key == "0"
                 Surface(
                     onClick = { onSelect(entry.key) },
