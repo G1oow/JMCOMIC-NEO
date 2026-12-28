@@ -49,6 +49,8 @@ import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.Comic
 import com.par9uet.jm.ui.components.ComicSkeleton
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
@@ -164,9 +166,20 @@ fun ComicSearchResultScreen(
                         .padding(horizontal = 16.dp),
                 )
             }
-            Box(modifier = Modifier.weight(1f)) {
-                when {
-                    isLoading && comicSearchLazyPagingItems.itemCount == 0 -> {
+            val phase = when {
+                comicSearchLazyPagingItems.itemCount > 0 -> ContentPhase.Content
+                isLoading -> ContentPhase.Loading
+                refreshError != null -> ContentPhase.Error
+                else -> ContentPhase.Empty
+            }
+            ContentStateCrossfade(
+                state = phase,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { current ->
+                when (current) {
+                    ContentPhase.Loading -> {
                         ComicSearchResultSkeleton(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -175,7 +188,7 @@ fun ComicSearchResultScreen(
                         )
                     }
 
-                    refreshError != null && comicSearchLazyPagingItems.itemCount == 0 -> {
+                    ContentPhase.Error -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -183,13 +196,13 @@ fun ComicSearchResultScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             ErrorState(
-                                message = refreshError.error.message ?: "请检查网络后重试",
+                                message = refreshError?.error?.message ?: "请检查网络后重试",
                                 onRetry = { comicSearchLazyPagingItems.retry() },
                             )
                         }
                     }
 
-                    !isLoading && comicSearchLazyPagingItems.itemCount == 0 -> {
+                    ContentPhase.Empty -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -206,25 +219,27 @@ fun ComicSearchResultScreen(
                         }
                     }
 
-                    else -> {
-                        PullRefreshAndLoadMoreGrid(
-                            modifier = Modifier.fillMaxSize(),
-                            gridState = gridState,
-                            lazyPagingItems = comicSearchLazyPagingItems,
-                            key = { it.id },
-                            columns = gridColumns,
-                            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        ) {
-                            Comic(it)
+                    ContentPhase.Content -> {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            PullRefreshAndLoadMoreGrid(
+                                modifier = Modifier.fillMaxSize(),
+                                gridState = gridState,
+                                lazyPagingItems = comicSearchLazyPagingItems,
+                                key = { it.id },
+                                columns = gridColumns,
+                                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
+                                Comic(it)
+                            }
+                            ScrollToTopButton(
+                                gridState = gridState,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                            )
                         }
-                        ScrollToTopButton(
-                            gridState = gridState,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-                        )
                     }
                 }
             }

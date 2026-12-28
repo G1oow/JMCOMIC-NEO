@@ -37,6 +37,9 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.par9uet.jm.data.models.ComicRankCategory
 import com.par9uet.jm.data.models.ComicRankPeriod
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
+import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.cards.RankRow
 import com.par9uet.jm.ui.components.rememberComicListGridState
@@ -221,42 +224,54 @@ fun ComicRankingScreen(
                 )
             }
 
-            when {
-                isLoading && pagingItems.itemCount == 0 -> {
-                    RankingSkeleton(modifier = Modifier.fillMaxWidth().weight(1f))
-                }
+            val phase = when {
+                isLoading && pagingItems.itemCount == 0 -> ContentPhase.Loading
+                refreshError != null && pagingItems.itemCount == 0 -> ContentPhase.Error
+                else -> ContentPhase.Content
+            }
+            ContentStateCrossfade(
+                state = phase,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { current ->
+                when (current) {
+                    ContentPhase.Loading -> {
+                        RankingSkeleton(modifier = Modifier.fillMaxSize())
+                    }
 
-                refreshError != null && pagingItems.itemCount == 0 -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        com.par9uet.jm.ui.components.ErrorState(
-                            message = refreshError.error.message ?: "排行加载失败",
-                            onRetry = { pagingItems.retry() },
+                    ContentPhase.Error -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ErrorState(
+                                message = refreshError?.error?.message ?: "排行加载失败",
+                                onRetry = { pagingItems.retry() },
+                            )
+                        }
+                    }
+
+                    // 空结果由网格内的 EmptyState 负责，这里与内容同一分支
+                    ContentPhase.Empty, ContentPhase.Content -> {
+                        PullRefreshAndLoadMoreGrid(
+                            modifier = Modifier.fillMaxSize(),
+                            gridState = gridState,
+                            lazyPagingItems = pagingItems,
+                            key = { it.id },
+                            columns = GridCells.Fixed(1),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(0.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            emptyText = "当前条件下暂无排行数据",
+                            indexedItemContent = { index, comic ->
+                                RankRow(rank = index + 1, comic = comic)
+                            },
+                            itemContent = {},
                         )
                     }
-                }
-
-                else -> {
-                    PullRefreshAndLoadMoreGrid(
-                        modifier = Modifier.weight(1f),
-                        gridState = gridState,
-                        lazyPagingItems = pagingItems,
-                        key = { it.id },
-                        columns = GridCells.Fixed(1),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(0.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        emptyText = "当前条件下暂无排行数据",
-                        indexedItemContent = { index, comic ->
-                            RankRow(rank = index + 1, comic = comic)
-                        },
-                        itemContent = {},
-                    )
                 }
             }
         }

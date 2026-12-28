@@ -30,6 +30,8 @@ import com.par9uet.jm.data.models.WeekData
 import com.par9uet.jm.ui.components.Comic
 import com.par9uet.jm.ui.components.ComicGridSkeleton
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.FilterItem
@@ -98,31 +100,17 @@ fun ComicWeekRecommendScreen(
     }
     CommonScaffold(title = "每周推荐") {
         val weekData = weekDataState.data
-        when {
-            weekDataState.isLoading && weekData == null -> {
-                ComicGridSkeleton(
-                    modifier = Modifier.fillMaxSize(),
-                    columns = 3,
-                    count = 12,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 16.dp,
-                        vertical = 12.dp,
-                    ),
-                )
-            }
-
-            weekDataState.isError && weekData == null -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    ErrorState(
-                        message = weekDataState.errorMsg?.ifBlank { "每周推荐加载失败，请重试" }
-                            ?: "每周推荐加载失败，请重试",
-                        onRetry = { comicViewModel.getWeekData() },
-                    )
-                }
-            }
-
-            weekData == null -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val phase = when {
+            weekData == null -> if (weekDataState.isError) ContentPhase.Error else ContentPhase.Loading
+            weekData.categoryList.isEmpty() || weekData.typeList.isEmpty() -> ContentPhase.Empty
+            else -> ContentPhase.Content
+        }
+        ContentStateCrossfade(
+            state = phase,
+            modifier = Modifier.fillMaxSize(),
+        ) { current ->
+            when (current) {
+                ContentPhase.Loading -> {
                     ComicGridSkeleton(
                         modifier = Modifier.fillMaxSize(),
                         columns = 3,
@@ -133,75 +121,87 @@ fun ComicWeekRecommendScreen(
                         ),
                     )
                 }
-            }
 
-            weekData.categoryList.isEmpty() || weekData.typeList.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(
-                        icon = Icons.Rounded.CalendarMonth,
-                        title = "暂无每周推荐",
-                        description = if (weekDataState.isError) {
-                            weekDataState.errorMsg?.ifBlank { "每周推荐加载失败，请重试" }
-                                ?: "每周推荐加载失败，请重试"
-                        } else {
-                            "当前没有可用的期数或分栏"
-                        },
-                        actionLabel = "重新加载",
-                        onAction = { comicViewModel.getWeekData() },
-                    )
+                ContentPhase.Error -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        ErrorState(
+                            message = weekDataState.errorMsg?.ifBlank { "每周推荐加载失败，请重试" }
+                                ?: "每周推荐加载失败，请重试",
+                            onRetry = { comicViewModel.getWeekData() },
+                        )
+                    }
                 }
-            }
 
-            else -> {
-                Column {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            weekData.typeList.forEach { item ->
-                                key(item.first) {
-                                    FilterItem(
-                                        label = item.second,
-                                        onClick = {
-                                            comicViewModel.changeWeekTypeFilter(item.first)
-                                        },
-                                        active = weekFilterState.typeId == item.first
+                ContentPhase.Empty -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(
+                            icon = Icons.Rounded.CalendarMonth,
+                            title = "暂无每周推荐",
+                            description = if (weekDataState.isError) {
+                                weekDataState.errorMsg?.ifBlank { "每周推荐加载失败，请重试" }
+                                    ?: "每周推荐加载失败，请重试"
+                            } else {
+                                "当前没有可用的期数或分栏"
+                            },
+                            actionLabel = "重新加载",
+                            onAction = { comicViewModel.getWeekData() },
+                        )
+                    }
+                }
+
+                ContentPhase.Content -> {
+                    if (weekData != null) {
+                        Column {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    weekData.typeList.forEach { item ->
+                                        key(item.first) {
+                                            FilterItem(
+                                                label = item.second,
+                                                onClick = {
+                                                    comicViewModel.changeWeekTypeFilter(item.first)
+                                                },
+                                                active = weekFilterState.typeId == item.first
+                                            )
+                                        }
+                                    }
+                                }
+                                weekCategoryFilter?.let {
+                                    ComicWeekCategorySelect(
+                                        category = it,
+                                        weekDataState = weekDataState,
+                                        weekFilterState = weekFilterState
                                     )
                                 }
                             }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                            PullRefreshAndLoadMoreGrid(
+                                gridState = comicGridState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                lazyPagingItems = weekRecommendComicPagingItems,
+                                key = { it.id },
+                                columns = adaptiveComicGridCells(),
+                                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 16.dp,
+                                    vertical = 12.dp,
+                                ),
+                                emptyText = "当前筛选下暂无推荐作品",
+                            ) {
+                                Comic(it)
+                            }
                         }
-                        weekCategoryFilter?.let {
-                            ComicWeekCategorySelect(
-                                category = it,
-                                weekDataState = weekDataState,
-                                weekFilterState = weekFilterState
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-                    PullRefreshAndLoadMoreGrid(
-                        gridState = comicGridState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        lazyPagingItems = weekRecommendComicPagingItems,
-                        key = { it.id },
-                        columns = adaptiveComicGridCells(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            horizontal = 16.dp,
-                            vertical = 12.dp,
-                        ),
-                        emptyText = "当前筛选下暂无推荐作品",
-                    ) {
-                        Comic(it)
                     }
                 }
             }

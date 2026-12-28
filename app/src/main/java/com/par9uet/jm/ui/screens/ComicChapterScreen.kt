@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.ui.components.ChapterTile
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
@@ -73,56 +75,67 @@ fun ComicChapterScreen(
     }
 
     CommonScaffold(title = "选择章节") {
-        when {
-            comicDetailState.isLoading && comicChapterList.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        val phase = when {
+            comicChapterList.isEmpty() && comicDetailState.isLoading -> ContentPhase.Loading
+            comicChapterList.isEmpty() && comicDetailState.isError -> ContentPhase.Error
+            comicChapterList.isEmpty() -> ContentPhase.Empty
+            else -> ContentPhase.Content
+        }
+        ContentStateCrossfade(
+            state = phase,
+            modifier = Modifier.fillMaxSize(),
+        ) { current ->
+            when (current) {
+                ContentPhase.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
                 }
-            }
 
-            comicDetailState.isError && comicChapterList.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    ErrorState(
-                        message = comicDetailState.errorMsg?.ifBlank { "章节加载失败，请重试" }
-                            ?: "章节加载失败，请重试",
-                        onRetry = {
-                            val targetId = if (comicId > 0) comicId else comic?.id ?: -1
-                            if (targetId > 0) comicDetailViewModel.getComicDetail(targetId)
-                        },
-                    )
-                }
-            }
-
-            comicChapterList.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(
-                        icon = Icons.Rounded.MenuBook,
-                        title = "暂无可选章节",
-                        description = "返回漫画详情后再试一次",
-                    )
-                }
-            }
-
-            else -> {
-                LazyVerticalGrid(
-                    state = gridState,
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    columns = GridCells.Fixed(4)
-                ) {
-                    itemsIndexed(comicChapterList, key = { _, item -> item.id }) { index, item ->
-                        val read = item.id in readChapterIds
-                        val isCurrent = localSetting.chapterReadingMemoryEnabled &&
-                            currentChapterId > 0 && item.id == currentChapterId
-                        ChapterTile(
-                            text = "第${index + 1}话",
-                            read = read,
-                            current = isCurrent,
-                            onClick = {
-                                mainNavController.navigate("comicRead/${item.id}")
+                ContentPhase.Error -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        ErrorState(
+                            message = comicDetailState.errorMsg?.ifBlank { "章节加载失败，请重试" }
+                                ?: "章节加载失败，请重试",
+                            onRetry = {
+                                val targetId = if (comicId > 0) comicId else comic?.id ?: -1
+                                if (targetId > 0) comicDetailViewModel.getComicDetail(targetId)
                             },
                         )
+                    }
+                }
+
+                ContentPhase.Empty -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(
+                            icon = Icons.Rounded.MenuBook,
+                            title = "暂无可选章节",
+                            description = "返回漫画详情后再试一次",
+                        )
+                    }
+                }
+
+                ContentPhase.Content -> {
+                    LazyVerticalGrid(
+                        state = gridState,
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        columns = GridCells.Fixed(4)
+                    ) {
+                        itemsIndexed(comicChapterList, key = { _, item -> item.id }) { index, item ->
+                            val read = item.id in readChapterIds
+                            val isCurrent = localSetting.chapterReadingMemoryEnabled &&
+                                currentChapterId > 0 && item.id == currentChapterId
+                            ChapterTile(
+                                text = "第${index + 1}话",
+                                read = read,
+                                current = isCurrent,
+                                onClick = {
+                                    mainNavController.navigate("comicRead/${item.id}")
+                                },
+                            )
+                        }
                     }
                 }
             }
