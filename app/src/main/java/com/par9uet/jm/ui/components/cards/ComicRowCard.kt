@@ -28,6 +28,7 @@ import com.par9uet.jm.ui.components.ComicCoverImage
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.theme.tabular
+import com.par9uet.jm.utils.formatKCount
 
 @Composable
 fun ComicRowCard(
@@ -92,7 +93,9 @@ fun ComicRowCard(
                 }
             }
             Text(
-                text = "阅读 ${comic.readCount} · 喜欢 ${comic.likeCount} · 评论 ${comic.commentCount}",
+                text = "阅读 ${formatKCount(comic.readCount)} · " +
+                    "喜欢 ${formatKCount(comic.likeCount)} · " +
+                    "评论 ${formatKCount(comic.commentCount)}",
                 style = MaterialTheme.typography.labelSmall.tabular,
                 color = ExtendedTheme.colors.textTertiary,
                 maxLines = 1,

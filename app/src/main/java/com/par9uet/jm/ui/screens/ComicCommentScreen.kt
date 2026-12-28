@@ -82,6 +82,7 @@ import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.utils.canDeleteComment
+import com.par9uet.jm.utils.formatKCount
 import com.par9uet.jm.utils.resolveActiveCommentKeywords
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
@@ -227,7 +228,7 @@ private fun CommentWithAction(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "${comment.likeCount + (if (isLiked) 1 else 0)}",
+                        text = formatKCount(comment.likeCount + (if (isLiked) 1 else 0)),
                         fontSize = 12.sp,
                         color = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
