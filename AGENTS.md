@@ -11,7 +11,7 @@ Android 漫画客户端，Kotlin + Jetpack Compose + Material 3，基于 `Dedica
 | Gradle 模块 | `:app`（Android 客户端，Wear OS 手表端已移除） |
 | rootProject | `jm-mobile-android6` |
 | namespace | `com.par9uet.jm` |
-| applicationId | `jmcomicoi.net` |
+| applicationId | `io.github.g1oow.jmcomicneo` |
 | SDK | `compileSdk 36` / `targetSdk 35` / `minSdk 23` |
 | 语言与 UI | Kotlin 2.3.20、Compose BOM 2026.01.00、Material 3 |
 | 构建 | AGP 9.1.0、Gradle Wrapper 9.5.1、KSP |
@@ -191,7 +191,7 @@ chore(build): sign release builds with a project-owned keystore
 
 ## 8. PR 规范
 
-- 基于自己的 fork：`fork` remote → `G1oow/jmcomic-next`，`origin` 指向上游。PR 固定为 `dev` → `main`，不新建任何临时分支。
+- 仓库只有一个远端 `origin` → `G1oow/JMCOMIC-NEO`，直接在仓库内协作。PR 固定为 `dev` → `main`，不新建任何临时分支。
 - 标题与首个提交一致，正文至少包含：**问题 / 变更点 / 验证方式 / 迁移或兼容影响**。
 - 涉及签名、存储格式、数据库结构、导航路由的改动，必须在正文单独说明兼容性影响。
 - 合并前确认 CI `Release APK` 通过；不要合并带着失败构建的 PR。
@@ -246,7 +246,7 @@ VERSION_NAME=1.2.6
 
 ## 10. 不要做的事
 
-- 修改 `applicationId` 或 `namespace`：会让已安装用户无法覆盖升级，且大量资源引用依赖 `com.par9uet.jm`。
+- 修改 `applicationId` 或 `namespace`：`applicationId` 已定为 `io.github.g1oow.jmcomicneo`，再改会让已安装用户无法覆盖升级；`namespace`（`com.par9uet.jm`）被大量资源引用依赖，保持不动。
 - 在 ViewModel / Composable 中直接 `new` Repository 或 Service，绕过 Koin。
 - 把网络响应模型放到 `data/models/` 之外的未 keep 包中（R8 会混淆字段，Gson 反序列化失败）。
 - 引入第二套主题、第二套 Scaffold、第二套 Toast。

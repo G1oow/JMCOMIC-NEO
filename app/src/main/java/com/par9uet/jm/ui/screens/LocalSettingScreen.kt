@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Download
@@ -54,7 +55,6 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Recommend
 import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material.icons.rounded.Search
@@ -85,7 +85,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,14 +118,17 @@ import com.par9uet.jm.data.models.LocalSetting
 import com.par9uet.jm.network.DohManager
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ExpandableContent
 import com.par9uet.jm.ui.components.SelectDialog
 import com.par9uet.jm.ui.components.SelectOption
 import com.par9uet.jm.ui.theme.ExtendedTheme
+import com.par9uet.jm.ui.theme.findColorPalettePreset
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.motionExitEasing
 import com.par9uet.jm.utils.resolveActiveCommentKeywords
 import org.koin.compose.getKoin
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -195,8 +197,8 @@ fun LocalSettingScreen(
 ) {
     val mainNavController = LocalMainNavController.current
     val context = LocalContext.current
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val dohStatus by dohManager.status.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val dohStatus by dohManager.status.collectAsStateWithLifecycle()
     var settingType by remember { mutableStateOf<SettingType>(SettingType.Api) }
     var isOpenSettingSelectDialog by remember { mutableStateOf(false) }
     var showCachePathDialog by remember { mutableStateOf(false) }
@@ -271,13 +273,19 @@ fun LocalSettingScreen(
                     SettingsRow(Icons.Rounded.DarkMode, "\u4e3b\u9898", themeTextMap[localSetting.theme].orEmpty()) {
                         openSetting(SettingType.Theme)
                     }
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Contrast,
+                        title = "AMOLED 纯黑深色",
+                        value = localSetting.amoledDarkEnabled,
+                        onCheckedChange = localSettingManager::updateAmoledDarkEnabled
+                    )
                     SettingsRow(
                         icon = Icons.Rounded.Palette,
                         title = "\u8c03\u8272\u677f",
                         value = when (localSetting.colorPalettePreset) {
                             "custom" -> "\u81ea\u5b9a\u4e49"
                             "monet" -> "\u83ab\u5948\u53d6\u8272"
-                            else -> "\u9884\u8bbe\u65b9\u6848"
+                            else -> findColorPalettePreset(localSetting.colorPalettePreset)?.name ?: "\u9ed8\u8ba4\u84dd"
                         }
                     ) {
                         mainNavController.navigate("colorPalette")
@@ -285,12 +293,6 @@ fun LocalSettingScreen(
                     SettingsRow(Icons.Rounded.Image, "\u56fe\u6807\u4f2a\u88c5", LauncherDisguise.fromId(localSetting.launcherDisguise).label) {
                         openSetting(SettingType.LauncherDisguise)
                     }
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.Psychology,
-                        title = "\u663e\u793a AI",
-                        value = localSetting.showAiEntry,
-                        onCheckedChange = localSettingManager::updateShowAiEntry
-                    )
                     SettingsSwitchRow(
                         icon = Icons.Rounded.ContentPaste,
                         title = "\u526a\u5207\u677f\u81ea\u52a8\u68c0\u6d4b",
@@ -376,7 +378,7 @@ fun LocalSettingScreen(
                     ) {
                         openSetting(SettingType.ComicApiSource)
                     }
-                    if (localSetting.comicApiSource == COMIC_API_SOURCE_NETWORK || localSetting.comicApiSource == COMIC_API_SOURCE_MIXED) {
+                    ExpandableContent(visible = localSetting.comicApiSource == COMIC_API_SOURCE_NETWORK || localSetting.comicApiSource == COMIC_API_SOURCE_MIXED) {
                         SettingsRow(Icons.Rounded.Api, "API", localSetting.api) {
                             openSetting(SettingType.Api)
                         }
@@ -384,14 +386,14 @@ fun LocalSettingScreen(
                             openSetting(SettingType.Shunt)
                         }
                     }
-                    if (localSetting.comicApiSource == COMIC_API_SOURCE_BUILTIN || localSetting.comicApiSource == COMIC_API_SOURCE_MIXED) {
+                    ExpandableContent(visible = localSetting.comicApiSource == COMIC_API_SOURCE_BUILTIN || localSetting.comicApiSource == COMIC_API_SOURCE_MIXED) {
                         SettingsSwitchRow(
                             icon = Icons.Rounded.Recommend,
                             title = "\u504f\u597d\u63a8\u8350",
                             value = localSetting.preferenceRecommendEnabled,
                             onCheckedChange = { localSettingManager.updatePreferenceRecommendEnabled(it) }
                         )
-                        if (localSetting.preferenceRecommendEnabled) {
+                        ExpandableContent(visible = localSetting.preferenceRecommendEnabled) {
                             Text(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                                 text = "\u5f00\u542f\u540e\u5c06\u8bf7\u6c42\u7f51\u7edc API \u83b7\u53d6\u57fa\u4e8e\u767b\u5f55\u8d26\u53f7\u7684\u4e2a\u6027\u5316\u63a8\u8350\uff0c\u53ef\u80fd\u4e0d\u7a33\u5b9a",
@@ -423,7 +425,7 @@ fun LocalSettingScreen(
                         value = localSetting.readerBrightnessEnabled,
                         onCheckedChange = localSettingManager::updateReaderBrightnessEnabled,
                     )
-                    if (localSetting.readerBrightnessEnabled) {
+                    ExpandableContent(visible = localSetting.readerBrightnessEnabled) {
                         ReaderBrightnessControls(
                             light = localSetting.readerLightBrightnessPercent,
                             dark = localSetting.readerDarkBrightnessPercent,
@@ -501,7 +503,7 @@ fun LocalSettingScreen(
                         value = localSetting.readMemoryOptEnabled,
                         onCheckedChange = { localSettingManager.updateReadMemoryOptEnabled(it) }
                     )
-                    if (localSetting.readMemoryOptEnabled) {
+                    ExpandableContent(visible = localSetting.readMemoryOptEnabled) {
                         Text(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                             text = "\u5f00\u542f\u540e\u9650\u5236\u5e76\u53d1\u89e3\u7801\u6570\u5e76\u964d\u4f4e\u91c7\u6837\u7387\uff0c\u7f13\u89e3\u4f4e\u7aef\u8bbe\u5907 OOM\uff1b\u63a8\u8350\u503c 2",
@@ -551,9 +553,6 @@ fun LocalSettingScreen(
                     )
                     SettingsRow(Icons.Rounded.BugReport, "\u67e5\u770b\u65e5\u5fd7", "\u8c03\u8bd5\u548c\u9519\u8bef\u4fe1\u606f") {
                         mainNavController.navigate("logViewer")
-                    }
-                    SettingsRow(Icons.Rounded.Psychology, "\u4eba\u683c\u9762\u5177", "\u81ea\u5b9a\u4e49 AI \u540d\u5b57\u3001\u804c\u4e1a\u3001\u7b80\u4ecb\u7b49") {
-                        mainNavController.navigate("personaManager")
                     }
                     SettingsRow(Icons.Rounded.SystemUpdate, "\u68c0\u67e5\u66f4\u65b0", "\u67e5\u770b GitHub Release \u6700\u65b0\u7248\u672c") {
                         mainNavController.navigate("checkUpdate")

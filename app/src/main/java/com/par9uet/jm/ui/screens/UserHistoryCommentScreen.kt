@@ -20,7 +20,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.par9uet.jm.store.UserManager
@@ -61,7 +61,7 @@ fun UserHistoryCommentScreen(
     userManager: UserManager = getKoin().get(),
 ) {
     val historyCommentLazyPagingItems = userViewModel.historyCommentPager.collectAsLazyPagingItems()
-    val userState by userManager.userState.collectAsState()
+    val userState by userManager.userState.collectAsStateWithLifecycle()
     val currentUserId = userState.data?.id ?: 0
     val navController = LocalMainNavController.current
     var deleteTarget by remember { mutableStateOf<com.par9uet.jm.data.models.Comment?>(null) }

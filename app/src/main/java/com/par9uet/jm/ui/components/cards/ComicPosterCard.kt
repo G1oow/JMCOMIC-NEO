@@ -18,7 +18,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -31,9 +30,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.ComicCoverImage
+import com.par9uet.jm.ui.components.ComicDetailCoverPreview
+import com.par9uet.jm.ui.components.sharedComicCover
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.theme.AppRadius
 import com.par9uet.jm.ui.theme.ExtendedTheme
@@ -53,7 +55,7 @@ fun ComicPosterCard(
     localSettingManager: LocalSettingManager,
 ) {
     val mainNavController = LocalMainNavController.current
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val motion = LocalAppMotion.current
@@ -81,6 +83,7 @@ fun ComicPosterCard(
                     if (editing && onToggleSelected != null) {
                         onToggleSelected()
                     } else {
+                        ComicDetailCoverPreview.comic = comic
                         comicDetailViewModel.reset(comic.id)
                         mainNavController.navigate("comicDetail/${comic.id}")
                     }
@@ -102,7 +105,11 @@ fun ComicPosterCard(
                     }
                 )
         ) {
-            ComicCoverImage(comic, modifier = Modifier.fillMaxWidth())
+            ComicCoverImage(
+                comic,
+                modifier = Modifier.fillMaxWidth(),
+                imageModifier = Modifier.sharedComicCover(comic.id),
+            )
             if (editing && selected) {
                 Checkbox(
                     checked = true,

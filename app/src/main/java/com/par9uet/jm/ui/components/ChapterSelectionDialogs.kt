@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -178,6 +179,7 @@ private fun ChapterDialogLayout(
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
+        DialogEnterAnimation {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -212,6 +214,7 @@ private fun ChapterDialogLayout(
                 }
             }
         }
+        }
     }
 }
 
@@ -227,6 +230,8 @@ private fun SelectableChapterCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            // 不用 Surface(onClick)：它会强制 48dp 最小高度撑高章节卡，这里只需 ripple 贴合 22dp 圆角
+            .clip(RoundedCornerShape(22.dp))
             .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(22.dp),
         color = if (selected) {

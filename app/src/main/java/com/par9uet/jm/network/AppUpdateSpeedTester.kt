@@ -152,7 +152,7 @@ class AppUpdateSpeedTester(
 
     private companion object {
         const val TAG = "AppUpdateSpeedTester"
-        const val USER_AGENT = "jmcomic-next-android"
+        const val USER_AGENT = "jmcomic-neo-android"
         const val BUFFER_SIZE = 8 * 1024
         const val PROBE_TIMEOUT_MS = 2500L
         const val THROUGHPUT_TIMEOUT_MS = 5000L

@@ -7,7 +7,6 @@ import com.par9uet.jm.data.models.APP_LOCK_TYPE_PATTERN
 import com.par9uet.jm.data.models.APP_LOCK_METHOD_BIOMETRIC
 import com.par9uet.jm.data.models.APP_LOCK_RULE_ANY
 import com.par9uet.jm.data.models.APP_LOCK_RULE_REQUIRED
-import com.par9uet.jm.data.models.AiChatModel
 import com.par9uet.jm.data.models.AUTO_PAGE_TURN_MAX_INTERVAL_MS
 import com.par9uet.jm.data.models.AUTO_PAGE_TURN_MIN_INTERVAL_MS
 import com.par9uet.jm.data.models.DEFAULT_AUTO_PAGE_TURN_INTERVAL_MS
@@ -167,6 +166,8 @@ class LocalSettingStorage(
                         (normalizedDuressPassword.isNotBlank() || normalizedDuressPattern.isNotBlank()),
                     appLockDuressPassword = normalizedDuressPassword,
                     appLockDuressPattern = normalizedDuressPattern,
+                    amoledDarkEnabled = savedJson.hasField("amoledDarkEnabled") &&
+                        saved.amoledDarkEnabled,
                     colorPalettePreset = if (savedJson.hasField("colorPalettePreset")) {
                         saved.colorPalettePreset
                     } else {
@@ -288,11 +289,6 @@ class LocalSettingStorage(
                         saved.splashLoadingEnabled
                     } else {
                         true
-                    },
-                    aiModel = if (savedJson.hasField("aiModel")) {
-                        AiChatModel.fromId(saved.aiModel).id
-                    } else {
-                        AiChatModel.UnlimitedAi.id
                     },
                     commentKeywordFilterEnabled = savedJson.hasField("commentKeywordFilterEnabled") &&
                         saved.commentKeywordFilterEnabled,

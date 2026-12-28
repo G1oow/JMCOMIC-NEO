@@ -4,6 +4,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.par9uet.jm.ui.components.comicSearchResultRoute
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.theme.ExtendedTheme
 
@@ -16,7 +17,7 @@ fun ComicRoleTag(label: String) {
             containerColor = ExtendedTheme.colors.roleTag.colorContainer
         ),
         onClick = {
-            mainNavController.navigate("comicSearchResult/$label")
+            mainNavController.navigate(comicSearchResultRoute(label, backToOrigin = true))
         },
         label = {
             Text(

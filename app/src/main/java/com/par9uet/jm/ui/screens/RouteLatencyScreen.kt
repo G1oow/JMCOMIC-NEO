@@ -34,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +41,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_BUILTIN
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_MIXED
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_NETWORK
@@ -64,9 +64,9 @@ fun RouteLatencyScreen(
     localSettingManager: LocalSettingManager = getKoin().get(),
     dohManager: DohManager = getKoin().get(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val dohStatus by dohManager.status.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val dohStatus by dohManager.status.collectAsStateWithLifecycle()
     val mainNavController = LocalMainNavController.current
 
     val sourceLabel = when (localSetting.comicApiSource) {
@@ -385,9 +385,9 @@ private fun RouteLatencyRow(
     onTest: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onSelect != null) Modifier.clickable(onClick = onSelect) else Modifier),
+        onClick = { onSelect?.invoke() },
+        enabled = onSelect != null,
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer

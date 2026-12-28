@@ -39,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_BUILTIN
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_MIXED
 import com.par9uet.jm.data.models.TagBlockState
@@ -71,15 +71,15 @@ fun AccountBlockedTagsScreen(
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val supportsAccountBlockedTags = localSetting.comicApiSource == COMIC_API_SOURCE_BUILTIN ||
         localSetting.comicApiSource == COMIC_API_SOURCE_MIXED
-    val state by viewModel.state.collectAsState()
-    val selectedTags by viewModel.selectedTags.collectAsState()
-    val isSaving by viewModel.isSaving.collectAsState()
-    val submitError by viewModel.submitError.collectAsState()
-    val failedSubmitAction by viewModel.failedSubmitAction.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val selectedTags by viewModel.selectedTags.collectAsStateWithLifecycle()
+    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
+    val submitError by viewModel.submitError.collectAsStateWithLifecycle()
+    val failedSubmitAction by viewModel.failedSubmitAction.collectAsStateWithLifecycle()
     var showSaveConfirm by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
 

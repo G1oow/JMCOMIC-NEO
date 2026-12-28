@@ -39,13 +39,16 @@ class AppMotionTest {
     }
 
     @Test
-    fun animatorDurationScaleAdjustsDurationsWithinBounds() {
+    fun durationsDependOnlyOnAnimationsOffNotOnSystemScale() {
         val half = appMotionPolicy(35, 0.5f)
         val normal = appMotionPolicy(35, 1f)
         val slow = appMotionPolicy(35, 2f)
-        assertTrue(half.enterMs < normal.enterMs)
-        assertTrue(normal.enterMs < slow.enterMs)
-        assertEquals(slow.enterMs, appMotionPolicy(35, 5f).enterMs)
+        // 系统缩放由 Compose 的 MotionDurationScale 施加，策略里再乘会双重缩放
+        assertEquals(normal.enterMs, half.enterMs)
+        assertEquals(normal.enterMs, slow.enterMs)
+        assertEquals(normal.exitMs, slow.exitMs)
+        assertEquals(normal.pageTurnMs, half.pageTurnMs)
+        assertFalse(appMotionPolicy(35, -1f).enabled)
     }
 
     @Test
@@ -53,5 +56,36 @@ class AppMotionTest {
         assertEquals(0, sharedAxisOffsetPx(width = 0, fraction = 10, maxPx = 120))
         assertEquals(40, sharedAxisOffsetPx(width = 400, fraction = 10, maxPx = 120))
         assertEquals(120, sharedAxisOffsetPx(width = 2400, fraction = 10, maxPx = 120))
+    }
+
+    @Test
+    fun sharedElementDurationIsCappedAndDisabledWithAnimationsOff() {
+        assertEquals(0, appMotionPolicy(35, 0f).sharedElementMs)
+        assertTrue(appMotionPolicy(35, 1f).sharedElementMs in 180..350)
+        assertEquals(300, appMotionPolicy(35, 2f).sharedElementMs)
+    }
+
+    @Test
+    fun carouselAutoTurnIsSlowerThanManualPageTurnAndStopsWithAnimationsOff() {
+        val normal = appMotionPolicy(35, 1f)
+        assertTrue(normal.autoCarouselTurnMs > normal.pageTurnMs)
+        assertTrue(normal.autoCarouselTurnMs in 320..520)
+        assertEquals(0, appMotionPolicy(35, 0f).autoCarouselTurnMs)
+    }
+
+    @Test
+    fun expandCollapseFollowsEnterDuration() {
+        assertEquals(0, appMotionPolicy(35, 0f).expandCollapseMs)
+        val normal = appMotionPolicy(35, 1f)
+        assertEquals(normal.enterMs, normal.expandCollapseMs)
+    }
+
+    @Test
+    fun contentSlideOffsetOnlyMovesWhenDirectionIsKnown() {
+        assertEquals(0f, contentSlideOffsetPx(direction = 0, distancePx = 24f, progress = 0f), 0f)
+        assertEquals(24f, contentSlideOffsetPx(direction = 1, distancePx = 24f, progress = 0f), 0f)
+        assertEquals(-12f, contentSlideOffsetPx(direction = -1, distancePx = 24f, progress = 0.5f), 0f)
+        assertEquals(0f, contentSlideOffsetPx(direction = 1, distancePx = 24f, progress = 1f), 0f)
+        assertEquals(0f, contentSlideOffsetPx(direction = 1, distancePx = 24f, progress = 2f), 0f)
     }
 }

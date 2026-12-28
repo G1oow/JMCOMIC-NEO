@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import com.par9uet.jm.ui.theme.AppRadius
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.ExtendedTheme
+import com.par9uet.jm.ui.theme.LocalAppMotion
 
 @Composable
 fun EmptyState(
@@ -49,23 +51,22 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = AppSpacing.xxl, vertical = 40.dp),
+            .padding(horizontal = AppSpacing.xxl, vertical = 40.dp)
+            // 空态由骨架整体替换而来，播报等级低于错误态
+            .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
-        Box(
+        // 裸图标：去掉原来的大色块底，放大到 64dp 补偿视觉重量，颜色跟随主色
+        // padding 必须在外层，否则图标本身会被压成 60dp
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
             modifier = Modifier
-                .size(108.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(44.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
+                .padding(bottom = AppSpacing.xs)
+                .size(64.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -160,5 +161,31 @@ fun ComicGridSkeleton(
         items(count) {
             ComicSkeleton(modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** 内容区展示阶段：骨架 / 错误 / 空 / 内容。 */
+enum class ContentPhase { Loading, Error, Empty, Content }
+
+/**
+ * 内容区状态交叉淡入：骨架 → 内容、内容 ↔ 空 / 错误统一走 AppMotionPolicy.contentCrossfade，
+ * 系统关闭动画时直接瞬切；只做淡入淡出，不加位移以免布局跳动。
+ */
+@Composable
+fun ContentStateCrossfade(
+    state: ContentPhase,
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    content: @Composable (ContentPhase) -> Unit,
+) {
+    val motion = LocalAppMotion.current
+    AnimatedContent(
+        targetState = state,
+        modifier = modifier,
+        transitionSpec = { motion.contentCrossfade() },
+        contentAlignment = contentAlignment,
+        label = "contentStateCrossfade",
+    ) { phase ->
+        content(phase)
     }
 }

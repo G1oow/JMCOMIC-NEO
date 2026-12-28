@@ -58,7 +58,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.store.AppRelease
 import com.par9uet.jm.store.AppUpdateDownloadManager
 import com.par9uet.jm.store.AppUpdateDownloadRequest
@@ -83,6 +83,7 @@ import com.par9uet.jm.store.AppUpdateLineSpeedTestState
 import com.par9uet.jm.store.AppUpdateManager
 import com.par9uet.jm.store.formatBytes
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.DialogEnterAnimation
 import com.par9uet.jm.utils.APP_UPDATE_MIRROR_AUTO
 import com.par9uet.jm.utils.APP_UPDATE_MIRRORS
 import com.par9uet.jm.utils.APP_UPDATE_RELEASES_URL
@@ -305,12 +306,12 @@ fun CheckUpdateScreen(
     val appVersion = remember(context) { appVersionName(context) }
     val versionCode = remember(context) { appVersionCode(context) }
     val coroutineScope = rememberCoroutineScope()
-    val downloadState by updateDownloadManager.state.collectAsState()
+    val downloadState by updateDownloadManager.state.collectAsStateWithLifecycle()
     var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
     var visibleRelease by remember { mutableStateOf<AppRelease?>(null) }
     var showDownloadDialog by remember { mutableStateOf(false) }
     var mirrorId by remember { mutableStateOf(appUpdateManager.currentMirrorId()) }
-    val speedTestState by appUpdateManager.speedTestState.collectAsState()
+    val speedTestState by appUpdateManager.speedTestState.collectAsStateWithLifecycle()
 
     fun checkUpdate() {
         updateState = UpdateState.Checking
@@ -852,6 +853,7 @@ private fun ReleaseDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -936,6 +938,7 @@ private fun ReleaseDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -958,6 +961,7 @@ private fun UpdateDownloadDialog(
         onDismissRequest = { if (isDone) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = isDone)
     ) {
+        DialogEnterAnimation {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1106,6 +1110,7 @@ private fun UpdateDownloadDialog(
                     }
                 }
             }
+        }
         }
     }
 }

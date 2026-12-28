@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.onLongClick
@@ -70,17 +71,20 @@ fun Modifier.copyComicText(text: String): Modifier {
 fun CopyableComicAuthor(author: String, onClick: () -> Unit) {
     val context = LocalContext.current
     val toast: ToastManager = getKoin().get()
+    val shape = MaterialTheme.shapes.small
     Surface(
-        modifier = Modifier.combinedClickable(
-            onClick = onClick,
-            onLongClickLabel = "复制作者",
-            onLongClick = {
-                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                    .setPrimaryClip(ClipData.newPlainText("作者", author))
-                toast.showAsync("已复制作者")
-            },
-        ),
-        shape = MaterialTheme.shapes.small,
+        modifier = Modifier
+            .clip(shape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = "复制作者",
+                onLongClick = {
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                        .setPrimaryClip(ClipData.newPlainText("作者", author))
+                    toast.showAsync("已复制作者")
+                },
+            ),
+        shape = shape,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {

@@ -12,7 +12,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.ui.components.ComicPicImage
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionEasing
@@ -51,7 +51,7 @@ fun ComicPageRead(
     onUpdateSliderValue: (value: Float) -> Unit
 ) {
     var currentIndexState by comicReadViewModel.currentIndexState
-    val comicPicState by comicReadViewModel.comicPicState.collectAsState()
+    val comicPicState by comicReadViewModel.comicPicState.collectAsStateWithLifecycle()
     val list = comicPicState.data ?: listOf()
     val context = LocalContext.current
     val motion = LocalAppMotion.current

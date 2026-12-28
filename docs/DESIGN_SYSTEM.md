@@ -5,7 +5,7 @@
 ## 1. 设计原则
 
 1. **内容优先**：封面与标题是主体，界面 chrome 克制；强调色只给主操作、选中态与关键数字（60-30-10）。
-2. **一套组件**：全应用只有一种海报卡（`ComicPosterCard`）、一种列表行（`ComicRowCard`）、一套状态视图。
+2. **一套组件**：全应用只有一种海报卡（`ComicPosterCard`）、一种榜单行（`RankRow`）、一套状态视图。
 3. **层级靠留白与字重，而非阴影**：内容卡 0 阴影 + 1dp hairline；只有浮层（底栏、操作条、Snackbar）允许 elevation。
 4. **可点即可达**：所有触控目标 ≥48dp；拇指区放置主 CTA；状态不只靠颜色。
 5. **动效有因**：只表达状态变化、层级与因果，统一从 `LocalAppMotion` 取值，系统关闭动画时立即切换。
@@ -125,7 +125,6 @@
 | `CategoryTabs` | selected / unselected | 高 46dp；文字 15/16sp；选中加粗 + 3dp×18dp `primary` 指示条；横向滚动；尾部排序按钮 | `role=Tab`，`selected` |
 | `SectionHeader` | default / with-count / with-action | titleMedium 17sp + 可选计数（labelMedium） + 右侧 13sp 动作 | 动作按钮 48dp 触控 |
 | `ComicPosterCard`（重写 `Comic.kt`） | default / pressed / selected(编辑) / 缺图 | 3:4 封面 10dp 圆角；标题 titleSmall 13sp 1 行；作者 labelSmall 11sp；可选角标（热度/新）；按压 scale 0.975；无边线（网格间隙分组） | `contentDescription="作品名，作者"` |
-| `ComicRowCard` | default / pressed | 68×92 封面 + 标题 15sp + 作者 12sp + ≤2 标签 + 一行等宽数字（阅读/喜欢/评论） | 合并语义为单按钮 |
 | `RankRow` | 1st / default | 序号 24sp w800 等宽（第 1 名 `primary`）；46×60 封面；标题 + 小字；右侧阅读量 | `contentDescription="第 N 名，作品名"` |
 | `PrimaryCtaButton` | default / pressed / disabled / loading | 高 48dp，圆角 14dp（详情底栏可 14dp，胶囊场景 999）；labelLarge 15sp w700；loading 时禁用点击并显示 `CircularProgressIndicator` 20dp | 禁用用 `disabled()` |
 | `IconActionButton`（详情底栏） | default / selected（已收藏/已喜欢） / pressed / disabled | 52×48dp，图标 22dp + 10sp 标签；选中用 `primary` 图标 + 文案变「已收藏」 | `contentDescription` 随状态变 |

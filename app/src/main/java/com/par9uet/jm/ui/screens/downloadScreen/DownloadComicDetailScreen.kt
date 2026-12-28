@@ -45,7 +45,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -79,6 +79,7 @@ import com.par9uet.jm.ui.components.ComicIdChip
 import com.par9uet.jm.ui.components.copyComicText
 import com.par9uet.jm.ui.components.copyComicCover
 import com.par9uet.jm.ui.components.CopyableComicAuthor
+import com.par9uet.jm.ui.components.comicSearchResultRoute
 import coil.request.ImageRequest
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.viewModel.DownloadComicDetailViewModel
@@ -122,10 +123,10 @@ fun DownloadComicDetailScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mainNavController = LocalMainNavController.current
-    val detailState by viewModel.detailState.collectAsState()
-    val progressMessages by DownloadProgressMessageStore.messages.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val readHistory by readHistoryManager.readHistoryState.collectAsState()
+    val detailState by viewModel.detailState.collectAsStateWithLifecycle()
+    val progressMessages by DownloadProgressMessageStore.messages.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val readHistory by readHistoryManager.readHistoryState.collectAsStateWithLifecycle()
     val readChapterIds = if (localSetting.chapterReadingMemoryEnabled) {
         readHistoryManager.readChapterIds(detailState.remoteCoverComicId, readHistory)
     } else emptySet()
@@ -556,7 +557,10 @@ private fun LocalCachedHeroCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(modifier = Modifier.width(142.dp)) {
+            Column(
+                modifier = Modifier.width(142.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 LocalCover(
                     title = detailState.title,
                     coverPath = detailState.coverPath,
@@ -564,12 +568,7 @@ private fun LocalCachedHeroCard(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (detailState.remoteCoverComicId > 0) {
-                    ComicIdChip(
-                        comicId = detailState.remoteCoverComicId,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp),
-                    )
+                    ComicIdChip(comicId = detailState.remoteCoverComicId, modifier = Modifier.fillMaxWidth())
                 }
             }
             Column(
@@ -586,7 +585,7 @@ private fun LocalCachedHeroCard(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         detailState.authorList.distinct().forEach { author ->
                             CopyableComicAuthor(author) {
-                                navController.navigate("comicSearchResult/${Uri.encode(author)}")
+                                navController.navigate(comicSearchResultRoute(author, backToOrigin = true))
                             }
                         }
                     }
@@ -686,6 +685,8 @@ private fun LocalCachedChapterDirectoryCard(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            // 不用 Surface(onClick)：它会强制 48dp 最小高度撑高章节行，这里只需 ripple 贴合圆角
+                            .clip(MaterialTheme.shapes.medium)
                             .clickable(enabled = chapter.isAvailable) { onRead(chapter) },
                         shape = MaterialTheme.shapes.medium,
                         color = chapterColor,

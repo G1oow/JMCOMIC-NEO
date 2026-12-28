@@ -1,6 +1,7 @@
 package com.par9uet.jm.coil
 
 import android.content.Context
+import android.provider.Settings
 import coil.ImageLoader
 import coil.disk.DiskCache
 import com.par9uet.jm.cache.getComicCoverCacheDir
@@ -13,6 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Dns
 import okhttp3.TlsVersion
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 private val cdnHeaderInterceptor = Interceptor { chain ->
     val request = chain.request().newBuilder()
@@ -22,8 +24,24 @@ private val cdnHeaderInterceptor = Interceptor { chain ->
     chain.proceed(request)
 }
 
+/** 封面淡入基准时长（ms），实际值随系统动画缩放调整，关闭动画时为 0。 */
+internal const val COVER_CROSSFADE_BASE_MS = 180
+
+internal fun coverCrossfadeMillis(systemScale: Float): Int {
+    if (systemScale <= 0f) return 0
+    return (COVER_CROSSFADE_BASE_MS * systemScale.coerceIn(0.25f, 2f)).roundToInt().coerceIn(60, 360)
+}
+
+private fun readAnimatorDurationScale(context: Context): Float = runCatching {
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+}.getOrDefault(1f)
+
 fun createAsyncImageLoader(context: Context, dns: Dns): ImageLoader {
+    val crossfadeMs = coverCrossfadeMillis(readAnimatorDurationScale(context))
     return ImageLoader.Builder(context)
+        .apply {
+            if (crossfadeMs > 0) crossfade(crossfadeMs) else crossfade(false)
+        }
         .okHttpClient {
             OkHttpClient.Builder()
                 .addInterceptor(cdnHeaderInterceptor)

@@ -47,11 +47,12 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         requestNotificationPermission()
         setContent {
-            AppTheme {
-                CompositionLocalProvider(
-                    LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
-                    LocalAppMotion provides rememberAppMotionPolicy(),
-                ) {
+            // 动效策略在 AppTheme 之外提供，主题层切换配色时才能读到系统动画缩放
+            CompositionLocalProvider(
+                LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
+                LocalAppMotion provides rememberAppMotionPolicy(),
+            ) {
+                AppTheme {
                     App()
                 }
             }

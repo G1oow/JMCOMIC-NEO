@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.components
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
+import com.par9uet.jm.ui.theme.LocalAppMotion
+import com.par9uet.jm.ui.theme.motionEasing
+import com.par9uet.jm.ui.theme.motionExitEasing
 import com.par9uet.jm.ui.theme.revealComicPage
 
 /** Persist scroll across navigation; reset only when the query / filter key changes. */
@@ -58,6 +62,7 @@ fun <T : Any> PullRefreshAndLoadMoreGrid(
     itemContent: @Composable ((item: T) -> Unit),
 ) {
     val isRefreshing = lazyPagingItems.loadState.refresh is LoadState.Loading
+    val motion = LocalAppMotion.current
     val itemsContent: @Composable () -> Unit = {
         LazyVerticalGrid(
             modifier = Modifier.fillMaxSize(),
@@ -95,10 +100,22 @@ fun <T : Any> PullRefreshAndLoadMoreGrid(
             ) { index ->
                 val item = lazyPagingItems[index]
                 if (item != null && itemVisible(item)) {
-                    if (indexedItemContent != null) {
-                        indexedItemContent(index, item)
+                    // 新项淡入、离场淡出；不动 placement，避免分页追加时加一层重排动画抢资源
+                    val itemModifier = if (motion.enabled) {
+                        Modifier.animateItem(
+                            fadeInSpec = tween(durationMillis = motion.enterMs, easing = motionEasing),
+                            fadeOutSpec = tween(durationMillis = motion.exitMs, easing = motionExitEasing),
+                            placementSpec = null,
+                        )
                     } else {
-                        itemContent(item)
+                        Modifier
+                    }
+                    Box(modifier = itemModifier) {
+                        if (indexedItemContent != null) {
+                            indexedItemContent(index, item)
+                        } else {
+                            itemContent(item)
+                        }
                     }
                 }
             }

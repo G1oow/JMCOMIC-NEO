@@ -222,7 +222,7 @@ class AppUpdateManager(
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "jmcomic-next-android")
+            .header("User-Agent", "jmcomic-neo-android")
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {

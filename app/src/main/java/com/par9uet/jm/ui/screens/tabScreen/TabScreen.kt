@@ -1,12 +1,12 @@
 package com.par9uet.jm.ui.screens.tabScreen
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -14,8 +14,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -25,16 +24,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.par9uet.jm.R
-import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.UserManager
 import com.par9uet.jm.ui.components.LoginRequiredPlaceholder
-import com.par9uet.jm.ui.screens.AiChatScreen
 import com.par9uet.jm.ui.screens.HomeScreen
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.screens.UserCollectComicScreen
@@ -48,26 +46,17 @@ import org.koin.compose.getKoin
 fun TabScreen(
     tabName: String,
     userManager: UserManager = getKoin().get(),
-    localSettingManager: LocalSettingManager = getKoin().get()
 ) {
     val tabNavController = rememberNavController()
+    val homeBarsCollapse = rememberHomeBarsCollapseState()
     val motion = LocalAppMotion.current
     val mainNavController = LocalMainNavController.current
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
     val density = LocalDensity.current
-    val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val statusBarInset = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val navigationBarInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    LaunchedEffect(localSetting.showAiEntry, currentRoute) {
-        if (!localSetting.showAiEntry && currentRoute == "ai") {
-            tabNavController.navigate("home") {
-                popUpTo("ai") { inclusive = true }
-            }
-        }
-    }
     val userTitle = stringResource(R.string.user_title)
     val loginRequiredMessage = stringResource(R.string.tab_login_required)
     val userHeader: @Composable () -> Unit = remember(statusBarInset, userTitle) {
@@ -75,16 +64,27 @@ fun TabScreen(
     }
     val pageBackground = MaterialTheme.colorScheme.background
 
-    CompositionLocalProvider(LocalTabNavController provides tabNavController) {
+    CompositionLocalProvider(
+        LocalTabNavController provides tabNavController,
+        LocalHomeBarsCollapseState provides homeBarsCollapse,
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBackground)
         ) {
             val useNavigationRail = maxWidth >= 700.dp
-            val hideBottomBar = currentRoute == "ai" && imeVisible
-            val showBottomBar = !useNavigationRail && !hideBottomBar
-            val bottomContentPadding = if (useNavigationRail) 0.dp else AppBottomBarHeight + navigationBarInset
+            val showBottomBar = !useNavigationRail
+            // 底栏收起只在首页启用，其他 Tab 与宽屏侧栏保持完整形态
+            val barsCollapseActive = currentRoute == "home" && !useNavigationRail
+            // 收起进度在布局阶段读取，这里只在「是否已收到底」翻转时重组
+            val barsCollapsed = barsCollapseActive && homeBarsCollapse.collapsed
+            // 内容底部避让：收到底后把整栏高度让出来，其余时候保持整栏高度，避免拖动中反复改内边距
+            val bottomContentPadding = when {
+                useNavigationRail -> 0.dp
+                barsCollapsed -> navigationBarInset
+                else -> AppBottomBarHeight + navigationBarInset
+            }
             CompositionLocalProvider(LocalTabBottomContentPadding provides bottomContentPadding) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -115,26 +115,14 @@ fun TabScreen(
                                     }
                                 }
                             }
-                            composable("ai") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(pageBackground)
-                                        .statusBarsPadding()
-                                        .padding(
-                                            bottom = if (showBottomBar) {
-                                                AppBottomBarHeight + navigationBarInset
-                                            } else {
-                                                0.dp
-                                            }
-                                        )
-                                ) {
-                                    AiChatScreen()
-                                }
-                            }
                             composable("collect") {
                                 Box(modifier = Modifier.fillMaxSize().background(pageBackground)) {
-                                    if (isLogin) {
+                                    AnimatedContent(
+                                        targetState = isLogin,
+                                        transitionSpec = { motion.contentCrossfade() },
+                                        label = "collectTabLoginState",
+                                    ) { loggedIn ->
+                                        if (loggedIn) {
                                         UserCollectComicScreen(useScaffold = false)
                                     } else {
                                         Box(
@@ -148,6 +136,7 @@ fun TabScreen(
                                                 onLogin = { mainNavController.navigate("login") },
                                             )
                                         }
+                                    }
                                     }
                                 }
                             }
@@ -166,6 +155,7 @@ fun TabScreen(
                     if (showBottomBar) {
                         BottomNavigationBarComponent(
                             inset = navigationBarInset,
+                            progress = { if (barsCollapseActive) homeBarsCollapse.progress else 0f },
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
@@ -180,4 +170,4 @@ val LocalTabNavController = staticCompositionLocalOf<NavHostController> {
 }
 
 /** Tab 壳内页面底部需要避让固定底栏的高度（已含系统导航栏 inset）；宽屏侧栏或独立页面为 0。 */
-val LocalTabBottomContentPadding = staticCompositionLocalOf<Dp> { 0.dp }
+val LocalTabBottomContentPadding = compositionLocalOf<Dp> { 0.dp }

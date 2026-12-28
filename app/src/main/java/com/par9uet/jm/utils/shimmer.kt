@@ -8,8 +8,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import com.par9uet.jm.ui.theme.LocalAppMotion
@@ -30,16 +32,23 @@ fun Modifier.shimmer(): Modifier = composed {
             ),
             label = "shimmerTranslate"
         )
-        val shimmerColors = listOf(
-            baseColor.copy(alpha = 0.85f),
-            baseColor.copy(alpha = 0.35f),
-            baseColor.copy(alpha = 0.85f),
-        )
-        val brush = Brush.linearGradient(
-            colors = shimmerColors,
-            start = Offset.Zero,
-            end = Offset(x = translateAnim.value, y = translateAnim.value)
-        )
-        background(brush)
+        val shimmerColors = remember(baseColor) {
+            listOf(
+                baseColor.copy(alpha = 0.85f),
+                baseColor.copy(alpha = 0.35f),
+                baseColor.copy(alpha = 0.85f),
+            )
+        }
+        // 在绘制阶段读取动画值：只触发重绘，不再每帧重组占位块并重建 Brush。
+        drawBehind {
+            val translate = translateAnim.value
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = shimmerColors,
+                    start = Offset.Zero,
+                    end = Offset(x = translate, y = translate)
+                )
+            )
+        }
     }
 }

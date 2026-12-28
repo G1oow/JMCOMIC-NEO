@@ -3,7 +3,6 @@ package com.par9uet.jm.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -202,9 +201,8 @@ private fun AppToastBanner(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = Modifier
-                .widthIn(min = 132.dp, max = 380.dp)
-                .clickable(onClick = { snackbarData.dismiss() }),
+            onClick = { snackbarData.dismiss() },
+            modifier = Modifier.widthIn(min = 132.dp, max = 380.dp),
             shape = MaterialTheme.shapes.large,
             color = palette.containerColor,
             contentColor = palette.contentColor,

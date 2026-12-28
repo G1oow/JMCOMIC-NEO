@@ -37,7 +37,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.R
 import com.par9uet.jm.store.UserManager
 import com.par9uet.jm.ui.viewModel.UserViewModel
@@ -68,8 +68,8 @@ fun LoginScreen(
     val mainNavController = LocalMainNavController.current
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val loginState by userViewModel.loginState.collectAsState()
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val loginState by userViewModel.loginState.collectAsStateWithLifecycle()
 
     // 返回：若无可返回的页面则退回主页 tab
     fun goBack() {
@@ -83,8 +83,12 @@ fun LoginScreen(
 
     LaunchedEffect(isLogin) {
         if (isLogin) {
-            mainNavController.navigate("tab/user") {
-                popUpTo("login") { inclusive = true }
+            // 登录成功后回到触发登录的页面（如评论页），不丢当前上下文；
+            // 没有可返回的页面时才落回「我的」。
+            if (!mainNavController.popBackStack()) {
+                mainNavController.navigate("tab/user") {
+                    popUpTo("login") { inclusive = true }
+                }
             }
         }
     }

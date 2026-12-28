@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +22,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.par9uet.jm.data.models.Comment
 import com.par9uet.jm.store.RemoteSettingManager
@@ -36,7 +36,7 @@ fun Comment(
     onClick: (() -> Unit)? = null,
     action: (@Composable () -> Unit)? = null
 ) {
-    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsState()
+    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()
     val avatarModel = if (comment.avatar.startsWith("http://", ignoreCase = true) ||
         comment.avatar.startsWith("https://", ignoreCase = true)
     ) {
@@ -44,11 +44,19 @@ fun Comment(
     } else {
         "${remoteSetting.imgHost}/media/users/${comment.avatar}"
     }
+    val shape = MaterialTheme.shapes.large
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = MaterialTheme.shapes.large,
+            // 用 clip + clickable 而不是 Surface(onClick)：后者会强制 48dp 最小高度，把评论卡片撑高
+            .then(
+                if (onClick != null) {
+                    Modifier.clip(shape).clickable(onClick = onClick)
+                } else {
+                    Modifier
+                }
+            ),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(

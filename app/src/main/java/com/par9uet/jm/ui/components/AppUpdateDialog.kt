@@ -14,13 +14,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.store.AppRelease
 import com.par9uet.jm.store.AppUpdateDownloadManager
 import com.par9uet.jm.store.AppUpdateDownloadRequest
@@ -47,7 +47,7 @@ fun AppUpdateDialog(
     downloadManager: AppUpdateDownloadManager = getKoin().get(),
 ) {
     val context = LocalContext.current
-    val downloadState by downloadManager.state.collectAsState()
+    val downloadState by downloadManager.state.collectAsStateWithLifecycle()
     // 只认这一版自己的下载状态，避免上一次下载的残留状态串到新版本上。
     val current = if (downloadState.version == release.version) {
         downloadState

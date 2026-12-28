@@ -1,5 +1,7 @@
 package com.par9uet.jm.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,11 +23,22 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -36,10 +48,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.par9uet.jm.ui.theme.LocalAppMotion
+import com.par9uet.jm.ui.theme.motionStandardEasing
 import kotlin.math.abs
 
 /** 分类数量不超过该值时等分排布，保证每个分类名完整可见，不被边缘裁掉。 */
 private const val EVEN_TAB_MAX_COUNT = 5
+
+private const val TAB_HEIGHT_DP = 46
+private const val TAB_INDICATOR_WIDTH_DP = 18
+private const val TAB_INDICATOR_HEIGHT_DP = 3
+private const val TAB_INDICATOR_BOTTOM_GAP_DP = 6
 
 @Composable
 fun CategoryTabs(
@@ -50,48 +69,119 @@ fun CategoryTabs(
     modifier: Modifier = Modifier,
     onSort: (() -> Unit)? = null,
 ) {
+    val motion = LocalAppMotion.current
+    val density = LocalDensity.current
+    val indicatorWidthPx = with(density) { TAB_INDICATOR_WIDTH_DP.dp.toPx() }
+    val indicatorTopPx = with(density) {
+        (TAB_HEIGHT_DP - TAB_INDICATOR_BOTTOM_GAP_DP - TAB_INDICATOR_HEIGHT_DP).dp.toPx()
+    }
+    // 分类项在根坐标系里的水平中心：选中项换人时用来把指示器滑过去，手动滚动分类栏时跟手
+    val tabCenterInRoot = remember { mutableStateMapOf<String, Float>() }
+    var containerLeftInRoot by remember { mutableFloatStateOf(0f) }
+    val currentItems by rememberUpdatedState(items)
+    val currentIndex by rememberUpdatedState(selectedIndex)
+
+    val indicatorCenter = remember { Animatable(0f) }
+    var indicatorVisible by remember { mutableStateOf(false) }
+    var shownIndex by remember { mutableStateOf(selectedIndex) }
+
+    LaunchedEffect(motion.enabled) {
+        snapshotFlow {
+            val id = currentItems.getOrNull(currentIndex)?.first
+            if (id == null) null else tabCenterInRoot[id]
+        }.collect { centerInRoot ->
+            if (centerInRoot == null) {
+                indicatorVisible = false
+                shownIndex = currentIndex
+                return@collect
+            }
+            val target = centerInRoot - containerLeftInRoot
+            // 只有选中项真的换人才滑动；滚动、布局变化等直接落位，避免拖尾
+            val animate = motion.enabled && indicatorVisible && shownIndex != currentIndex
+            if (animate) {
+                indicatorCenter.animateTo(
+                    targetValue = target,
+                    animationSpec = tween(
+                        durationMillis = motion.expandCollapseMs,
+                        easing = motionStandardEasing,
+                    ),
+                )
+            } else {
+                indicatorCenter.snapTo(target)
+            }
+            indicatorVisible = true
+            shownIndex = currentIndex
+        }
+    }
+
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (items.size <= EVEN_TAB_MAX_COUNT) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                items.forEachIndexed { index, (id, title) ->
-                    androidx.compose.runtime.key(id) {
-                        CategoryTabItem(
-                            modifier = Modifier.weight(1f),
-                            title = title,
-                            selected = selectedIndex == index,
-                            scrollState = scrollState,
-                            onClick = { onSelect(index) },
-                        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .onGloballyPositioned { containerLeftInRoot = it.positionInRoot().x },
+        ) {
+            if (items.size <= EVEN_TAB_MAX_COUNT) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEachIndexed { index, (id, title) ->
+                        androidx.compose.runtime.key(id) {
+                            CategoryTabItem(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .reportTabCenter(id, tabCenterInRoot),
+                                title = title,
+                                selected = selectedIndex == index,
+                                scrollState = scrollState,
+                                onClick = { onSelect(index) },
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(scrollState)
+                        .padding(start = 16.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEachIndexed { index, (id, title) ->
+                        androidx.compose.runtime.key(id) {
+                            CategoryTabItem(
+                                modifier = Modifier.reportTabCenter(id, tabCenterInRoot),
+                                title = title,
+                                selected = selectedIndex == index,
+                                scrollState = scrollState,
+                                onClick = { onSelect(index) },
+                            )
+                        }
                     }
                 }
             }
-        } else {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(scrollState)
-                    .padding(start = 16.dp, end = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                items.forEachIndexed { index, (id, title) ->
-                    androidx.compose.runtime.key(id) {
-                        CategoryTabItem(
-                            title = title,
-                            selected = selectedIndex == index,
-                            scrollState = scrollState,
-                            onClick = { onSelect(index) },
-                        )
-                    }
-                }
+            if (indicatorVisible) {
+                // 只读 Animatable 的图层位移，滑动过程不触发重组
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .graphicsLayer {
+                            translationX = indicatorCenter.value - indicatorWidthPx / 2f
+                            translationY = indicatorTopPx
+                        }
+                        .width(TAB_INDICATOR_WIDTH_DP.dp)
+                        .height(TAB_INDICATOR_HEIGHT_DP.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(2.dp),
+                        ),
+                )
             }
         }
         if (onSort != null) {
@@ -109,6 +199,13 @@ fun CategoryTabs(
     }
 }
 
+/** 上报分类项在根坐标系里的中心位置，供滑动指示器对齐。 */
+private fun Modifier.reportTabCenter(id: String, centers: MutableMap<String, Float>): Modifier =
+    onGloballyPositioned { coordinates ->
+        val center = coordinates.positionInRoot().x + coordinates.size.width / 2f
+        if (centers[id] != center) centers[id] = center
+    }
+
 @Composable
 private fun CategoryTabItem(
     title: String,
@@ -125,7 +222,7 @@ private fun CategoryTabItem(
     }
     Box(
         modifier = modifier
-            .height(46.dp)
+            .height(TAB_HEIGHT_DP.dp)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -156,18 +253,5 @@ private fun CategoryTabItem(
             fontSize = 14.sp,
             lineHeight = 20.sp,
         )
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = (-6).dp)
-                    .width(18.dp)
-                    .height(3.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(2.dp),
-                    ),
-            )
-        }
     }
 }

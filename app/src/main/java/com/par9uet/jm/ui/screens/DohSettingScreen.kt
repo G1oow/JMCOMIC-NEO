@@ -31,7 +31,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.network.DOH_SERVER_CUSTOM
 import com.par9uet.jm.network.DohLatencyResult
 import com.par9uet.jm.network.DohManager
@@ -57,9 +57,9 @@ fun DohSettingScreen(
     localSettingManager: LocalSettingManager = getKoin().get(),
     dohManager: DohManager = getKoin().get(),
 ) {
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val status by dohManager.status.collectAsState()
-    val latency by dohManager.latencyState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val status by dohManager.status.collectAsStateWithLifecycle()
+    val latency by dohManager.latencyState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var testingAll by remember { mutableStateOf(false) }
     var showCustomDialog by remember { mutableStateOf(false) }
@@ -269,9 +269,8 @@ private fun DohServerRow(
     onEdit: (() -> Unit)?,
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSelect),
+        onClick = onSelect,
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,

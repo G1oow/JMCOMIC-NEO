@@ -19,7 +19,7 @@
 
 JMcomic NEO 是一个 Android 漫画客户端：界面使用 Kotlin、Jetpack Compose 与 Material 3 实现，内置 [JUKOMU/JMComic-Api-Java](https://github.com/JUKOMU/JMComic-Api-Java) 作为默认数据源，同时保留可切换的网络 API 入口。应用只有 `:app` 一个 Android 模块（Android 6.0+），网络、缓存、下载与 AI 对话统一按 `Service / DAO / Storage → Repository → ViewModel → StateFlow → Composable` 分层。
 
-本仓库是 [G1oow/jmcomic-next](https://github.com/G1oow/jmcomic-next) 的二次开发分支，也就是这条 fork 链上的「next 的 next」，因此得名 NEO。当前版本 **2.0.0-beta.1**（代号「刊物式书架」）：在保留上游全部功能的前提下重做整套界面语言，并换上全新的应用图标。
+本仓库源自 [G1oow/jmcomic-next](https://github.com/G1oow/jmcomic-next) 的 beta 分支，已独立为 NEO 仓库，使用新的包名（`io.github.g1oow.jmcomicneo`）与签名，与旧版互不影响、可同机共存。当前版本 **2.0.0-beta.1**（代号「刊物式书架」）：在保留上游全部功能的前提下重做整套界面语言，并换上全新的应用图标。
 
 ## 致谢上游
 
@@ -32,7 +32,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 | [G1oow/jmcomic-next](https://github.com/G1oow/jmcomic-next) | **本仓库的直接上游**：内置 API、内容过滤、自动更新与大量体验改进（v1.3.0） |
 | [JUKOMU/JMComic-Api-Java](https://github.com/JUKOMU/JMComic-Api-Java) | 内置数据源库（当前 v2.0.0） |
 
-感谢上述项目的作者与所有贡献者。NEO 沿用上游的 `applicationId`、数据分层、本地数据结构与阅读器实现，上游的成果是这一切的基础。
+感谢上述项目的作者与所有贡献者。NEO 沿用上游的数据分层、本地数据结构与阅读器实现，上游的成果是这一切的基础。
 
 ## NEO 的新变化
 
@@ -45,7 +45,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 | 公共组件 | 新增 `ComicPosterCard`、`ComicRowCard`、`RankRow`、`StateViews`（加载 / 空 / 错误）、`CategoryTabs`、`AppSearchField`、`PrimaryCtaButton`、`IconActionButton`、`BottomActionBar`、`ChapterTile`、`SectionHeader`；骨架屏 shimmer 跟随系统动效开关，关闭动画时静态展示 |
 | 首页与详情 | 首页重排为搜索栏 + 提取码、吸顶分类 Tab + 排序、精选大卡、3 列海报网格与本周推荐横轨；详情页改为封面头部 + 三组等宽统计、全宽主 CTA、标签展开、多列话数卡、相关推荐横轨与固定底部操作条 |
 | 二级页 | 通用顶栏改为自定义 56dp 顶栏，20+ 二级页自动继承；榜单改单列 `RankRow`，搜索、每周必看、收藏、我的与下载页统一新组件与三态 |
-| 应用图标 | 全新矢量自适应图标，采用 Google Material 3 深色令牌与 Expressive 形状语言：墨底（`#141218`）+ 浅紫（`#D0BCFF`）8 瓣饼干形徽章，徽章内镂空出 MiSans Bold 字形的 `JM` 字标（M 横向收窄至 86%）露出底色；附 `monochrome` 主题图标与旧版启动器位图 |
+| 应用图标 | 矢量自适应图标，采用 Google Material 3 深色令牌与 Expressive 形状语言：墨底（`#141218`）+ 浅紫（`#D0BCFF`）8 瓣饼干形徽章，徽章内镂空等宽圆角几何 `JM` 字标露出底色；附 `monochrome` 主题图标与旧版启动器位图，图层源文件见 `design/icon-layers/` |
 | 设计文档 | 新增 `docs/` 设计方案包（设计系统、实施计划、验收清单）与 `design-previews/` 三套方向预览 |
 | 兼容性 | 阅读器代码零改动；无数据结构、存储格式与导航路由变更，可直接覆盖安装 1.3.0 |
 
@@ -171,6 +171,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 │       ├── AndroidManifest.xml  权限、入口 Activity、桌面图标别名
 │       ├── java/com/par9uet/jm/ Kotlin 源码
 │       └── res/                 矢量自适应图标、主题、字符串等资源
+├── design/icon-layers/          应用图标图层源文件（SVG 分层 + Android 矢量 XML）
 ├── design-previews/             2.0.0「刊物式书架」设计方向预览（HTML）
 ├── docs/                        设计方案包与验证记录
 ├── gradle/libs.versions.toml    依赖与插件版本目录
@@ -195,7 +196,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 
 - Windows 下使用 `gradlew.bat`；依赖源默认走阿里云镜像，CI 通过 init script 切回官方仓库。
 - Release 签名读取 `secrets.properties` 或同名环境变量（`JM_RELEASE_STORE_FILE`、`JM_RELEASE_STORE_PASSWORD`、`JM_RELEASE_KEY_ALIAS`，可选 `JM_RELEASE_KEY_PASSWORD`）；`JM_REQUIRE_RELEASE_SIGNING=true` 时缺少配置直接构建失败。未配置时回退 debug 签名，产物不可用于分发。
-- `coexist` 构建类型使用 `jmcomicoi.net.coexist` 包名，可与正式版共存安装。
+- `coexist` 构建类型使用 `io.github.g1oow.jmcomicneo.coexist` 包名，可与正式版共存安装。
 - 更多开发约定见 [AGENTS.md](AGENTS.md)。
 
 ## 下载与发布

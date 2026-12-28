@@ -31,7 +31,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** M3 Emphasized Decelerate：用于页面进入与落位。 */
 internal val motionEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
@@ -48,6 +52,22 @@ data class AppMotionPolicy(
     val exitMs: Int,
     val pageTurnMs: Int = if (enabled) 180 else 0,
 ) {
+    /** 共享元素（封面 → 详情）：上限 350ms，不随进入时长无限放大。 */
+    val sharedElementMs: Int
+        get() = if (!enabled) 0 else (enterMs * 1.25f).roundToInt().coerceIn(180, 350)
+
+    /** 页内元素状态变化（区块展开收起、Tab 指示器滑动）：与页内切换同一时长基准。 */
+    val expandCollapseMs: Int
+        get() = if (!enabled) 0 else enterMs
+
+    /**
+     * 首页精选自动轮换的滑动时长：比手动翻页慢一倍左右。
+     * 手动翻页是跟手操作，180ms 刚好；自动轮换没有手势铺垫，用同样时长加强调减速
+     * （起步即走完大半路程）会像瞬移，所以单独拉长并配标准缓动。
+     */
+    val autoCarouselTurnMs: Int
+        get() = if (!enabled) 0 else (enterMs * 2).coerceIn(320, 520)
+
     /**
      * M3 序贯切换时间拆分：前段（~35%）退出页完全淡出，后段（~65%）进入页再显现。
      * 两页在时间轴上严格错开，杜绝透明叠加导致的「上一页残影」。
@@ -153,22 +173,28 @@ data class AppMotionPolicy(
                     -(height / 3).coerceAtMost(16) * direction
                 })
     }
+
+    /** 页内内容切换（骨架 → 内容、内容 ↔ 空 / 错误状态）：交叉淡入，不做位移避免布局跳动。 */
+    fun contentCrossfade(): ContentTransform = if (!enabled) {
+        EnterTransition.None togetherWith ExitTransition.None
+    } else {
+        fadeIn(tween((enterMs * 0.75f).roundToInt().coerceAtLeast(60), easing = motionEasing)) togetherWith
+            fadeOut(tween((exitMs * 0.6f).roundToInt().coerceAtLeast(40), easing = motionExitEasing))
+    }
 }
 
 internal fun sharedAxisOffsetPx(width: Int, fraction: Int, maxPx: Int): Int =
     if (width <= 0) 0 else (width / fraction).coerceIn(1, maxPx)
 
 internal fun appMotionPolicy(api: Int, systemScale: Float): AppMotionPolicy {
+    // 系统动画缩放由 Compose 运行时的 MotionDurationScale 施加到每个 tween 上，
+    // 这里只判「动画是否关闭」；再乘一次会让 0.5x 变 0.25x、2x 变 4x。
     if (systemScale <= 0f) return AppMotionPolicy(enabled = false, enterMs = 0, exitMs = 0, pageTurnMs = 0)
-    val clampedScale = systemScale.coerceIn(0.25f, 2f)
-    val baseEnter = if (api <= 23) 180 else 240
-    val baseExit = if (api <= 23) 110 else 140
-    val basePageTurn = if (api <= 23) 120 else 180
     return AppMotionPolicy(
         enabled = true,
-        enterMs = (baseEnter * clampedScale).roundToInt().coerceAtLeast(80),
-        exitMs = (baseExit * clampedScale).roundToInt().coerceAtLeast(60),
-        pageTurnMs = (basePageTurn * clampedScale).roundToInt().coerceAtLeast(60),
+        enterMs = if (api <= 23) 180 else 240,
+        exitMs = if (api <= 23) 110 else 140,
+        pageTurnMs = if (api <= 23) 120 else 180,
     )
 }
 
@@ -193,7 +219,8 @@ fun rememberAppMotionPolicy(): AppMotionPolicy {
 }
 
 /**
- * 列表翻页/切换分类时的轻量淡入，不做位移以免出现「页面重新定位/抖动」观感。
+ * 列表翻页 / 切换分类时的轻量揭示：淡入，配合 [direction] 时带一点横向位移，
+ * 与横向滑动切分类的手势方向一致（+1 表示切到右侧分类，内容从右侧滑入）。
  *
  * 首次数据就绪（[hasRevealed] == false）时只记录已展示的 key 而不播动画，
  * 避免切回 Tab 或 Paging 重连时整张列表闪一下。
@@ -202,9 +229,12 @@ fun rememberAppMotionPolicy(): AppMotionPolicy {
 fun Modifier.revealComicPage(
     contentKey: Any?,
     ready: Boolean,
+    direction: Int = 0,
 ): Modifier {
     val motion = LocalAppMotion.current
+    val slideDistancePx = with(LocalDensity.current) { REVEAL_SLIDE_DISTANCE_DP.dp.toPx() }
     val alpha = remember { Animatable(1f) }
+    val slide = remember { Animatable(0f) }
     var hasRevealed by remember { mutableStateOf(false) }
     var shownKey by remember { mutableStateOf<Any?>(null) }
     LaunchedEffect(contentKey, ready, motion.enabled) {
@@ -215,22 +245,42 @@ fun Modifier.revealComicPage(
                     shownKey = contentKey
                 }
                 alpha.snapTo(1f)
+                slide.snapTo(0f)
             }
             !ready -> Unit
             !hasRevealed -> {
                 hasRevealed = true
                 shownKey = contentKey
                 alpha.snapTo(1f)
+                slide.snapTo(0f)
             }
             shownKey == contentKey -> Unit
             else -> {
                 shownKey = contentKey
                 alpha.snapTo(0.35f)
-                alpha.animateTo(1f, tween(motion.exitMs, easing = motionEasing))
+                // 方向只在内容真正切换时读取一次，避免动画途中方向变化造成抖动
+                slide.snapTo(contentSlideOffsetPx(direction, slideDistancePx, progress = 0f))
+                coroutineScope {
+                    launch { alpha.animateTo(1f, tween(motion.exitMs, easing = motionEasing)) }
+                    launch { slide.animateTo(0f, tween(motion.exitMs, easing = motionEasing)) }
+                }
             }
         }
     }
     return graphicsLayer {
         this.alpha = if (motion.enabled) alpha.value else 1f
+        translationX = if (motion.enabled) slide.value else 0f
     }
 }
+
+/**
+ * 内容切换时的方向位移像素：direction 为 +1（切到右侧分类）或 -1（切回左侧），
+ * progress 从 0（刚换入）走到 1（落位）。
+ */
+internal fun contentSlideOffsetPx(direction: Int, distancePx: Float, progress: Float): Float {
+    if (direction == 0) return 0f
+    val remaining = 1f - progress.coerceIn(0f, 1f)
+    return direction * distancePx * remaining
+}
+
+private const val REVEAL_SLIDE_DISTANCE_DP = 16

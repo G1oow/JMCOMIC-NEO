@@ -83,7 +83,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "jmcomicoi.net"
+        applicationId = "io.github.g1oow.jmcomicneo"
         // Android 6.0 Marshmallow is API 23.
         minSdk = 23
         targetSdk = 35
@@ -109,7 +109,7 @@ android {
 
     buildTypes {
         // 可共存调试包：继承 debug 的调试能力，仅此变体替换 applicationId 后缀；
-        // 默认 debug / release 的 applicationId（jmcomicoi.net）保持不变。
+        // 默认 debug / release 的 applicationId（io.github.g1oow.jmcomicneo）保持不变。
         create("coexist") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".coexist"

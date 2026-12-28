@@ -11,7 +11,7 @@ class LauncherDisguiseApplier(
     fun apply(disguise: LauncherDisguise) {
         val packageManager = context.packageManager
         // Manifest aliases are resolved from the app namespace (com.par9uet.jm),
-        // which can differ from the runtime applicationId (jmcomicoi.net).
+        // which can differ from the runtime applicationId (io.github.g1oow.jmcomicneo).
         // ApplicationInfo.className is available on Android 6 and avoids Class.getPackageName().
         val componentClassPrefix = context.applicationInfo.className
             ?.substringBeforeLast('.', context.packageName)

@@ -8,8 +8,17 @@ import androidx.compose.runtime.Composable
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.theme.ExtendedTheme
 
+// 搜索结果页的路由统一在这里拼，mainTag / backToOrigin 两个参数始终显式带上
+fun comicSearchResultRoute(
+    label: String,
+    mainTag: Int = 0,
+    backToOrigin: Boolean = false,
+): String =
+    "comicSearchResult/${Uri.encode(label.trim())}?mainTag=$mainTag&backToOrigin=$backToOrigin"
+
+// 标签入口：搜索结果页返回时直接回来源页，不再落回搜索编辑页
 fun comicTagSearchRoute(label: String): String =
-    "comicSearchResult/${Uri.encode(label.trim())}?mainTag=3"
+    comicSearchResultRoute(label, mainTag = 3, backToOrigin = true)
 
 @Composable
 fun ComicContentTag(label: String) {

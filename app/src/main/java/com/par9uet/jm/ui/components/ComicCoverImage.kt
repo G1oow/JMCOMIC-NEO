@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,23 +20,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -50,6 +52,7 @@ import com.par9uet.jm.store.RemoteSettingManager
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.ToastManager
 import com.par9uet.jm.ui.theme.AppRadius
+import com.par9uet.jm.utils.shimmer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,30 +75,28 @@ fun ComicIdChip(
     var detailInfoText by remember { mutableStateOf("") }
     var detailLoading by remember { mutableStateOf(false) }
 
+    val shape = MaterialTheme.shapes.small
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.combinedClickable(
-            onClick = {
-                clipboardManager.setText(AnnotatedString(comicId.toString()))
-                toastManager.showAsync("已复制漫画编码：$comicId")
-            },
-            onLongClick = {
-                detailLoading = true
-                showDetailDialog = true
-                scope.launch {
-                    detailInfoText = buildComicDetailText(comicRepository, comicId)
-                    detailLoading = false
-                }
-            },
-        ),
+        shape = shape,
+        modifier = modifier
+            .clip(shape)
+            .combinedClickable(
+                onClick = {
+                    clipboardManager.setText(AnnotatedString(comicId.toString()))
+                    toastManager.showAsync("已复制漫画编码：$comicId")
+                },
+                onLongClick = {
+                    detailLoading = true
+                    showDetailDialog = true
+                    scope.launch {
+                        detailInfoText = buildComicDetailText(comicRepository, comicId)
+                        detailLoading = false
+                    }
+                },
+            ),
     ) {
-        Text(
-            text = "JM$comicId",
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+        ComicIdChipText(comicId = comicId)
     }
 
     if (showDetailDialog) {
@@ -129,34 +130,61 @@ fun ComicIdChip(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * 与 [ComicIdChip] 等尺寸的加载占位：复用同一份文本排版与内边距，
+ * 字体缩放或编号位数变化时，骨架占位也不会与真实胶囊错位。
+ */
+@Composable
+fun ComicIdChipPlaceholder(
+    comicId: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .shimmer(),
+    ) {
+        ComicIdChipText(comicId = comicId, color = Color.Transparent)
+    }
+}
+
+@Composable
+private fun ComicIdChipText(
+    comicId: Int,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Text(
+        text = "JM$comicId",
+        color = color,
+        style = MaterialTheme.typography.labelSmall,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
 @Composable
 fun ComicCoverImage(
     comic: Comic,
     modifier: Modifier = Modifier.fillMaxWidth(),
+    imageModifier: Modifier = Modifier,
     showIdChip: Boolean = false,
     copyOnLongPress: Boolean = false,
     cornerRadius: Dp = AppRadius.poster,
     remoteSettingManager: RemoteSettingManager = getKoin().get(),
     localSettingManager: LocalSettingManager = getKoin().get(),
     imageLoader: ImageLoader = getKoin().get(),
-    toastManager: ToastManager = getKoin().get(),
 ) {
-    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsState()
-    val localSetting by localSettingManager.localSettingState.collectAsState()
-    val clipboardManager = LocalClipboardManager.current
-    val comicRepository: ComicRepository = getKoin().get()
-    val scope = rememberCoroutineScope()
-    var showDetailDialog by remember { mutableStateOf(false) }
-    var detailInfoText by remember { mutableStateOf("") }
-    var detailLoading by remember { mutableStateOf(false) }
+    val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val coverUrls = ComicCoverUrlResolver.resolve(
         comicId = comic.id,
         apiImage = comic.coverUrl,
         configuredImageHost = remoteSetting.imgHost,
     )
 
-    Box(modifier = modifier) {
+    Column(modifier = modifier) {
         FallbackAsyncImage(
             copyOnLongPress = copyOnLongPress,
             coverUrls = coverUrls,
@@ -168,73 +196,17 @@ fun ComicCoverImage(
             modifier = Modifier
                 .aspectRatio(3f / 4f)
                 .fillMaxWidth()
+                .then(imageModifier)
                 .clip(RoundedCornerShape(cornerRadius))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
         if (showIdChip) {
-            // 右上角 JM{id} 标签：用 Surface + combinedClickable 实现
-            // 不能用 AssistChip，因为它的 onClick 会消费点击事件导致 combinedClickable 不触发
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 10.dp, top = 10.dp)
-                    .combinedClickable(
-                        onClick = {
-                            clipboardManager.setText(AnnotatedString(comic.id.toString()))
-                            toastManager.showAsync("已复制漫画编码：${comic.id}")
-                        },
-                        onLongClick = {
-                            detailLoading = true
-                            showDetailDialog = true
-                            scope.launch {
-                                val text = buildComicDetailText(comicRepository, comic.id)
-                                detailInfoText = text
-                                detailLoading = false
-                            }
-                        }
-                    ),
-            ) {
-                Text(
-                    text = "JM${comic.id}",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
+            // 编号胶囊放到封面下方，不再叠在封面上遮挡画面；短按复制、长按详情复用 ComicIdChip
+            ComicIdChip(
+                comicId = comic.id,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
         }
-    }
-
-    // 漫画详情对话框（长按 JM{id} 标签触发）
-    if (showDetailDialog) {
-        AlertDialog(
-            onDismissRequest = { showDetailDialog = false },
-            title = { Text("漫画详情 (JM${comic.id})", fontWeight = FontWeight.Bold) },
-            text = {
-                if (detailLoading) {
-                    Text("加载中...")
-                } else {
-                    Text(
-                        text = detailInfoText,
-                        fontSize = 11.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = adaptiveDialogMaxHeight(400.dp))
-                            .verticalScroll(rememberScrollState())
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    clipboardManager.setText(AnnotatedString(detailInfoText))
-                    toastManager.showAsync("已复制详情信息")
-                }) { Text("复制") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDetailDialog = false }) { Text("关闭") }
-            }
-        )
     }
 }
 
@@ -273,7 +245,7 @@ fun FallbackAsyncImage(
             imageLoader = imageLoader,
             contentDescription = contentDescription,
             contentScale = contentScale,
-            onSuccess = { loadedDrawable = it.result.drawable },
+            onSuccess = { if (copyOnLongPress) loadedDrawable = it.result.drawable },
             onError = {
                 if (coverIndex < coverUrls.lastIndex) {
                     coverIndex += 1

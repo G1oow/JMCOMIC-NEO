@@ -40,6 +40,7 @@ fun SelectDialog(
     BasicAlertDialog(
         onDismissRequest = onDismissRequest
     ) {
+        DialogEnterAnimation {
         Card(
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -99,6 +100,7 @@ fun SelectDialog(
                     Text("取消")
                 }
             }
+        }
         }
     }
 }

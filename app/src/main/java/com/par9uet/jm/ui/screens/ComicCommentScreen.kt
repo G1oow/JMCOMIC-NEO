@@ -42,9 +42,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -78,8 +79,10 @@ import com.par9uet.jm.ui.components.Comment
 import com.par9uet.jm.ui.components.CommentSkeleton
 import com.par9uet.jm.ui.components.CommonScaffold
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
+import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.utils.canDeleteComment
+import com.par9uet.jm.utils.formatKCount
 import com.par9uet.jm.utils.resolveActiveCommentKeywords
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
@@ -225,7 +228,7 @@ private fun CommentWithAction(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "${comment.likeCount + (if (isLiked) 1 else 0)}",
+                        text = formatKCount(comment.likeCount + (if (isLiked) 1 else 0)),
                         fontSize = 12.sp,
                         color = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -294,10 +297,12 @@ fun ComicCommentArea(
 ) {
     val focusManager = LocalFocusManager.current
     val mainNavController = LocalMainNavController.current
-    val isLogin by userManager.isLoginState.collectAsState(false)
-    val userState by userManager.userState.collectAsState()
+    val userState by userManager.userState.collectAsStateWithLifecycle()
     val currentUserId = userState.data?.id ?: 0
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    // 直接由 userState 派生登录态：isLoginState 是 map 出来的冷流，
+    // collectAsStateWithLifecycle(false) 首帧恒为未登录，已登录用户进入评论页会闪一下登录占位。
+    val isLogin = currentUserId > 0
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val activeBlockedKeywordCount = remember(
         localSetting.commentKeywordFilterEnabled,
         localSetting.commentBlockedKeywords,
@@ -311,7 +316,7 @@ fun ComicCommentArea(
     }
     val commentInputFocusRequester = remember { FocusRequester() }
     val commentLazyPagingItems = comicDetailViewModel.commentPager.collectAsLazyPagingItems()
-    val likedCommentIds by comicDetailViewModel.likedCommentIds.collectAsState()
+    val likedCommentIds by comicDetailViewModel.likedCommentIds.collectAsStateWithLifecycle()
     var replyComment by remember(comicId) { mutableStateOf<Comment?>(null) }
     var deleteCommentTarget by remember(comicId) { mutableStateOf<Comment?>(null) }
     // 评论列表拥有自己的滚动容器。评论列表到达边界时，不把剩余手势继续传给详情页，
@@ -327,7 +332,7 @@ fun ComicCommentArea(
     }
 
     // 评论页独立使用时拉取漫画详情，用于在标题栏显示漫画标题与 JM 编码
-    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsState()
+    val comicDetailState by comicDetailViewModel.comicDetailState.collectAsStateWithLifecycle()
     LaunchedEffect(comicId) {
         comicDetailViewModel.changeCommentComicId(comicId)
         // 仅当当前详情不是该漫画时才拉取
@@ -354,11 +359,7 @@ fun ComicCommentArea(
     }
 
     if (useScaffold) {
-        LaunchedEffect(isLogin) {
-            if (!isLogin) {
-                mainNavController.navigate("login")
-            }
-        }
+        // 未登录也允许浏览评论，只在点赞/回复/发表等需要身份的动作上引导登录。
         // 标题：优先显示漫画标题，否则显示"评论"
         val comicTitle = comicDetailState.data?.let { "${it.name} · JM${it.id}" } ?: "评论"
         CommonScaffold(title = comicTitle, bottomBar = inputBar) {
@@ -566,93 +567,100 @@ private fun CommentInputBar(
     onLogin: () -> Unit,
     onSuccess: () -> Unit,
 ) {
-    if (!isLogin) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding(),
-            tonalElevation = 3.dp,
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            Row(
+    val motion = LocalAppMotion.current
+    AnimatedContent(
+        targetState = isLogin,
+        transitionSpec = { motion.contentCrossfade() },
+        label = "commentInputBar",
+    ) { loggedIn ->
+        if (!loggedIn) {
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 72.dp)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    .imePadding(),
+                tonalElevation = 3.dp,
+                color = MaterialTheme.colorScheme.surfaceContainer
             ) {
-                Text(
-                    text = "\u767b\u5f55\u540e\u53d1\u8868\u8bc4\u8bba",
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(onClick = onLogin) {
-                    Text("\u767b\u5f55")
-                }
-            }
-        }
-    } else {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding(),
-            tonalElevation = 3.dp,
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            val textFieldState = rememberTextFieldState()
-            val commentComicState by comicDetailViewModel.commentComicState.collectAsState()
-            fun comment() {
-                val content = textFieldState.text.toString().trim()
-                if (content.isBlank()) return
-                comicDetailViewModel.comment(content, comicId, replyComment?.id) {
-                    textFieldState.edit {
-                        replace(0, length, "")
-                    }
-                    commentLazyPagingItems.refresh()
-                    onSuccess()
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 80.dp)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    lineLimits = TextFieldLineLimits.SingleLine,
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(commentInputFocusRequester),
-                    state = textFieldState,
-                    placeholder = {
-                        Text(
-                            text = if (replyComment == null) {
-                                "\u53d1\u8868\u8bc4\u8bba"
-                            } else {
-                                "\u56de\u590d ${replyComment.username}"
-                            }
-                        )
-                    },
-                    shape = MaterialTheme.shapes.large,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    onKeyboardAction = { comment() }
-                )
-                if (replyComment != null) {
-                    IconButton(onClick = onReplyCancel) {
-                        Icon(Icons.Default.Close, contentDescription = "\u53d6\u6d88\u56de\u590d")
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 72.dp)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "\u767b\u5f55\u540e\u53d1\u8868\u8bc4\u8bba",
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onLogin) {
+                        Text("\u767b\u5f55")
                     }
                 }
-                IconButton(enabled = !commentComicState.isLoading, onClick = { comment() }) {
-                    if (commentComicState.isLoading) {
-                        CircularProgressIndicator(
-                            color = ButtonDefaults.buttonColors().disabledContainerColor,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    } else {
-                        Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "\u53d1\u9001")
+            }
+        } else {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding(),
+                tonalElevation = 3.dp,
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                val textFieldState = rememberTextFieldState()
+                val commentComicState by comicDetailViewModel.commentComicState.collectAsStateWithLifecycle()
+                fun comment() {
+                    val content = textFieldState.text.toString().trim()
+                    if (content.isBlank()) return
+                    comicDetailViewModel.comment(content, comicId, replyComment?.id) {
+                        textFieldState.edit {
+                            replace(0, length, "")
+                        }
+                        commentLazyPagingItems.refresh()
+                        onSuccess()
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 80.dp)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(commentInputFocusRequester),
+                        state = textFieldState,
+                        placeholder = {
+                            Text(
+                                text = if (replyComment == null) {
+                                    "\u53d1\u8868\u8bc4\u8bba"
+                                } else {
+                                    "\u56de\u590d ${replyComment.username}"
+                                }
+                            )
+                        },
+                        shape = MaterialTheme.shapes.large,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        onKeyboardAction = { comment() }
+                    )
+                    if (replyComment != null) {
+                        IconButton(onClick = onReplyCancel) {
+                            Icon(Icons.Default.Close, contentDescription = "\u53d6\u6d88\u56de\u590d")
+                        }
+                    }
+                    IconButton(enabled = !commentComicState.isLoading, onClick = { comment() }) {
+                        if (commentComicState.isLoading) {
+                            CircularProgressIndicator(
+                                color = ButtonDefaults.buttonColors().disabledContainerColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        } else {
+                            Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "\u53d1\u9001")
+                        }
                     }
                 }
             }

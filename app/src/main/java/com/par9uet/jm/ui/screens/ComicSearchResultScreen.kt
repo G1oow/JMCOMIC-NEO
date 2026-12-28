@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_NETWORK
@@ -49,10 +49,13 @@ import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.Comic
 import com.par9uet.jm.ui.components.ComicSkeleton
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.ScrollToTopButton
+import com.par9uet.jm.ui.components.ScrollToTopButtonShadowRoom
 import com.par9uet.jm.ui.components.SelectDialog
 import com.par9uet.jm.ui.components.SelectOption
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
@@ -84,15 +87,16 @@ private fun ComicSearchResultSkeleton(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComicSearchResultScreen(
+    backToOrigin: Boolean = false,
     comicViewModel: ComicViewModel = koinActivityViewModel(),
     comicDetailViewModel: ComicDetailViewModel = koinActivityViewModel(),
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
-    val localSetting by localSettingManager.localSettingState.collectAsState()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val comicSearchLazyPagingItems = comicViewModel.searchComicPager.collectAsLazyPagingItems()
-    val comicSearchFilterState by comicViewModel.searchComicFilterState.collectAsState()
-    val searchComicIdState by comicViewModel.searchComicIdState.collectAsState()
+    val comicSearchFilterState by comicViewModel.searchComicFilterState.collectAsStateWithLifecycle()
+    val searchComicIdState by comicViewModel.searchComicIdState.collectAsStateWithLifecycle()
     val isEmbeddedSearch = localSetting.comicApiSource != COMIC_API_SOURCE_NETWORK
     LaunchedEffect(localSetting.comicApiSource) {
         comicViewModel.normalizeSearchFilterForApiSource(localSetting.comicApiSource)
@@ -114,8 +118,17 @@ fun ComicSearchResultScreen(
         }
     }
 
-    BackHandler {
+    // 标签/作者入口进入的结果页，返回直接 pop 回来源页，不再落到搜索编辑页
+    fun navigateBack() {
+        if (backToOrigin) {
+            mainNavController.popBackStack()
+            return
+        }
         navigateToSearchEditor()
+    }
+
+    BackHandler {
+        navigateBack()
     }
 
     LaunchedEffect(searchComicIdState) {
@@ -135,7 +148,7 @@ fun ComicSearchResultScreen(
 
     CommonScaffold(
         title = "搜索结果",
-        onNavigateBack = { navigateToSearchEditor() },
+        onNavigateBack = { navigateBack() },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             SearchResultSummaryCard(
@@ -164,9 +177,20 @@ fun ComicSearchResultScreen(
                         .padding(horizontal = 16.dp),
                 )
             }
-            Box(modifier = Modifier.weight(1f)) {
-                when {
-                    isLoading && comicSearchLazyPagingItems.itemCount == 0 -> {
+            val phase = when {
+                comicSearchLazyPagingItems.itemCount > 0 -> ContentPhase.Content
+                isLoading -> ContentPhase.Loading
+                refreshError != null -> ContentPhase.Error
+                else -> ContentPhase.Empty
+            }
+            ContentStateCrossfade(
+                state = phase,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { current ->
+                when (current) {
+                    ContentPhase.Loading -> {
                         ComicSearchResultSkeleton(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -175,7 +199,7 @@ fun ComicSearchResultScreen(
                         )
                     }
 
-                    refreshError != null && comicSearchLazyPagingItems.itemCount == 0 -> {
+                    ContentPhase.Error -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -183,13 +207,13 @@ fun ComicSearchResultScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             ErrorState(
-                                message = refreshError.error.message ?: "请检查网络后重试",
+                                message = refreshError?.error?.message ?: "请检查网络后重试",
                                 onRetry = { comicSearchLazyPagingItems.retry() },
                             )
                         }
                     }
 
-                    !isLoading && comicSearchLazyPagingItems.itemCount == 0 -> {
+                    ContentPhase.Empty -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -206,25 +230,33 @@ fun ComicSearchResultScreen(
                         }
                     }
 
-                    else -> {
-                        PullRefreshAndLoadMoreGrid(
-                            modifier = Modifier.fillMaxSize(),
-                            gridState = gridState,
-                            lazyPagingItems = comicSearchLazyPagingItems,
-                            key = { it.id },
-                            columns = gridColumns,
-                            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        ) {
-                            Comic(it)
+                    ContentPhase.Content -> {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            PullRefreshAndLoadMoreGrid(
+                                modifier = Modifier.fillMaxSize(),
+                                gridState = gridState,
+                                lazyPagingItems = comicSearchLazyPagingItems,
+                                key = { it.id },
+                                columns = gridColumns,
+                                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
+                                Comic(it)
+                            }
+                            ScrollToTopButton(
+                                gridState = gridState,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    // 组件内部已为阴影预留余量，这里扣掉，视觉边距不变
+                                    .padding(
+                                        start = 16.dp,
+                                        end = 16.dp - ScrollToTopButtonShadowRoom,
+                                        top = 16.dp,
+                                        bottom = 16.dp - ScrollToTopButtonShadowRoom,
+                                    ),
+                            )
                         }
-                        ScrollToTopButton(
-                            gridState = gridState,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-                        )
                     }
                 }
             }

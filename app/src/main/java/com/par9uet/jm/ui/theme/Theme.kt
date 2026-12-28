@@ -141,8 +141,29 @@ val extendedDark = ExtendedColorScheme(
     ),
 )
 
-fun extendedColorSchemeFor(colorScheme: ColorScheme, isDark: Boolean): ExtendedColorScheme {
+/** 预设可覆盖的扩展色（成功色、三级文字色等），为 null 时沿用默认值。 */
+@Immutable
+data class PaletteExtras(
+    val success: Color,
+    val successContainer: Color,
+    val onSuccessContainer: Color,
+    val textTertiary: Color,
+    val textDisabled: Color,
+)
+
+fun extendedColorSchemeFor(
+    colorScheme: ColorScheme,
+    isDark: Boolean,
+    extras: PaletteExtras? = null,
+): ExtendedColorScheme {
     val fallback = if (isDark) extendedDark else extendedLight
+    val source = extras ?: PaletteExtras(
+        success = fallback.success,
+        successContainer = fallback.successContainer,
+        onSuccessContainer = fallback.onSuccessContainer,
+        textTertiary = fallback.textTertiary,
+        textDisabled = fallback.textDisabled,
+    )
     return ExtendedColorScheme(
         contentTag = fallback.contentTag.copy(
             color = colorScheme.primary,
@@ -159,11 +180,11 @@ fun extendedColorSchemeFor(colorScheme: ColorScheme, isDark: Boolean): ExtendedC
             colorContainer = colorScheme.secondaryContainer,
             onColorContainer = colorScheme.onSecondaryContainer,
         ),
-        success = fallback.success,
-        successContainer = fallback.successContainer,
-        onSuccessContainer = fallback.onSuccessContainer,
-        textTertiary = fallback.textTertiary,
-        textDisabled = fallback.textDisabled,
+        success = source.success,
+        successContainer = source.successContainer,
+        onSuccessContainer = source.onSuccessContainer,
+        textTertiary = source.textTertiary,
+        textDisabled = source.textDisabled,
     )
 }
 
