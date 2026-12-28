@@ -916,6 +916,7 @@ private fun ReadChapterSideBarAction(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 7.dp, vertical = 4.dp)
+            // 不用 Surface(onClick)：它会强制 48dp 最小高度撑开侧栏动作，这里只需 ripple 贴合圆角
             .clip(RoundedCornerShape(22.dp))
             .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(22.dp),

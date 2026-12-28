@@ -230,6 +230,7 @@ private fun SelectableChapterCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            // 不用 Surface(onClick)：它会强制 48dp 最小高度撑高章节卡，这里只需 ripple 贴合 22dp 圆角
             .clip(RoundedCornerShape(22.dp))
             .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(22.dp),

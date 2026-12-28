@@ -48,6 +48,7 @@ fun Comment(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            // 用 clip + clickable 而不是 Surface(onClick)：后者会强制 48dp 最小高度，把评论卡片撑高
             .then(
                 if (onClick != null) {
                     Modifier.clip(shape).clickable(onClick = onClick)

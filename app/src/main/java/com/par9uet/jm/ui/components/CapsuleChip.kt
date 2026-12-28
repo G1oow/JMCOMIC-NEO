@@ -15,9 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 val CapsuleShape = RoundedCornerShape(999.dp)
@@ -37,8 +35,6 @@ fun CapsuleChip(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     border: BorderStroke? = null,
-    textStyle: TextStyle = MaterialTheme.typography.labelMedium,
-    horizontalPadding: Dp = 10.dp,
 ) {
     Surface(
         modifier = modifier
@@ -55,12 +51,12 @@ fun CapsuleChip(
         border = border,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
-                style = textStyle,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

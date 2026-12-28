@@ -686,6 +686,7 @@ private fun LocalCachedChapterDirectoryCard(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            // 不用 Surface(onClick)：它会强制 48dp 最小高度撑高章节行，这里只需 ripple 贴合圆角
                             .clip(MaterialTheme.shapes.medium)
                             .clickable(enabled = chapter.isAvailable) { onRead(chapter) },
                         shape = MaterialTheme.shapes.medium,
