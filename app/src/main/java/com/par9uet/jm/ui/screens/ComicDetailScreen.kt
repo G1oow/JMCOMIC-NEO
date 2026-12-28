@@ -1,6 +1,8 @@
 package com.par9uet.jm.ui.screens
 
 import android.net.Uri
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +98,8 @@ import com.par9uet.jm.ui.components.copyComicText
 import com.par9uet.jm.ui.theme.AppRadius
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.ExtendedTheme
+import com.par9uet.jm.ui.theme.LocalAppMotion
+import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.tabular
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.utils.comicTitleFontSizeSp
@@ -299,7 +303,13 @@ private fun ComicTagGroup(
     val maxCollapsed = 6
     val shown = if (expanded) distinctTags else distinctTags.take(maxCollapsed)
     val moreCount = distinctTags.size - shown.size
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val motion = LocalAppMotion.current
+    Column(
+        modifier = Modifier.animateContentSize(
+            animationSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionEasing),
+        ),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelMedium,
@@ -400,6 +410,7 @@ private fun ComicDescriptionCard(comic: Comic) {
     if (comic.description.isBlank()) return
     var expanded by remember(comic.id) { mutableStateOf(false) }
     val canExpand = comic.description.length > 70
+    val motion = LocalAppMotion.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -418,6 +429,9 @@ private fun ComicDescriptionCard(comic: Comic) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
+                modifier = Modifier.animateContentSize(
+                    animationSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionEasing),
+                ),
                 text = comic.description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
