@@ -1,5 +1,7 @@
 package com.par9uet.jm.ui.screens.downloadScreen
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,13 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -39,13 +41,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.screens.LocalMainNavController
+import com.par9uet.jm.ui.theme.LocalAppMotion
+import com.par9uet.jm.ui.theme.motionEasing
+import com.par9uet.jm.ui.theme.motionExitEasing
+import com.par9uet.jm.ui.theme.motionStandardEasing
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
 import com.par9uet.jm.ui.viewModel.DownloadComicGroup
 import com.par9uet.jm.ui.viewModel.DownloadViewModel
@@ -99,122 +108,129 @@ fun DownloadScreen(
             val completeCount = completeGroups.size
             val totalCount = activeCount + errorCount + completeCount
 
-            if (totalCount == 0) {
-                DownloadEmptyState()
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 8.dp,
-                        bottom = 8.dp + bottomClearance
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (activeCount > 0) {
-                        item {
-                            DownloadSectionHeader(
-                                title = "正在缓存",
-                                count = activeCount,
-                                expanded = activeExpanded,
-                                onClick = { activeExpanded = !activeExpanded },
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                icon = Icons.Rounded.Schedule
-                            )
-                        }
-                        if (activeExpanded) {
-                            items(activeGroups, key = { "active_${it.id}" }) { group ->
-                                DownloadRowItem(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    group = group,
-                                    editing = editState.editing,
-                                    selected = editState.selectedIds.containsAll(group.itemIds),
-                                    onClick = {
-                                        if (editState.editing) {
-                                            downloadViewModel.toggleSelected(group.itemIds)
-                                        } else {
-                                            mainNavController.navigate("downloadComicDetail/${group.id}")
-                                        }
-                                    },
-                                    onLongClick = { downloadViewModel.enterEdit(group.itemIds) },
-                                    onCancel = { downloadViewModel.deleteMany(group.itemIds) }
+            ContentStateCrossfade(
+                state = if (totalCount == 0) ContentPhase.Empty else ContentPhase.Content,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) { phase ->
+                if (phase == ContentPhase.Empty) {
+                    DownloadEmptyState()
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 8.dp,
+                            bottom = 8.dp + bottomClearance
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (activeCount > 0) {
+                            item {
+                                DownloadSectionHeader(
+                                    title = "正在缓存",
+                                    count = activeCount,
+                                    expanded = activeExpanded,
+                                    onClick = { activeExpanded = !activeExpanded },
+                                    accentColor = MaterialTheme.colorScheme.primary,
+                                    icon = Icons.Rounded.Schedule
                                 )
                             }
-                        }
-                    }
-
-                    if (completeCount > 0) {
-                        item {
-                            DownloadSectionHeader(
-                                title = "缓存完成",
-                                count = completeCount,
-                                expanded = completeExpanded,
-                                onClick = { completeExpanded = !completeExpanded },
-                                accentColor = MaterialTheme.colorScheme.tertiary,
-                                icon = Icons.Rounded.DownloadDone
-                            )
-                        }
-                        if (completeExpanded) {
-                            items(completedRows, key = { row -> "completed_row_${row.first().id}" }) { row ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    row.forEach { group ->
-                                        DownloadCoverGridItem(
-                                            modifier = Modifier.weight(1f),
-                                            group = group,
-                                            editing = editState.editing,
-                                            selected = editState.selectedIds.containsAll(group.itemIds),
-                                            onClick = {
-                                                if (editState.editing) {
-                                                    downloadViewModel.toggleSelected(group.itemIds)
-                                                } else {
-                                                    mainNavController.navigate("downloadComicDetail/${group.id}")
-                                                }
-                                            },
-                                            onLongClick = {
-                                                downloadViewModel.enterEdit(group.itemIds)
+                            if (activeExpanded) {
+                                items(activeGroups, key = { "active_${it.id}" }) { group ->
+                                    DownloadRowItem(
+                                        modifier = Modifier.fillMaxWidth().then(downloadItemTransition()),
+                                        group = group,
+                                        editing = editState.editing,
+                                        selected = editState.selectedIds.containsAll(group.itemIds),
+                                        onClick = {
+                                            if (editState.editing) {
+                                                downloadViewModel.toggleSelected(group.itemIds)
+                                            } else {
+                                                mainNavController.navigate("downloadComicDetail/${group.id}")
                                             }
-                                        )
-                                    }
-                                    repeat(completedColumns - row.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
+                                        },
+                                        onLongClick = { downloadViewModel.enterEdit(group.itemIds) },
+                                        onCancel = { downloadViewModel.deleteMany(group.itemIds) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (completeCount > 0) {
+                            item {
+                                DownloadSectionHeader(
+                                    title = "缓存完成",
+                                    count = completeCount,
+                                    expanded = completeExpanded,
+                                    onClick = { completeExpanded = !completeExpanded },
+                                    accentColor = MaterialTheme.colorScheme.tertiary,
+                                    icon = Icons.Rounded.DownloadDone
+                                )
+                            }
+                            if (completeExpanded) {
+                                items(completedRows, key = { row -> "completed_row_${row.first().id}" }) { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().then(downloadItemTransition()),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        row.forEach { group ->
+                                            DownloadCoverGridItem(
+                                                modifier = Modifier.weight(1f),
+                                                group = group,
+                                                editing = editState.editing,
+                                                selected = editState.selectedIds.containsAll(group.itemIds),
+                                                onClick = {
+                                                    if (editState.editing) {
+                                                        downloadViewModel.toggleSelected(group.itemIds)
+                                                    } else {
+                                                        mainNavController.navigate("downloadComicDetail/${group.id}")
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    downloadViewModel.enterEdit(group.itemIds)
+                                                }
+                                            )
+                                        }
+                                        repeat(completedColumns - row.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    if (errorCount > 0) {
-                        item {
-                            DownloadSectionHeader(
-                                title = "缓存失败",
-                                count = errorCount,
-                                expanded = errorExpanded,
-                                onClick = { errorExpanded = !errorExpanded },
-                                accentColor = MaterialTheme.colorScheme.error,
-                                icon = Icons.Rounded.ErrorOutline
-                            )
-                        }
-                        if (errorExpanded) {
-                            items(errorGroups, key = { "error_${it.id}" }) { group ->
-                                DownloadRowItem(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    group = group,
-                                    editing = editState.editing,
-                                    selected = editState.selectedIds.containsAll(group.itemIds),
-                                    onClick = {
-                                        if (editState.editing) {
-                                            downloadViewModel.toggleSelected(group.itemIds)
-                                        } else {
-                                            mainNavController.navigate("downloadComicDetail/${group.id}")
-                                        }
-                                    },
-                                    onLongClick = { downloadViewModel.enterEdit(group.itemIds) },
-                                    onCancel = { downloadViewModel.deleteMany(group.itemIds) }
+                        if (errorCount > 0) {
+                            item {
+                                DownloadSectionHeader(
+                                    title = "缓存失败",
+                                    count = errorCount,
+                                    expanded = errorExpanded,
+                                    onClick = { errorExpanded = !errorExpanded },
+                                    accentColor = MaterialTheme.colorScheme.error,
+                                    icon = Icons.Rounded.ErrorOutline
                                 )
+                            }
+                            if (errorExpanded) {
+                                items(errorGroups, key = { "error_${it.id}" }) { group ->
+                                    DownloadRowItem(
+                                        modifier = Modifier.fillMaxWidth().then(downloadItemTransition()),
+                                        group = group,
+                                        editing = editState.editing,
+                                        selected = editState.selectedIds.containsAll(group.itemIds),
+                                        onClick = {
+                                            if (editState.editing) {
+                                                downloadViewModel.toggleSelected(group.itemIds)
+                                            } else {
+                                                mainNavController.navigate("downloadComicDetail/${group.id}")
+                                            }
+                                        },
+                                        onLongClick = { downloadViewModel.enterEdit(group.itemIds) },
+                                        onCancel = { downloadViewModel.deleteMany(group.itemIds) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -237,6 +253,17 @@ fun DownloadScreen(
     }
 }
 
+/** 列表项的进场 / 离场与位移过渡：分组展开收起、下载完成或失败时条目平滑增删。 */
+@Composable
+private fun LazyItemScope.downloadItemTransition(): Modifier {
+    val motion = LocalAppMotion.current
+    return Modifier.animateItem(
+        fadeInSpec = tween(durationMillis = motion.enterMs, easing = motionEasing),
+        placementSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionEasing),
+        fadeOutSpec = tween(durationMillis = motion.exitMs, easing = motionExitEasing),
+    )
+}
+
 @Composable
 private fun DownloadEmptyState() {
     EmptyState(
@@ -256,6 +283,7 @@ private fun DownloadSectionHeader(
     accentColor: androidx.compose.ui.graphics.Color,
     icon: androidx.compose.ui.graphics.vector.ImageVector
 ) {
+    val motion = LocalAppMotion.current
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -300,10 +328,19 @@ private fun DownloadSectionHeader(
                     }
                 }
             ) {}
+            val arrowRotation by animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                animationSpec = tween(
+                    durationMillis = motion.expandCollapseMs,
+                    easing = motionStandardEasing,
+                ),
+                label = "downloadSectionArrow",
+            )
             Icon(
-                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                imageVector = Icons.Rounded.ExpandMore,
                 contentDescription = if (expanded) "收起" else "展开",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = arrowRotation },
             )
         }
     }

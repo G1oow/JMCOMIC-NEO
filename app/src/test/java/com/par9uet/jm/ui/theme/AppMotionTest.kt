@@ -39,13 +39,16 @@ class AppMotionTest {
     }
 
     @Test
-    fun animatorDurationScaleAdjustsDurationsWithinBounds() {
+    fun durationsDependOnlyOnAnimationsOffNotOnSystemScale() {
         val half = appMotionPolicy(35, 0.5f)
         val normal = appMotionPolicy(35, 1f)
         val slow = appMotionPolicy(35, 2f)
-        assertTrue(half.enterMs < normal.enterMs)
-        assertTrue(normal.enterMs < slow.enterMs)
-        assertEquals(slow.enterMs, appMotionPolicy(35, 5f).enterMs)
+        // 系统缩放由 Compose 的 MotionDurationScale 施加，策略里再乘会双重缩放
+        assertEquals(normal.enterMs, half.enterMs)
+        assertEquals(normal.enterMs, slow.enterMs)
+        assertEquals(normal.exitMs, slow.exitMs)
+        assertEquals(normal.pageTurnMs, half.pageTurnMs)
+        assertFalse(appMotionPolicy(35, -1f).enabled)
     }
 
     @Test
@@ -59,7 +62,7 @@ class AppMotionTest {
     fun sharedElementDurationIsCappedAndDisabledWithAnimationsOff() {
         assertEquals(0, appMotionPolicy(35, 0f).sharedElementMs)
         assertTrue(appMotionPolicy(35, 1f).sharedElementMs in 180..350)
-        assertEquals(350, appMotionPolicy(35, 2f).sharedElementMs)
+        assertEquals(300, appMotionPolicy(35, 2f).sharedElementMs)
     }
 
     @Test

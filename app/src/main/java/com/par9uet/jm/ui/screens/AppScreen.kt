@@ -77,7 +77,7 @@ fun AppScreen(
             }
             composable("login") { LoginScreen() }
             composable(route = "userCollectComic") { ProvideSharedElementHost { UserCollectComicScreen() } }
-            composable(route = "userHistoryComic") { UserHistoryComicScreen() }
+            composable(route = "userHistoryComic") { ProvideSharedElementHost { UserHistoryComicScreen() } }
             composable(route = "userHistoryComment") { UserHistoryCommentScreen() }
             composable(route = "appLocalSetting") { LocalSettingScreen() }
             composable(route = "dohSetting") { DohSettingScreen() }

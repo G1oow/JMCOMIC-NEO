@@ -179,16 +179,14 @@ internal fun sharedAxisOffsetPx(width: Int, fraction: Int, maxPx: Int): Int =
     if (width <= 0) 0 else (width / fraction).coerceIn(1, maxPx)
 
 internal fun appMotionPolicy(api: Int, systemScale: Float): AppMotionPolicy {
+    // 系统动画缩放由 Compose 运行时的 MotionDurationScale 施加到每个 tween 上，
+    // 这里只判「动画是否关闭」；再乘一次会让 0.5x 变 0.25x、2x 变 4x。
     if (systemScale <= 0f) return AppMotionPolicy(enabled = false, enterMs = 0, exitMs = 0, pageTurnMs = 0)
-    val clampedScale = systemScale.coerceIn(0.25f, 2f)
-    val baseEnter = if (api <= 23) 180 else 240
-    val baseExit = if (api <= 23) 110 else 140
-    val basePageTurn = if (api <= 23) 120 else 180
     return AppMotionPolicy(
         enabled = true,
-        enterMs = (baseEnter * clampedScale).roundToInt().coerceAtLeast(80),
-        exitMs = (baseExit * clampedScale).roundToInt().coerceAtLeast(60),
-        pageTurnMs = (basePageTurn * clampedScale).roundToInt().coerceAtLeast(60),
+        enterMs = if (api <= 23) 180 else 240,
+        exitMs = if (api <= 23) 110 else 140,
+        pageTurnMs = if (api <= 23) 120 else 180,
     )
 }
 
