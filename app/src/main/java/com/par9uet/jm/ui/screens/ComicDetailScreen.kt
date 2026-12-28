@@ -88,6 +88,8 @@ import com.par9uet.jm.ui.components.ChapterMultiSelectDialog
 import com.par9uet.jm.ui.components.ChapterTile
 import com.par9uet.jm.ui.components.Comic as ComicCard
 import com.par9uet.jm.ui.components.ComicCoverImage
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.CopyableComicAuthor
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.IconActionButton
@@ -680,42 +682,51 @@ fun ComicDetailScreen(
         }
     }
 
-    if (comicDetailState.isError && comicDetailState.data == null) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = { mainNavController.popBackStack() }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "返回上一页"
-                            )
-                        }
-                    },
-                    title = {}
-                )
+    val phase = when {
+        comicDetailState.isError && comicDetailState.data == null -> ContentPhase.Error
+        comicDetailState.isLoading && comicDetailState.data == null -> ContentPhase.Loading
+        else -> ContentPhase.Content
+    }
+    ContentStateCrossfade(
+        state = phase,
+        modifier = Modifier.fillMaxSize(),
+    ) { current ->
+        when (current) {
+            ContentPhase.Error -> {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    topBar = {
+                        TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ),
+                            navigationIcon = {
+                                IconButton(onClick = { mainNavController.popBackStack() }) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "返回上一页"
+                                    )
+                                }
+                            },
+                            title = {}
+                        )
+                    }
+                ) { innerPadding ->
+                    ComicDetailErrorPage(
+                        errorMessage = comicDetailState.errorMsg,
+                        onRetry = { comicDetailViewModel.getComicDetail(id) },
+                        onBack = { mainNavController.popBackStack() },
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
             }
-        ) { innerPadding ->
-            ComicDetailErrorPage(
-                errorMessage = comicDetailState.errorMsg,
-                onRetry = { comicDetailViewModel.getComicDetail(id) },
-                onBack = { mainNavController.popBackStack() },
-                modifier = Modifier.padding(innerPadding)
-            )
-        }
-        return
-    }
 
-    if (comicDetailState.isLoading && comicDetailState.data == null) {
-        ComicDetailSkeleton()
-        return
-    }
+            ContentPhase.Loading -> {
+                ComicDetailSkeleton()
+            }
 
+            ContentPhase.Empty, ContentPhase.Content -> {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
@@ -972,6 +983,9 @@ fun ComicDetailScreen(
                 onSelect = { folderId -> comicDetailViewModel.collectWithFolder(comic.id, folderId) },
                 onDismiss = { comicDetailViewModel.hideFolderPicker() }
             )
+        }
+    }
+            }
         }
     }
 }

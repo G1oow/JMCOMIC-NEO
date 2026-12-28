@@ -105,6 +105,8 @@ import com.par9uet.jm.ui.components.CategoryTabs
 import com.par9uet.jm.ui.components.Comic as ComicCard
 import com.par9uet.jm.ui.components.ComicGridSkeleton
 import com.par9uet.jm.ui.components.ComicSkeleton
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.EmptyState
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.FallbackAsyncImage
@@ -237,9 +239,48 @@ private fun HomeSkeleton() {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
+    comicViewModel: ComicViewModel = koinActivityViewModel(),
+    userViewModel: UserViewModel = koinActivityViewModel(),
+    comicDetailViewModel: ComicDetailViewModel = koinActivityViewModel(),
+    userManager: UserManager = getKoin().get(),
+    localSettingManager: LocalSettingManager = getKoin().get(),
+    remoteSettingManager: RemoteSettingManager = getKoin().get(),
+) {
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val homeComicState by comicViewModel.homeComicState.collectAsStateWithLifecycle()
+    LaunchedEffect(localSetting.comicApiSource) {
+        comicViewModel.getHomeComic(forceRefresh = false)
+    }
+    // 首次加载尚未拿到分类时显示骨架，拿到后与内容交叉淡入
+    val phase = if (homeComicState.list.isEmpty() && homeComicState.isLoading) {
+        ContentPhase.Loading
+    } else {
+        ContentPhase.Content
+    }
+    ContentStateCrossfade(
+        state = phase,
+        modifier = Modifier.fillMaxSize(),
+    ) { current ->
+        if (current == ContentPhase.Loading) {
+            HomeSkeleton()
+        } else {
+            HomeContent(
+                comicViewModel = comicViewModel,
+                userViewModel = userViewModel,
+                comicDetailViewModel = comicDetailViewModel,
+                userManager = userManager,
+                localSettingManager = localSettingManager,
+                remoteSettingManager = remoteSettingManager,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeContent(
     comicViewModel: ComicViewModel = koinActivityViewModel(),
     userViewModel: UserViewModel = koinActivityViewModel(),
     comicDetailViewModel: ComicDetailViewModel = koinActivityViewModel(),
@@ -269,9 +310,6 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(localSetting.comicApiSource) {
-        comicViewModel.getHomeComic(forceRefresh = false)
-    }
     LaunchedEffect(Unit) {
         if (weekDataState.data == null && !weekDataState.isLoading) {
             comicViewModel.getWeekData()
@@ -285,11 +323,6 @@ fun HomeScreen(
                 homeReady = comicViewModel.homeComicState.map { it.list.isNotEmpty() || !it.isLoading },
             )
         }
-    }
-
-    if (homeComicState.list.isEmpty() && homeComicState.isLoading) {
-        HomeSkeleton()
-        return
     }
 
     val categories = remember(homeComicState.list, localSetting.homeCategoryOrder) {
