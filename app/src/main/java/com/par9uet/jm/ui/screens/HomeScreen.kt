@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.screens
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +29,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items as lazyRowItems
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,7 +40,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.rounded.FilterAlt
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,14 +62,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil.ImageLoader
 import com.par9uet.jm.cache.comicCoverCacheKey
@@ -93,6 +103,8 @@ import com.par9uet.jm.ui.components.adaptiveComicGridCells
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
 import com.par9uet.jm.ui.theme.AppRadius
 import com.par9uet.jm.ui.theme.AppSpacing
+import com.par9uet.jm.ui.theme.LocalAppMotion
+import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.revealComicPage
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
@@ -101,6 +113,8 @@ import com.par9uet.jm.utils.filterBlockedTags
 import com.par9uet.jm.utils.formatWanCount
 import com.par9uet.jm.utils.orderHomeCategories
 import com.par9uet.jm.utils.shimmer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.koin.compose.getKoin
@@ -116,6 +130,13 @@ private const val TEXT_SIGN = "签到"
 private const val HOME_LOAD_MORE_DISTANCE = 8
 private const val HOME_WEEK_RAIL_LIMIT = 8
 private const val HOME_FEATURED_AFTER = 6
+private const val HOME_FEATURED_POOL_SIZE = 5
+private const val HOME_FEATURED_ROTATE_MS = 4_000L
+private const val HOME_FEATURED_LOOP_PAGES = Int.MAX_VALUE
+private const val HOME_FEATURED_DOT_SIZE_DP = 6
+private const val HOME_FEATURED_DOT_ACTIVE_WIDTH_DP = 14
+private const val HOME_FEATURED_DOT_STEP_DP = 10
+private const val HOME_FEATURED_INDICATOR_END_DP = 14
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -328,8 +349,8 @@ fun HomeScreen(
             }
         }
         val bottomClearance = LocalTabBottomContentPadding.current
-        val featuredComic = visibleComics.firstOrNull()
-        val remainingComics = if (featuredComic != null) visibleComics.drop(1) else visibleComics
+        val featuredPool = visibleComics.take(HOME_FEATURED_POOL_SIZE)
+        val remainingComics = visibleComics.drop(featuredPool.size)
         val firstPosters = remainingComics.take(HOME_FEATURED_AFTER)
         val restPosters = remainingComics.drop(HOME_FEATURED_AFTER)
         val weekComics: List<Comic> = if (weekDataState.isError) {
@@ -365,8 +386,10 @@ fun HomeScreen(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id }
                                 if (change == null) break
-                                totalX += change.position.x - change.previousPosition.x
-                                totalY += change.position.y - change.previousPosition.y
+                                if (!change.isConsumed) {
+                                    totalX += change.position.x - change.previousPosition.x
+                                    totalY += change.position.y - change.previousPosition.y
+                                }
                             } while (event.changes.any { it.pressed })
 
                             val chipsScrolled = abs(chipsScrollState.value - chipsScrollAtDown) >= 2
@@ -451,18 +474,20 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (featuredComic != null) {
+                if (featuredPool.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        FeaturedHeroCard(
-                            comic = featuredComic,
-                            imageLoader = imageLoader,
-                            imgHost = remoteSetting.imgHost,
-                            coverCacheDurationHours = localSetting.coverCacheDurationHours,
-                            onClick = {
-                                comicDetailViewModel.reset(featuredComic.id)
-                                mainNavController.navigate("comicDetail/${featuredComic.id}")
-                            },
-                        )
+                        key(categoryId, featuredPool.size) {
+                            FeaturedHeroCarousel(
+                                comics = featuredPool,
+                                imageLoader = imageLoader,
+                                imgHost = remoteSetting.imgHost,
+                                coverCacheDurationHours = localSetting.coverCacheDurationHours,
+                                onComicClick = { comic ->
+                                    comicDetailViewModel.reset(comic.id)
+                                    mainNavController.navigate("comicDetail/${comic.id}")
+                                },
+                            )
+                        }
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -625,8 +650,131 @@ private fun HomeTopBar(
 }
 
 @Composable
+private fun FeaturedHeroCarousel(
+    comics: List<Comic>,
+    imageLoader: ImageLoader,
+    imgHost: String,
+    coverCacheDurationHours: Int,
+    onComicClick: (Comic) -> Unit,
+) {
+    if (comics.isEmpty()) return
+    val motion = LocalAppMotion.current
+    // 多于 1 本时用虚拟页循环，首尾衔接不用倒着滑回第一张
+    val looped = comics.size > 1
+    val startPage = if (looped) {
+        (HOME_FEATURED_LOOP_PAGES / 2).let { it - it % comics.size }
+    } else {
+        0
+    }
+    val pagerState = rememberPagerState(
+        initialPage = startPage,
+        pageCount = { if (looped) HOME_FEATURED_LOOP_PAGES else 1 },
+    )
+    val poolKey = remember(comics) { comics.map { it.id } }
+    var isPointerDown by remember { mutableStateOf(false) }
+    var rotationTick by remember { mutableStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val autoRotate = motion.enabled && looped
+    // 切 Tab、进详情或退到后台时这段计时随 RESUMED 一并取消，回来重新计满间隔，不跳页
+    LaunchedEffect(poolKey, autoRotate, lifecycleOwner) {
+        if (!autoRotate) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow { pagerState.isScrollInProgress || isPointerDown }
+                .distinctUntilChanged()
+                .collectLatest { busy ->
+                    if (busy) return@collectLatest
+                    delay(HOME_FEATURED_ROTATE_MS)
+                    rotationTick++
+                }
+        }
+    }
+    // 动画独立于空闲检测，避免滚动状态变化把进行中的轮换动画取消掉
+    LaunchedEffect(rotationTick, autoRotate) {
+        if (rotationTick == 0 || !autoRotate) return@LaunchedEffect
+        pagerState.animateScrollToPage(
+            page = pagerState.currentPage + 1,
+            animationSpec = tween(durationMillis = motion.pageTurnMs, easing = motionEasing),
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val pressed = event.changes.any { it.pressed }
+                        if (pressed != isPointerDown) isPointerDown = pressed
+                    }
+                }
+            },
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
+        ) { page ->
+            val index = page % comics.size
+            val comic = comics.getOrNull(index) ?: return@HorizontalPager
+            FeaturedHeroCard(
+                comic = comic,
+                pageIndex = index,
+                pageCount = comics.size,
+                imageLoader = imageLoader,
+                imgHost = imgHost,
+                coverCacheDurationHours = coverCacheDurationHours,
+                onClick = { onComicClick(comic) },
+            )
+        }
+        if (looped) {
+            FeaturedRotationIndicator(
+                pagerState = pagerState,
+                pageCount = comics.size,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = HOME_FEATURED_INDICATOR_END_DP.dp, bottom = 14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeaturedRotationIndicator(
+    pagerState: PagerState,
+    pageCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    val current = pagerState.currentPage % pageCount
+    Row(
+        modifier = modifier.clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(
+            (HOME_FEATURED_DOT_STEP_DP - HOME_FEATURED_DOT_SIZE_DP).dp
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pageCount) { index ->
+            val active = index == current
+            Box(
+                modifier = Modifier
+                    .size(
+                        width = (if (active) HOME_FEATURED_DOT_ACTIVE_WIDTH_DP else HOME_FEATURED_DOT_SIZE_DP).dp,
+                        height = HOME_FEATURED_DOT_SIZE_DP.dp,
+                    )
+                    .clip(CircleShape)
+                    .background(if (active) Color.White else Color.White.copy(alpha = 0.45f)),
+            )
+        }
+    }
+}
+
+@Composable
 private fun FeaturedHeroCard(
     comic: Comic,
+    pageIndex: Int,
+    pageCount: Int,
     imageLoader: ImageLoader,
     imgHost: String,
     coverCacheDurationHours: Int,
@@ -640,12 +788,26 @@ private fun FeaturedHeroCard(
         )
     }
     val authorText = comic.authorList.joinToString(", ").ifBlank { "未知作者" }
+    val positionText = if (pageCount > 1) "第 ${pageIndex + 1}/$pageCount 张" else null
+    val descriptionText = if (positionText != null) {
+        "本周精选：${comic.name}，$positionText"
+    } else {
+        "本周精选：${comic.name}"
+    }
+    // 指示器固定在右下角，作者行让出对应宽度；标题在上方不受影响
+    val authorEndPadding = if (pageCount > 1) {
+        (HOME_FEATURED_DOT_ACTIVE_WIDTH_DP + (pageCount - 1) * HOME_FEATURED_DOT_STEP_DP + 6).dp
+    } else {
+        0.dp
+    }
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp)
+            .fillMaxSize()
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = descriptionText
+            },
     ) {
         FallbackAsyncImage(
             coverUrls = coverUrls,
@@ -673,7 +835,7 @@ private fun FeaturedHeroCard(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, end = 72.dp, bottom = 14.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
@@ -697,24 +859,8 @@ private fun FeaturedHeroCard(
                 color = Color.White.copy(alpha = 0.82f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = authorEndPadding),
             )
-        }
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 14.dp, bottom = 14.dp)
-                .size(44.dp),
-            shape = CircleShape,
-            color = Color.White,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = "开始阅读",
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.scrim,
-                )
-            }
         }
     }
 }
