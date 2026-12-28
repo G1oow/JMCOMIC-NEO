@@ -146,13 +146,26 @@ private fun ComicDetailSkeleton() {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(
-                modifier = Modifier
-                    .width(104.dp)
-                    .aspectRatio(3f / 4f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .shimmer()
-            )
+            Column(
+                modifier = Modifier.width(104.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(3f / 4f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .shimmer()
+                )
+                // 对应正式布局里封面下方的编号胶囊，避免加载完成时头部跳动
+                Box(
+                    modifier = Modifier
+                        .width(52.dp)
+                        .height(20.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .shimmer()
+                )
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

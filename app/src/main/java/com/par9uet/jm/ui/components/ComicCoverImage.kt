@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -132,7 +132,6 @@ fun ComicIdChip(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ComicCoverImage(
     comic: Comic,
@@ -143,23 +142,16 @@ fun ComicCoverImage(
     remoteSettingManager: RemoteSettingManager = getKoin().get(),
     localSettingManager: LocalSettingManager = getKoin().get(),
     imageLoader: ImageLoader = getKoin().get(),
-    toastManager: ToastManager = getKoin().get(),
 ) {
     val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
-    val clipboardManager = LocalClipboardManager.current
-    val comicRepository: ComicRepository = getKoin().get()
-    val scope = rememberCoroutineScope()
-    var showDetailDialog by remember { mutableStateOf(false) }
-    var detailInfoText by remember { mutableStateOf("") }
-    var detailLoading by remember { mutableStateOf(false) }
     val coverUrls = ComicCoverUrlResolver.resolve(
         comicId = comic.id,
         apiImage = comic.coverUrl,
         configuredImageHost = remoteSetting.imgHost,
     )
 
-    Box(modifier = modifier) {
+    Column(modifier = modifier) {
         FallbackAsyncImage(
             copyOnLongPress = copyOnLongPress,
             coverUrls = coverUrls,
@@ -175,70 +167,12 @@ fun ComicCoverImage(
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
         if (showIdChip) {
-            // 右上角 JM{id} 标签：用 Surface + combinedClickable 实现
-            // 不能用 AssistChip，因为它的 onClick 会消费点击事件导致 combinedClickable 不触发
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 10.dp, top = 10.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .combinedClickable(
-                        onClick = {
-                            clipboardManager.setText(AnnotatedString(comic.id.toString()))
-                            toastManager.showAsync("已复制漫画编码：${comic.id}")
-                        },
-                        onLongClick = {
-                            detailLoading = true
-                            showDetailDialog = true
-                            scope.launch {
-                                val text = buildComicDetailText(comicRepository, comic.id)
-                                detailInfoText = text
-                                detailLoading = false
-                            }
-                        }
-                    ),
-            ) {
-                Text(
-                    text = "JM${comic.id}",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
+            // 编号胶囊放到封面下方，不再叠在封面上遮挡画面；短按复制、长按详情复用 ComicIdChip
+            ComicIdChip(
+                comicId = comic.id,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
-    }
-
-    // 漫画详情对话框（长按 JM{id} 标签触发）
-    if (showDetailDialog) {
-        AlertDialog(
-            onDismissRequest = { showDetailDialog = false },
-            title = { Text("漫画详情 (JM${comic.id})", fontWeight = FontWeight.Bold) },
-            text = {
-                if (detailLoading) {
-                    Text("加载中...")
-                } else {
-                    Text(
-                        text = detailInfoText,
-                        fontSize = 11.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = adaptiveDialogMaxHeight(400.dp))
-                            .verticalScroll(rememberScrollState())
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    clipboardManager.setText(AnnotatedString(detailInfoText))
-                    toastManager.showAsync("已复制详情信息")
-                }) { Text("复制") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDetailDialog = false }) { Text("关闭") }
-            }
-        )
     }
 }
 
