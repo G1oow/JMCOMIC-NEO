@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.ui.components.ComicCoverImage
+import com.par9uet.jm.ui.components.ComicDetailCoverPreview
+import com.par9uet.jm.ui.components.sharedComicCover
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.theme.tabular
@@ -41,6 +43,7 @@ fun RankRow(
     val interaction = remember { MutableInteractionSource() }
     val authorText = comic.authorList.joinToString(", ").ifBlank { "暂无作者" }
     val handleClick = onClick ?: {
+        ComicDetailCoverPreview.comic = comic
         comicDetailViewModel.reset(comic.id)
         mainNavController.navigate("comicDetail/${comic.id}")
     }
@@ -68,6 +71,7 @@ fun RankRow(
         ComicCoverImage(
             comic = comic,
             modifier = Modifier.width(46.dp),
+            imageModifier = Modifier.sharedComicCover(comic.id),
         )
         Column(
             modifier = Modifier.weight(1f),

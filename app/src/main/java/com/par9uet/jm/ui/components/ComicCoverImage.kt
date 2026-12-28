@@ -136,6 +136,7 @@ fun ComicIdChip(
 fun ComicCoverImage(
     comic: Comic,
     modifier: Modifier = Modifier.fillMaxWidth(),
+    imageModifier: Modifier = Modifier,
     showIdChip: Boolean = false,
     copyOnLongPress: Boolean = false,
     cornerRadius: Dp = AppRadius.poster,
@@ -163,6 +164,7 @@ fun ComicCoverImage(
             modifier = Modifier
                 .aspectRatio(3f / 4f)
                 .fillMaxWidth()
+                .then(imageModifier)
                 .clip(RoundedCornerShape(cornerRadius))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )

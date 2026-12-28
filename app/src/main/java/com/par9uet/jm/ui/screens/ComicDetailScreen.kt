@@ -88,6 +88,7 @@ import com.par9uet.jm.ui.components.ChapterMultiSelectDialog
 import com.par9uet.jm.ui.components.ChapterTile
 import com.par9uet.jm.ui.components.Comic as ComicCard
 import com.par9uet.jm.ui.components.ComicCoverImage
+import com.par9uet.jm.ui.components.ComicDetailCoverPreview
 import com.par9uet.jm.ui.components.ContentPhase
 import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.CopyableComicAuthor
@@ -97,6 +98,7 @@ import com.par9uet.jm.ui.components.PrimaryCtaButton
 import com.par9uet.jm.ui.components.SectionHeader
 import com.par9uet.jm.ui.components.comicTagSearchRoute
 import com.par9uet.jm.ui.components.copyComicText
+import com.par9uet.jm.ui.components.sharedComicCover
 import com.par9uet.jm.ui.theme.AppRadius
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.ExtendedTheme
@@ -138,7 +140,7 @@ private fun ComicStatItem(
 }
 
 @Composable
-private fun ComicDetailSkeleton() {
+private fun ComicDetailSkeleton(previewComic: Comic? = null) {
     val scrollState = rememberScrollState()
     Column(
         modifier = Modifier
@@ -156,13 +158,23 @@ private fun ComicDetailSkeleton() {
                 modifier = Modifier.width(104.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(3f / 4f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .shimmer()
-                )
+                if (previewComic != null) {
+                    ComicCoverImage(
+                        comic = previewComic,
+                        modifier = Modifier.fillMaxWidth(),
+                        imageModifier = Modifier.sharedComicCover(previewComic.id),
+                        copyOnLongPress = true,
+                        cornerRadius = 12.dp,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(3f / 4f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .shimmer()
+                    )
+                }
                 // 对应正式布局里封面下方的编号胶囊，避免加载完成时头部跳动
                 Box(
                     modifier = Modifier
@@ -604,6 +616,7 @@ private fun ComicHeroCard(
         ComicCoverImage(
             comic = comic,
             modifier = Modifier.width(104.dp),
+            imageModifier = Modifier.sharedComicCover(comic.id),
             showIdChip = true,
             copyOnLongPress = true,
             cornerRadius = 12.dp,
@@ -633,6 +646,13 @@ fun ComicDetailScreen(
     var showDownloadChapterDialog by remember { mutableStateOf(false) }
     var selectedChapterIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val toastManager: ToastManager = getKoin().get()
+    val previewComic = remember(id) { ComicDetailCoverPreview.comic?.takeIf { it.id == id } }
+    // 详情数据到手后清掉预览，避免残留到下一部漫画
+    LaunchedEffect(comicDetailState.data?.id) {
+        if (comicDetailState.data?.id == id) {
+            ComicDetailCoverPreview.comic = null
+        }
+    }
 
     fun toggleBlockedTag(tag: String) {
         val normalized = normalizeBlockedTag(tag)
@@ -723,7 +743,7 @@ fun ComicDetailScreen(
             }
 
             ContentPhase.Loading -> {
-                ComicDetailSkeleton()
+                ComicDetailSkeleton(previewComic = previewComic)
             }
 
             ContentPhase.Empty, ContentPhase.Content -> {
@@ -868,6 +888,7 @@ fun ComicDetailScreen(
                                 modifier = Modifier
                                     .widthIn(max = 300.dp)
                                     .fillMaxWidth(),
+                                imageModifier = Modifier.sharedComicCover(comic.id),
                                 showIdChip = true,
                                 cornerRadius = 14.dp,
                             )

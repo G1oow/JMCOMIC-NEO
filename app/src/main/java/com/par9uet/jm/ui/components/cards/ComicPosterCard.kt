@@ -34,6 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.components.ComicCoverImage
+import com.par9uet.jm.ui.components.ComicDetailCoverPreview
+import com.par9uet.jm.ui.components.sharedComicCover
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.theme.AppRadius
 import com.par9uet.jm.ui.theme.ExtendedTheme
@@ -81,6 +83,7 @@ fun ComicPosterCard(
                     if (editing && onToggleSelected != null) {
                         onToggleSelected()
                     } else {
+                        ComicDetailCoverPreview.comic = comic
                         comicDetailViewModel.reset(comic.id)
                         mainNavController.navigate("comicDetail/${comic.id}")
                     }
@@ -102,7 +105,11 @@ fun ComicPosterCard(
                     }
                 )
         ) {
-            ComicCoverImage(comic, modifier = Modifier.fillMaxWidth())
+            ComicCoverImage(
+                comic,
+                modifier = Modifier.fillMaxWidth(),
+                imageModifier = Modifier.sharedComicCover(comic.id),
+            )
             if (editing && selected) {
                 Checkbox(
                     checked = true,

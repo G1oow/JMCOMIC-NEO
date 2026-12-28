@@ -1,5 +1,8 @@
 package com.par9uet.jm.ui.screens
 
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +18,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.par9uet.jm.ui.components.LocalSharedElementHost
+import com.par9uet.jm.ui.components.LocalSharedTransitionScope
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadScreen
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadComicDetailScreen
 import com.par9uet.jm.ui.screens.readScreen.ComicReadScreen
@@ -24,6 +29,7 @@ import com.par9uet.jm.utils.EXTRA_NAVIGATE_ROUTE
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import org.koin.compose.viewmodel.koinActivityViewModel
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppScreen(
     comicViewModel: ComicViewModel = koinActivityViewModel(),
@@ -43,17 +49,21 @@ fun AppScreen(
     CompositionLocalProvider(
         LocalMainNavController provides mainNavController,
     ) {
-        NavHost(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            navController = mainNavController,
-            enterTransition = { motion.pushEnter() },
-            exitTransition = { motion.pushExit() },
-            popEnterTransition = { motion.popEnter() },
-            popExitTransition = { motion.popExit() },
-            startDestination = "tab/home",
-        ) {
+        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(
+                LocalSharedTransitionScope provides this,
+            ) {
+                NavHost(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                    navController = mainNavController,
+                    enterTransition = { motion.pushEnter() },
+                    exitTransition = { motion.pushExit() },
+                    popEnterTransition = { motion.popEnter() },
+                    popExitTransition = { motion.popExit() },
+                    startDestination = "tab/home",
+                ) {
             composable(
                 route = "tab/{tabName}?",
                 arguments = listOf(
@@ -63,10 +73,10 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val tabName = backStackEntry.arguments?.getString("tabName") ?: "home"
-                TabScreen(tabName = tabName)
+                ProvideSharedElementHost { TabScreen(tabName = tabName) }
             }
             composable("login") { LoginScreen() }
-            composable(route = "userCollectComic") { UserCollectComicScreen() }
+            composable(route = "userCollectComic") { ProvideSharedElementHost { UserCollectComicScreen() } }
             composable(route = "userHistoryComic") { UserHistoryComicScreen() }
             composable(route = "userHistoryComment") { UserHistoryCommentScreen() }
             composable(route = "appLocalSetting") { LocalSettingScreen() }
@@ -89,7 +99,7 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                ComicDetailScreen(id = id)
+                ProvideSharedElementHost { ComicDetailScreen(id = id) }
             }
             composable(
                 route = "comicChapter/{id}?currentChapterId={currentChapterId}",
@@ -109,7 +119,7 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                ComicRelateListScreen(/*comicId = id*/)
+                ProvideSharedElementHost { ComicRelateListScreen(/*comicId = id*/) }
             }
             composable(
                 route = "comicRead/{id}",
@@ -160,7 +170,7 @@ fun AppScreen(
                 LaunchedEffect(searchContent, mainTag) {
                     comicViewModel.changeSearchComicContent(searchContent, mainTag)
                 }
-                ComicSearchResultScreen()
+                ProvideSharedElementHost { ComicSearchResultScreen() }
             }
             composable(
                 route = "comicRanking/{targetType}/{targetValue}?period={period}",
@@ -173,13 +183,15 @@ fun AppScreen(
                     },
                 ),
             ) { backStackEntry ->
-                ComicRankingScreen(
-                    targetType = backStackEntry.arguments?.getString("targetType").orEmpty(),
-                    targetValue = backStackEntry.arguments?.getString("targetValue").orEmpty(),
-                    periodValue = backStackEntry.arguments?.getString("period") ?: "week",
-                )
+                ProvideSharedElementHost {
+                    ComicRankingScreen(
+                        targetType = backStackEntry.arguments?.getString("targetType").orEmpty(),
+                        targetValue = backStackEntry.arguments?.getString("targetValue").orEmpty(),
+                        periodValue = backStackEntry.arguments?.getString("period") ?: "week",
+                    )
+                }
             }
-            composable(route = "comicRecommend") { ComicWeekRecommendScreen() }
+            composable(route = "comicRecommend") { ProvideSharedElementHost { ComicWeekRecommendScreen() } }
             composable(
                 route = "comment/{comicId}",
                 arguments = listOf(
@@ -214,7 +226,15 @@ fun AppScreen(
                 ComicReadScreen(comicId = id, localOnly = true)
             }
         }
+            }
+        }
     }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun AnimatedContentScope.ProvideSharedElementHost(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalSharedElementHost provides this, content = content)
 }
 
 val LocalMainNavController = staticCompositionLocalOf<NavHostController> {

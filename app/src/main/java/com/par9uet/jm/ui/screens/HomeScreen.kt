@@ -104,6 +104,7 @@ import com.par9uet.jm.ui.components.AppSearchField
 import com.par9uet.jm.ui.components.CategoryTabs
 import com.par9uet.jm.ui.components.Comic as ComicCard
 import com.par9uet.jm.ui.components.ComicGridSkeleton
+import com.par9uet.jm.ui.components.ComicDetailCoverPreview
 import com.par9uet.jm.ui.components.ComicSkeleton
 import com.par9uet.jm.ui.components.ContentPhase
 import com.par9uet.jm.ui.components.ContentStateCrossfade
@@ -544,6 +545,7 @@ private fun HomeContent(
                                     imgHost = remoteSetting.imgHost,
                                     coverCacheDurationHours = localSetting.coverCacheDurationHours,
                                     onComicClick = { comic ->
+                                        ComicDetailCoverPreview.comic = comic
                                         comicDetailViewModel.reset(comic.id)
                                         mainNavController.navigate("comicDetail/${comic.id}")
                                     },
