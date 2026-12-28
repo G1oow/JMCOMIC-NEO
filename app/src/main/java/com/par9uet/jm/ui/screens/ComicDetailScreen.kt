@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,6 +88,7 @@ import com.par9uet.jm.ui.components.ChapterTile
 import com.par9uet.jm.ui.components.Comic as ComicCard
 import com.par9uet.jm.ui.components.ComicCoverImage
 import com.par9uet.jm.ui.components.ComicDetailCoverPreview
+import com.par9uet.jm.ui.components.ComicIdChipPlaceholder
 import com.par9uet.jm.ui.components.ContentPhase
 import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.CopyableComicAuthor
@@ -138,99 +140,177 @@ private fun ComicStatItem(
     }
 }
 
+private val DETAIL_TABLET_BREAKPOINT = 600.dp
+
 @Composable
-private fun ComicDetailSkeleton(previewComic: Comic? = null) {
-    val scrollState = rememberScrollState()
-    Column(
+private fun ComicDetailSkeleton(
+    comicId: Int,
+    previewComic: Comic? = null,
+) {
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .statusBarsPadding(),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(
-                modifier = Modifier.width(104.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+        if (maxWidth >= DETAIL_TABLET_BREAKPOINT) {
+            // 平板正式内容是「封面 + 右侧卡片」双栏，骨架沿用同一结构，加载完成时不整页重排
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                if (previewComic != null) {
-                    ComicCoverImage(
-                        comic = previewComic,
-                        modifier = Modifier.fillMaxWidth(),
-                        imageModifier = Modifier.sharedComicCover(previewComic.id),
-                        copyOnLongPress = true,
-                        cornerRadius = 12.dp,
-                    )
-                } else {
-                    Box(
+                Box(
+                    modifier = Modifier
+                        .weight(0.36f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 300.dp)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ComicSkeletonCover(
+                            previewComic = previewComic,
+                            cornerRadius = 14.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        ComicIdChipPlaceholder(comicId = comicId)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(0.64f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(3f / 4f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .shimmer()
-                    )
-                }
-                // 对应正式布局里封面下方的编号胶囊，避免加载完成时头部跳动
-                Box(
-                    modifier = Modifier
-                        .width(52.dp)
-                        .height(20.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .shimmer()
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.85f)
-                        .height(26.dp)
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .shimmer()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.45f)
-                        .height(16.dp)
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .shimmer()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    repeat(3) {
+                            .widthIn(max = 760.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
                         Box(
                             modifier = Modifier
-                                .width(48.dp)
-                                .height(32.dp)
-                                .clip(MaterialTheme.shapes.extraSmall)
+                                .fillMaxWidth()
+                                .height(148.dp)
+                                .clip(RoundedCornerShape(16.dp))
                                 .shimmer()
                         )
+                        ComicSkeletonCtaBlock()
+                        repeat(3) { ComicSkeletonPanelBlock() }
                     }
                 }
             }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clip(RoundedCornerShape(AppRadius.button))
-                .shimmer()
-        )
-        repeat(3) {
-            Box(
+        } else {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .shimmer()
-            )
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.width(104.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ComicSkeletonCover(
+                            previewComic = previewComic,
+                            cornerRadius = 12.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        ComicIdChipPlaceholder(comicId = comicId)
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.85f)
+                                .height(26.dp)
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .shimmer()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.45f)
+                                .height(16.dp)
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .shimmer()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            repeat(3) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(48.dp)
+                                        .height(32.dp)
+                                        .clip(MaterialTheme.shapes.extraSmall)
+                                        .shimmer()
+                                )
+                            }
+                        }
+                    }
+                }
+                ComicSkeletonCtaBlock()
+                repeat(3) { ComicSkeletonPanelBlock() }
+            }
         }
     }
+}
+
+@Composable
+private fun ComicSkeletonCover(
+    previewComic: Comic?,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier,
+) {
+    if (previewComic != null) {
+        ComicCoverImage(
+            comic = previewComic,
+            modifier = modifier,
+            imageModifier = Modifier.sharedComicCover(previewComic.id),
+            copyOnLongPress = true,
+            cornerRadius = cornerRadius,
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .aspectRatio(3f / 4f)
+                .clip(RoundedCornerShape(cornerRadius))
+                .shimmer()
+        )
+    }
+}
+
+@Composable
+private fun ComicSkeletonCtaBlock() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(AppRadius.button))
+            .shimmer()
+    )
+}
+
+@Composable
+private fun ComicSkeletonPanelBlock() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(96.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .shimmer()
+    )
 }
 
 @Composable
@@ -743,7 +823,7 @@ fun ComicDetailScreen(
             }
 
             ContentPhase.Loading -> {
-                ComicDetailSkeleton(previewComic = previewComic)
+                ComicDetailSkeleton(comicId = id, previewComic = previewComic)
             }
 
             ContentPhase.Empty, ContentPhase.Content -> {
@@ -867,7 +947,7 @@ fun ComicDetailScreen(
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val isTabletLayout = maxWidth >= 600.dp
+                val isTabletLayout = maxWidth >= DETAIL_TABLET_BREAKPOINT
                 if (isTabletLayout) {
                     Row(
                         modifier = Modifier

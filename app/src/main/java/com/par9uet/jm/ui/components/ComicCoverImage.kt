@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +51,7 @@ import com.par9uet.jm.store.RemoteSettingManager
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.ToastManager
 import com.par9uet.jm.ui.theme.AppRadius
+import com.par9uet.jm.utils.shimmer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,12 +95,7 @@ fun ComicIdChip(
                 },
             ),
     ) {
-        Text(
-            text = "JM$comicId",
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+        ComicIdChipText(comicId = comicId)
     }
 
     if (showDetailDialog) {
@@ -130,6 +127,37 @@ fun ComicIdChip(
             },
         )
     }
+}
+
+/**
+ * 与 [ComicIdChip] 等尺寸的加载占位：复用同一份文本排版与内边距，
+ * 字体缩放或编号位数变化时，骨架占位也不会与真实胶囊错位。
+ */
+@Composable
+fun ComicIdChipPlaceholder(
+    comicId: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .shimmer(),
+    ) {
+        ComicIdChipText(comicId = comicId, color = Color.Transparent)
+    }
+}
+
+@Composable
+private fun ComicIdChipText(
+    comicId: Int,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Text(
+        text = "JM$comicId",
+        color = color,
+        style = MaterialTheme.typography.labelSmall,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
