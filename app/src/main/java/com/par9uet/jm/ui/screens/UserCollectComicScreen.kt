@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -88,6 +89,8 @@ import com.par9uet.jm.data.models.TagFilterLogic
 import com.par9uet.jm.ui.components.Comic
 import com.par9uet.jm.ui.components.ComicSkeleton
 import com.par9uet.jm.ui.components.CommonScaffold
+import com.par9uet.jm.ui.components.ContentPhase
+import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.rememberComicListGridState
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
@@ -95,6 +98,7 @@ import com.par9uet.jm.ui.components.adaptiveDialogMaxHeight
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
 import com.par9uet.jm.ui.screens.tabScreen.TabHeader
 import com.par9uet.jm.ui.screens.collectScreen.CollectToolbar
+import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.viewModel.UserViewModel
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.UserManager
@@ -249,44 +253,62 @@ fun UserCollectComicScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                if (isCollectRefreshing && collectComicLazyPagingItems.itemCount == 0) {
-                    gridHeader()
-                    UserCollectComicSkeleton(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    )
+                val phase = if (isCollectRefreshing && collectComicLazyPagingItems.itemCount == 0) {
+                    ContentPhase.Loading
                 } else {
-                    PullRefreshAndLoadMoreGrid(
-                        gridState = comicGridState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        lazyPagingItems = collectComicLazyPagingItems,
-                        key = { it.id },
-                        columns = adaptiveComicGridCells(localSetting.collectGridColumns),
-                        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + bottomClearance),
-                        header = gridHeader,
-                        enablePullRefresh = false,
-                        emptyText = "还没有收藏的漫画",
-                    ) { comic ->
-                        Comic(
-                            comic = comic,
-                            editing = collectEditState.editing,
-                            selected = comic.id in collectEditState.selectedComicIds,
-                            onLongClick = {
-                                if (collectEditState.editing) {
-                                    userViewModel.toggleCollectSelected(comic.id)
-                                } else {
-                                    userViewModel.enterCollectEdit(comic.id)
-                                }
-                            },
-                            onToggleSelected = {
-                                userViewModel.toggleCollectSelected(comic.id)
+                    ContentPhase.Content
+                }
+                ContentStateCrossfade(
+                    state = phase,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) { current ->
+                    when (current) {
+                        ContentPhase.Loading -> {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                gridHeader()
+                                UserCollectComicSkeleton(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                )
                             }
-                        )
+                        }
+
+                        ContentPhase.Content -> {
+                            PullRefreshAndLoadMoreGrid(
+                                gridState = comicGridState,
+                                modifier = Modifier.fillMaxSize(),
+                                lazyPagingItems = collectComicLazyPagingItems,
+                                key = { it.id },
+                                columns = adaptiveComicGridCells(localSetting.collectGridColumns),
+                                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + bottomClearance),
+                                header = gridHeader,
+                                enablePullRefresh = false,
+                                emptyText = "还没有收藏的漫画",
+                            ) { comic ->
+                                Comic(
+                                    comic = comic,
+                                    editing = collectEditState.editing,
+                                    selected = comic.id in collectEditState.selectedComicIds,
+                                    onLongClick = {
+                                        if (collectEditState.editing) {
+                                            userViewModel.toggleCollectSelected(comic.id)
+                                        } else {
+                                            userViewModel.enterCollectEdit(comic.id)
+                                        }
+                                    },
+                                    onToggleSelected = {
+                                        userViewModel.toggleCollectSelected(comic.id)
+                                    }
+                                )
+                            }
+                        }
+
+                        ContentPhase.Error, ContentPhase.Empty -> Unit
                     }
                 }
             }
@@ -789,73 +811,81 @@ private fun FilterDialog(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                when (selectedTabIndex) {
-                    0 -> {
-                        if (filteredTagCountMap.isEmpty()) {
-                            Text(
-                                if (tagCountMap.isEmpty()) "当前已加载收藏中没有可筛选的标签"
-                                else "没有匹配「$query」的标签",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 24.dp)
-                            )
-                        } else {
-                            FlowRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                filteredTagCountMap.forEach { (tag, count) ->
-                                    FilterChip(
-                                        selected = tag in draftSelectedTags,
-                                        onClick = { onTagToggle(tag) },
-                                        label = { Text("$tag  $count") }
-                                    )
+                val motion = LocalAppMotion.current
+                AnimatedContent(
+                    targetState = selectedTabIndex,
+                    transitionSpec = { motion.contentCrossfade() },
+                    label = "collectFilterTab",
+                ) { tabIndex ->
+                    when (tabIndex) {
+                        0 -> {
+                            if (filteredTagCountMap.isEmpty()) {
+                                Text(
+                                    if (tagCountMap.isEmpty()) "当前已加载收藏中没有可筛选的标签"
+                                    else "没有匹配「$query」的标签",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 24.dp)
+                                )
+                            } else {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    filteredTagCountMap.forEach { (tag, count) ->
+                                        FilterChip(
+                                            selected = tag in draftSelectedTags,
+                                            onClick = { onTagToggle(tag) },
+                                            label = { Text("$tag  $count") }
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    1, 2, 3 -> {
-                        val counts = when (selectedTabIndex) {
-                            1 -> filteredRoleCountMap
-                            2 -> filteredAuthorCountMap
-                            else -> filteredTypeCountMap
-                        }
-                        val selected = when (selectedTabIndex) {
-                            1 -> draftSelectedRoles
-                            2 -> draftSelectedAuthors
-                            else -> draftSelectedTypes
-                        }
-                        val onToggle = when (selectedTabIndex) {
-                            1 -> onRoleToggle
-                            2 -> onAuthorToggle
-                            else -> onTypeToggle
-                        }
-                        if (counts.isEmpty()) {
-                            Text(
-                                if (counts.isEmpty() && query.isBlank()) "当前已加载收藏中没有可筛选的项目"
-                                else "没有匹配「$query」的项目",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 24.dp)
-                            )
-                        } else {
-                            FlowRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                counts.forEach { (value, count) ->
-                                    FilterChip(
-                                        selected = value in selected,
-                                        onClick = { onToggle(value) },
-                                        label = { Text("$value  $count") }
-                                    )
+                        1, 2, 3 -> {
+                            val counts = when (tabIndex) {
+                                1 -> filteredRoleCountMap
+                                2 -> filteredAuthorCountMap
+                                else -> filteredTypeCountMap
+                            }
+                            val selected = when (tabIndex) {
+                                1 -> draftSelectedRoles
+                                2 -> draftSelectedAuthors
+                                else -> draftSelectedTypes
+                            }
+                            val onToggle = when (tabIndex) {
+                                1 -> onRoleToggle
+                                2 -> onAuthorToggle
+                                else -> onTypeToggle
+                            }
+                            if (counts.isEmpty()) {
+                                Text(
+                                    if (counts.isEmpty() && query.isBlank()) "当前已加载收藏中没有可筛选的项目"
+                                    else "没有匹配「$query」的项目",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 24.dp)
+                                )
+                            } else {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    counts.forEach { (value, count) ->
+                                        FilterChip(
+                                            selected = value in selected,
+                                            onClick = { onToggle(value) },
+                                            label = { Text("$value  $count") }
+                                        )
+                                    }
                                 }
                             }
                         }
+                        else -> Unit
                     }
                 }
             }
