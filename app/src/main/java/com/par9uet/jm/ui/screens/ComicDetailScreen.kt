@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -555,6 +556,8 @@ private fun ComicChapterDirectoryCard(
     comicReadingMemoryEnabled: Boolean,
     chapterReadingMemoryEnabled: Boolean,
     onOpenChapters: () -> Unit,
+    chaptersExpanded: Boolean,
+    onToggleChaptersExpanded: () -> Unit,
     onRead: (Int) -> Unit,
 ) {
     val lastReadChapterId = if (comicReadingMemoryEnabled) {
@@ -579,6 +582,14 @@ private fun ComicChapterDirectoryCard(
             (comic.comicChapterList.take(5) + comic.comicChapterList[lastReadIndex]).distinctBy { it.id }
         } else {
             comic.comicChapterList.take(6)
+        }
+    }
+
+    val visibleChapters: List<Pair<ComicChapter, Int>> = if (chaptersExpanded) {
+        comic.comicChapterList.mapIndexed { index, chapter -> chapter to index }
+    } else {
+        previewChapters.map { chapter ->
+            chapter to comic.comicChapterList.indexOfFirst { it.id == chapter.id }
         }
     }
     Surface(
@@ -632,8 +643,7 @@ private fun ComicChapterDirectoryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    previewChapters.forEach { chapter ->
-                        val index = comic.comicChapterList.indexOfFirst { it.id == chapter.id }
+                    visibleChapters.forEach { (chapter, index) ->
                         val isLastRead = comicReadingMemoryEnabled && chapter.id == lastReadChapterId
                         val isRead = chapter.id in readChapterIds
                         ChapterTile(
@@ -646,8 +656,8 @@ private fun ComicChapterDirectoryCard(
                     }
                     ChapterTile(
                         modifier = Modifier.weight(1f),
-                        text = "全部 ${comic.comicChapterList.size} 话",
-                        onClick = onOpenChapters,
+                        text = if (chaptersExpanded) "收起" else "全部 ${comic.comicChapterList.size} 话",
+                        onClick = onToggleChaptersExpanded,
                     )
                 }
             }
@@ -725,6 +735,7 @@ fun ComicDetailScreen(
     val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
     var showDownloadChapterDialog by remember { mutableStateOf(false) }
     var selectedChapterIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var chaptersExpanded by rememberSaveable(id) { mutableStateOf(false) }
     val toastManager: ToastManager = getKoin().get()
     val previewComic = remember(id) { ComicDetailCoverPreview.comic?.takeIf { it.id == id } }
     // 详情数据到手后清掉预览，避免残留到下一部漫画
@@ -1018,6 +1029,8 @@ fun ComicDetailScreen(
                                     readHistory = readHistory,
                                     comicReadingMemoryEnabled = localSetting.comicReadingMemoryEnabled,
                                     chapterReadingMemoryEnabled = localSetting.chapterReadingMemoryEnabled,
+                                    chaptersExpanded = chaptersExpanded,
+                                    onToggleChaptersExpanded = { chaptersExpanded = !chaptersExpanded },
                                     onOpenChapters = { openChapters(comic) },
                                     onRead = { targetId -> mainNavController.navigate("comicRead/$targetId") },
                                 )
@@ -1060,6 +1073,8 @@ fun ComicDetailScreen(
                                 readHistory = readHistory,
                                 comicReadingMemoryEnabled = localSetting.comicReadingMemoryEnabled,
                                 chapterReadingMemoryEnabled = localSetting.chapterReadingMemoryEnabled,
+                                chaptersExpanded = chaptersExpanded,
+                                onToggleChaptersExpanded = { chaptersExpanded = !chaptersExpanded },
                                 onOpenChapters = { openChapters(comic) },
                                 onRead = { targetId -> mainNavController.navigate("comicRead/$targetId") },
                             )
