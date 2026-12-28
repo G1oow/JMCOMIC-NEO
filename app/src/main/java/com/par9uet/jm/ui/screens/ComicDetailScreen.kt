@@ -903,41 +903,47 @@ fun ComicDetailScreen(
                         }
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp)
-                            .verticalScroll(scrollState)
-                            .padding(top = 8.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    // 用 LazyColumn 分段组合，屏外区块（标签/简介/目录/相关推荐）不再一次性组合
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        ComicHeroCard(comic, ::searchTag)
-                        PrimaryCtaButton(
-                            label = primaryLabel,
-                            onClick = { mainNavController.navigate("comicRead/$readTargetId") },
-                            modifier = Modifier.fillMaxWidth(),
-                            icon = Icons.Default.PlayArrow,
-                        )
-                        ComicTagCollectionCard(
-                            comic = comic,
-                            onTagRanking = ::searchContentTag,
-                            onSearch = ::searchTag,
-                            onTagLongClick = { toggleBlockedTag(it) },
-                        )
-                        ComicDescriptionCard(comic)
-                        ComicChapterDirectoryCard(
-                            comic = comic,
-                            readHistoryManager = readHistoryManager,
-                            readHistory = readHistory,
-                            comicReadingMemoryEnabled = localSetting.comicReadingMemoryEnabled,
-                            chapterReadingMemoryEnabled = localSetting.chapterReadingMemoryEnabled,
-                            onOpenChapters = { openChapters(comic) },
-                            onRead = { targetId -> mainNavController.navigate("comicRead/$targetId") },
-                        )
-                        ComicRelatedSection(
-                            comic = comic,
-                            onMore = { mainNavController.navigate("comicRelate/${comic.id}") },
-                        )
+                        item { ComicHeroCard(comic, ::searchTag) }
+                        item {
+                            PrimaryCtaButton(
+                                label = primaryLabel,
+                                onClick = { mainNavController.navigate("comicRead/$readTargetId") },
+                                modifier = Modifier.fillMaxWidth(),
+                                icon = Icons.Default.PlayArrow,
+                            )
+                        }
+                        item {
+                            ComicTagCollectionCard(
+                                comic = comic,
+                                onTagRanking = ::searchContentTag,
+                                onSearch = ::searchTag,
+                                onTagLongClick = { toggleBlockedTag(it) },
+                            )
+                        }
+                        item { ComicDescriptionCard(comic) }
+                        item {
+                            ComicChapterDirectoryCard(
+                                comic = comic,
+                                readHistoryManager = readHistoryManager,
+                                readHistory = readHistory,
+                                comicReadingMemoryEnabled = localSetting.comicReadingMemoryEnabled,
+                                chapterReadingMemoryEnabled = localSetting.chapterReadingMemoryEnabled,
+                                onOpenChapters = { openChapters(comic) },
+                                onRead = { targetId -> mainNavController.navigate("comicRead/$targetId") },
+                            )
+                        }
+                        item {
+                            ComicRelatedSection(
+                                comic = comic,
+                                onMore = { mainNavController.navigate("comicRelate/${comic.id}") },
+                            )
+                        }
                     }
                 }
             }
