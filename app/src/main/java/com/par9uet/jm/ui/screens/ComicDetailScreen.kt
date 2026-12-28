@@ -71,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.data.models.ComicChapter
@@ -106,7 +105,7 @@ import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.tabular
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
-import com.par9uet.jm.utils.comicTitleFontSizeSp
+import com.par9uet.jm.utils.comicTitleScale
 import com.par9uet.jm.utils.formatKCount
 import com.par9uet.jm.utils.normalizeBlockedTag
 import com.par9uet.jm.utils.shimmer
@@ -259,12 +258,13 @@ private fun ComicHeaderInfo(
     comic: Comic,
     onTagSearch: (String) -> Unit,
 ) {
+    val titleStyle = MaterialTheme.typography.headlineSmall
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = comic.name,
             modifier = Modifier.copyComicText(comic.name),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = comicTitleFontSizeSp(comic.name.length).sp,
+            style = titleStyle.copy(
+                fontSize = titleStyle.fontSize * comicTitleScale(comic.name.length),
             ),
             lineHeight = 1.25.em,
             fontWeight = FontWeight.W800,
