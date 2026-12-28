@@ -1,6 +1,5 @@
 package com.par9uet.jm.store
 
-import com.par9uet.jm.data.models.AiChatModel
 import com.par9uet.jm.data.models.COVER_CACHE_MAX_DURATION_HOURS
 import com.par9uet.jm.data.models.LauncherDisguise
 import com.par9uet.jm.data.models.LocalSetting
@@ -155,9 +154,6 @@ class LocalSettingManager(
     fun updateSplashLoadingEnabled(enabled: Boolean) =
         updateSetting { it.copy(splashLoadingEnabled = enabled) }
 
-    fun updateAiModel(model: String) =
-        updateSetting { it.copy(aiModel = AiChatModel.fromId(model).id) }
-
     fun updateNotificationSettings(show: Boolean, showName: Boolean) =
         updateSetting {
             it.copy(
@@ -174,9 +170,6 @@ class LocalSettingManager(
 
     fun updateShowCacheMigrationNotification(show: Boolean) =
         updateSetting { it.copy(showCacheMigrationNotification = show) }
-
-    fun updateShowAiEntry(show: Boolean) =
-        updateSetting { it.copy(showAiEntry = show) }
 
     fun addBlockedTag(tag: String) {
         val normalizedTag = normalizeBlockedTag(tag)

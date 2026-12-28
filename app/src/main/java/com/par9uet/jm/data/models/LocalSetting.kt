@@ -99,9 +99,6 @@ data class LocalSetting(
     val showComicCacheNotificationName: Boolean = true,
     // 缓存路径迁移到后台后是否显示持续进度通知。
     val showCacheMigrationNotification: Boolean = true,
-    val showAiEntry: Boolean = false,
-    // AI 模型选择：unlimitedai 或 notrack-ai。
-    val aiModel: String = "unlimitedai",
     // 统一屏蔽标签：命中这些标签的漫画在全应用列表中隐藏
     val blockedTagList: List<String> = listOf(),
     val appLockEnabled: Boolean = false,

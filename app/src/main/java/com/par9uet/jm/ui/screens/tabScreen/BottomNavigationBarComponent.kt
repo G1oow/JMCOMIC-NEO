@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,18 +37,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.par9uet.jm.R
-import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.ui.theme.AppBottomBarCollapsedHeight
 import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionEasing
-import org.koin.compose.getKoin
 
 @Immutable
 private class AppNavItem(
@@ -60,9 +56,8 @@ private class AppNavItem(
 )
 
 @Composable
-private fun buildNavItems(showAiEntry: Boolean): List<AppNavItem> = buildList {
+private fun buildNavItems(): List<AppNavItem> = buildList {
     add(AppNavItem("home", stringResource(R.string.nav_home), iconRes = R.drawable.home_icon))
-    if (showAiEntry) add(AppNavItem("ai", stringResource(R.string.nav_ai), icon = Icons.Rounded.Psychology))
     add(AppNavItem("collect", stringResource(R.string.nav_collect), icon = Icons.Filled.Bookmark))
     add(AppNavItem("download", stringResource(R.string.nav_download), icon = Icons.Rounded.Download))
     add(AppNavItem("user", stringResource(R.string.nav_user), iconRes = R.drawable.person_icon))
@@ -73,7 +68,6 @@ fun BottomNavigationBarComponent(
     inset: Dp,
     modifier: Modifier = Modifier,
     collapsed: Boolean = false,
-    localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
     val motion = LocalAppMotion.current
     val barHeight by animateDpAsState(
@@ -84,7 +78,6 @@ fun BottomNavigationBarComponent(
     val tabNavController = LocalTabNavController.current
     val backStackEntryState by tabNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntryState?.destination?.route
-    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     if (currentRoute == "login") return
 
     val onNavigate: (String) -> Unit = remember(tabNavController, currentRoute) {
@@ -98,7 +91,7 @@ fun BottomNavigationBarComponent(
             }
         }
     }
-    val items = buildNavItems(localSetting.showAiEntry)
+    val items = buildNavItems()
     val colors = NavigationBarItemDefaults.colors(
         selectedIconColor = MaterialTheme.colorScheme.primary,
         selectedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -179,13 +172,10 @@ private fun NavIcon(item: AppNavItem, tint: androidx.compose.ui.graphics.Color) 
 }
 
 @Composable
-fun NavigationRailComponent(
-    localSettingManager: LocalSettingManager = getKoin().get()
-) {
+fun NavigationRailComponent() {
     val tabNavController = LocalTabNavController.current
     val backStackEntryState by tabNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntryState?.destination?.route
-    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
 
     fun navigate(name: String) {
         if (name == currentRoute) return
@@ -197,7 +187,7 @@ fun NavigationRailComponent(
     }
 
     val navMainLabel = stringResource(R.string.nav_main)
-    val items = buildNavItems(localSetting.showAiEntry)
+    val items = buildNavItems()
     val itemColors = NavigationRailItemDefaults.colors(
         selectedIconColor = MaterialTheme.colorScheme.primary,
         selectedTextColor = MaterialTheme.colorScheme.onSurface,

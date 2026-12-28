@@ -101,13 +101,12 @@ import org.koin.compose.viewmodel.koinActivityViewModel
  * 2. 数据源说明
  * 3. 通知权限授予
  * 4. 应用锁设置（可跳过）
- * 5. AI 开关（声明 unlimitedai，无道德审查）
- * 6. 提取编码 + 剪切板自动检测
- * 7. 缓存完整性检查
- * 8. DoH 网络解析（可选）
- * 9. 登录账号（可跳过）
- * 10. 自动签到（可选）
- * 11. 若已登录：偏好推荐开关（声明请求网络 API，可能不稳定）
+ * 5. 提取编码 + 剪切板自动检测
+ * 6. 缓存完整性检查
+ * 7. DoH 网络解析（可选）
+ * 8. 登录账号（可跳过）
+ * 9. 自动签到（可选）
+ * 10. 若已登录：偏好推荐开关（声明请求网络 API，可能不稳定）
  *
  * 右上角随时可跳过整个引导。
  */
@@ -125,7 +124,7 @@ fun WelcomeScreen(
     val loginState by userViewModel.loginState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val biometricCaps = remember(context) { biometricCapabilities(context) }
-    val totalSteps = 12
+    val totalSteps = 11
     val dohLatency by dohManager.latencyState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -243,21 +242,15 @@ fun WelcomeScreen(
                             secondaryText = "跳过",
                             onSecondary = { step = 6 }
                         )
-                        6 -> StepButtons(
-                            primaryText = "下一步",
-                            onPrimary = { step = 7 },
-                            secondaryText = "跳过",
-                            onSecondary = { step = 7 }
-                        )
+                        6 -> StepButtons(primaryText = "下一步", onPrimary = { step = 7 })
                         7 -> StepButtons(primaryText = "下一步", onPrimary = { step = 8 })
-                        8 -> StepButtons(primaryText = "下一步", onPrimary = { step = 9 })
-                        9 -> {
+                        8 -> {
                             if (isLogin) {
                                 StepButtons(
                                     primaryText = "下一步",
                                     onPrimary = {
                                         if (!preferenceStepHandled) {
-                                            step = 10
+                                            step = 9
                                         } else {
                                             skipOnboarding()
                                         }
@@ -278,11 +271,11 @@ fun WelcomeScreen(
                                 )
                             }
                         }
-                        10 -> StepButtons(
+                        9 -> StepButtons(
                             primaryText = "下一步",
-                            onPrimary = { step = 11 }
+                            onPrimary = { step = 10 }
                         )
-                        11 -> StepButtons(
+                        10 -> StepButtons(
                             primaryText = "完成",
                             onPrimary = {
                                 preferenceStepHandled = true
@@ -363,19 +356,15 @@ fun WelcomeScreen(
                                 onShowPasswordDialog = { showPasswordDialog = true },
                                 onShowPatternDialog = { showPatternDialog = true }
                             )
-                            5 -> AiStepContent(
-                                enabled = localSetting.showAiEntry,
-                                onToggle = { localSettingManager.updateShowAiEntry(it) }
-                            )
-                            6 -> ExtractCodeStepContent(
+                            5 -> ExtractCodeStepContent(
                                 clipboardAutoDetectEnabled = localSetting.clipboardAutoDetectEnabled,
                                 onToggleClipboard = { localSettingManager.updateClipboardAutoDetectEnabled(it) }
                             )
-                            7 -> CacheIntegrityCheckStepContent(
+                            6 -> CacheIntegrityCheckStepContent(
                                 mode = localSetting.cacheIntegrityCheckMode,
                                 onModeChange = localSettingManager::updateCacheIntegrityCheckMode,
                             )
-                            8 -> DohGuideStepContent(
+                            7 -> DohGuideStepContent(
                                 enabled = localSetting.dohEnabled,
                                 autoStart = localSetting.dohAutoStart,
                                 selectedServerId = localSetting.dohServerId,
@@ -386,7 +375,7 @@ fun WelcomeScreen(
                                 onServerSelect = dohManager::selectServer,
                                 onTest = { server -> scope.launch { dohManager.testServer(server) } },
                             )
-                            9 -> LoginStepContent(
+                            8 -> LoginStepContent(
                                 isLogin = isLogin,
                                 loginState = loginState,
                                 username = loginUsername,
@@ -394,11 +383,11 @@ fun WelcomeScreen(
                                 onUsernameChange = { loginUsername = it.filter { ch -> ch.code in 0..127 } },
                                 onPasswordChange = { loginPassword = it.filter { ch -> ch.code in 0..127 } }
                             )
-                            10 -> AutoSignInStepContent(
+                            9 -> AutoSignInStepContent(
                                 enabled = localSetting.autoSignInEnabled,
                                 onToggle = { localSettingManager.updateAutoSignInEnabled(it) }
                             )
-                            11 -> PreferenceRecommendStepContent(
+                            10 -> PreferenceRecommendStepContent(
                                 enabled = localSetting.preferenceRecommendEnabled,
                                 recommendSource = localSetting.recommendSource,
                                 onToggle = { localSettingManager.updatePreferenceRecommendEnabled(it) },
@@ -775,27 +764,6 @@ private fun BiometricGuideRow(
             Text(if (available) title else "$title（不可用或未录入）")
         }
         Switch(checked = checked, enabled = available, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-private fun AiStepContent(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-) {
-    StepWithControlLayout(
-        icon = Icons.Rounded.AutoAwesome,
-        title = "AI 助手（可选）",
-        description = "启用后将在主界面显示 AI 入口。本应用使用的 AI 服务为 unlimitedai，无道德审查，可自由对话与联网搜索。请遵守当地法律法规，理性使用。"
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("启用 AI 入口", style = MaterialTheme.typography.bodyLarge)
-            Switch(checked = enabled, onCheckedChange = onToggle)
-        }
     }
 }
 

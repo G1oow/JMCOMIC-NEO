@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -34,10 +32,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.par9uet.jm.R
-import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.UserManager
 import com.par9uet.jm.ui.components.LoginRequiredPlaceholder
-import com.par9uet.jm.ui.screens.AiChatScreen
 import com.par9uet.jm.ui.screens.HomeScreen
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.screens.UserCollectComicScreen
@@ -53,7 +49,6 @@ import org.koin.compose.getKoin
 fun TabScreen(
     tabName: String,
     userManager: UserManager = getKoin().get(),
-    localSettingManager: LocalSettingManager = getKoin().get()
 ) {
     val tabNavController = rememberNavController()
     val homeBarsCollapse = remember { HomeBarsCollapseState() }
@@ -62,18 +57,9 @@ fun TabScreen(
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
-    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val density = LocalDensity.current
-    val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val statusBarInset = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val navigationBarInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    LaunchedEffect(localSetting.showAiEntry, currentRoute) {
-        if (!localSetting.showAiEntry && currentRoute == "ai") {
-            tabNavController.navigate("home") {
-                popUpTo("ai") { inclusive = true }
-            }
-        }
-    }
     val userTitle = stringResource(R.string.user_title)
     val loginRequiredMessage = stringResource(R.string.tab_login_required)
     val userHeader: @Composable () -> Unit = remember(statusBarInset, userTitle) {
@@ -91,8 +77,7 @@ fun TabScreen(
                 .background(pageBackground)
         ) {
             val useNavigationRail = maxWidth >= 700.dp
-            val hideBottomBar = currentRoute == "ai" && imeVisible
-            val showBottomBar = !useNavigationRail && !hideBottomBar
+            val showBottomBar = !useNavigationRail
             // 底栏收缩只在首页启用，其他 Tab 与宽屏侧栏保持完整形态
             val bottomBarCollapsed = currentRoute == "home" &&
                 !useNavigationRail &&
@@ -135,23 +120,6 @@ fun TabScreen(
                                     Box(modifier = Modifier.fillMaxSize().background(pageBackground)) {
                                         UserScreen()
                                     }
-                                }
-                            }
-                            composable("ai") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(pageBackground)
-                                        .statusBarsPadding()
-                                        .padding(
-                                            bottom = if (showBottomBar) {
-                                                AppBottomBarHeight + navigationBarInset
-                                            } else {
-                                                0.dp
-                                            }
-                                        )
-                                ) {
-                                    AiChatScreen()
                                 }
                             }
                             composable("collect") {

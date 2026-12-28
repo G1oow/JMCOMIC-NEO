@@ -4,18 +4,16 @@ import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.Strictness
 import com.par9uet.jm.repository.RemoteSettingRepository
-import com.par9uet.jm.repository.AiChatRepository
 import com.par9uet.jm.repository.impl.RemoteSettingRepositoryImpl
-import com.par9uet.jm.storage.AiChatStorage
 import com.par9uet.jm.storage.CookieStorage
 import com.par9uet.jm.storage.FastDomainStorage
 import com.par9uet.jm.storage.HistorySearchStorage
 import com.par9uet.jm.storage.LocalSettingStorage
-import com.par9uet.jm.storage.PersonaStorage
 import com.par9uet.jm.storage.ReadHistoryStorage
 import com.par9uet.jm.storage.SecureStorage
 import com.par9uet.jm.storage.UserStorage
 import com.par9uet.jm.storage.AppUpdateStorage
+import com.par9uet.jm.store.AiDataCleanupTask
 import com.par9uet.jm.store.AppUpdateDownloadManager
 import com.par9uet.jm.store.AppUpdateManager
 import com.par9uet.jm.store.DownloadToastAggregator
@@ -32,8 +30,6 @@ import com.par9uet.jm.network.RouteLatencyProber
 import okhttp3.Dns
 import com.par9uet.jm.task.AppInitTask
 import com.par9uet.jm.ui.viewModel.GlobalViewModel
-import com.par9uet.jm.ui.viewModel.AiChatViewModel
-import com.par9uet.jm.ui.viewModel.PersonaViewModel
 import com.par9uet.jm.ui.viewModel.RouteLatencyViewModel
 import com.par9uet.jm.utils.LauncherDisguiseApplier
 import com.par9uet.jm.utils.log
@@ -59,13 +55,10 @@ val appModule = module {
     single { LocalSettingStorage(get()) }
     single { HistorySearchStorage(get()) }
     single { ReadHistoryStorage(get()) }
-    single { AiChatStorage(get(), get()) }
-    single { PersonaStorage(get()) }
     single { AppUpdateStorage(get()) }
     single { LauncherDisguiseApplier(get()) }
 
     single { RemoteSettingRepositoryImpl(get(), get()) } bind RemoteSettingRepository::class
-    single { AiChatRepository(get(), get()) }
 
     single { UserManager(get(), get(), get(), get()) } bind AppInitTask::class
     single { RemoteSettingManager(get()) } bind AppInitTask::class
@@ -76,6 +69,7 @@ val appModule = module {
     single { AppUpdateSpeedTester(get()) }
     single { HistorySearchManager(get()) } bind AppInitTask::class
     single { ReadHistoryManager(get()) } bind AppInitTask::class
+    single { AiDataCleanupTask(get(), get()) } bind AppInitTask::class
     single { DownloadToastAggregator(get()) }
     single { ToastManager() }
     single { InitManager() }
@@ -85,7 +79,5 @@ val appModule = module {
     single<Gson> { GsonBuilder().setStrictness(Strictness.LENIENT).serializeNulls().create() }
 
     viewModel { GlobalViewModel(getAll(), get()) }
-    viewModel { AiChatViewModel(get(), get(), get(), get()) }
-    viewModel { PersonaViewModel(get()) }
     viewModel { RouteLatencyViewModel(get(), get(), get(), get()) }
 }
