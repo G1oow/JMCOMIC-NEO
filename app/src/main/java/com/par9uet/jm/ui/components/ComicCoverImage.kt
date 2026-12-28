@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -156,7 +157,10 @@ private fun ComicIdChipText(
         text = "JM$comicId",
         color = color,
         style = MaterialTheme.typography.labelSmall,
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
@@ -200,7 +204,7 @@ fun ComicCoverImage(
             // 编号胶囊放到封面下方，不再叠在封面上遮挡画面；短按复制、长按详情复用 ComicIdChip
             ComicIdChip(
                 comicId = comic.id,
-                modifier = Modifier.padding(top = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
         }
     }

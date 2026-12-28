@@ -568,7 +568,7 @@ private fun LocalCachedHeroCard(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (detailState.remoteCoverComicId > 0) {
-                    ComicIdChip(comicId = detailState.remoteCoverComicId)
+                    ComicIdChip(comicId = detailState.remoteCoverComicId, modifier = Modifier.fillMaxWidth())
                 }
             }
             Column(

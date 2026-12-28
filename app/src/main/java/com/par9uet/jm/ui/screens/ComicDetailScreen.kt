@@ -178,7 +178,7 @@ private fun ComicDetailSkeleton(
                             cornerRadius = 14.dp,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        ComicIdChipPlaceholder(comicId = comicId)
+                        ComicIdChipPlaceholder(comicId = comicId, modifier = Modifier.fillMaxWidth())
                     }
                 }
                 Box(
@@ -227,7 +227,7 @@ private fun ComicDetailSkeleton(
                             cornerRadius = 12.dp,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        ComicIdChipPlaceholder(comicId = comicId)
+                        ComicIdChipPlaceholder(comicId = comicId, modifier = Modifier.fillMaxWidth())
                     }
                     Column(
                         modifier = Modifier.weight(1f),
