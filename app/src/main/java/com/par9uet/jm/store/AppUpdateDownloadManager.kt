@@ -187,7 +187,7 @@ class AppUpdateDownloadManager(
     private suspend fun downloadFrom(url: String, request: AppUpdateDownloadRequest) {
         val httpRequest = Request.Builder()
             .url(url)
-            .header("User-Agent", "jmcomic-next-android")
+            .header("User-Agent", "jmcomic-neo-android")
             .build()
         client.newCall(httpRequest).execute().use { response ->
             if (!response.isSuccessful) {
