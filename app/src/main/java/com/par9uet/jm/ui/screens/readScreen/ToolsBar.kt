@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,7 +45,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.par9uet.jm.ui.components.ExpandableContent
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import kotlin.math.roundToInt
 
@@ -74,7 +74,7 @@ fun ToolsBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp)
             .widthIn(max = 560.dp),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
@@ -83,8 +83,8 @@ fun ToolsBar(
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -141,47 +141,82 @@ fun ToolsBar(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = { showBrightness = !showBrightness },
-                    ) {
-                        Icon(Icons.Rounded.Brightness6, contentDescription = null)
-                        Text("亮度 $brightnessPercent%", modifier = Modifier.padding(start = 6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // 亮度调节与展开态共用一行：展开时原位换成滑块，展开不再撑高卡片
+                AnimatedContent(
+                    targetState = showBrightness,
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = { motion.contentCrossfade() },
+                    label = "readerBrightnessRow",
+                ) { expanded ->
+                    if (!expanded) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = { showBrightness = true },
+                                modifier = Modifier.height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Brightness6,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    "亮度 $brightnessPercent%",
+                                    modifier = Modifier.padding(start = 6.dp),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                            Text(
+                                if (brightnessOverridden) "本次阅读亮度" else "跟随阅读设置",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            TextButton(
+                                onClick = { showBrightness = false },
+                                modifier = Modifier.height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    "亮度 $brightnessPercent%",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                            Slider(
+                                modifier = Modifier.weight(1f).height(32.dp),
+                                value = brightnessPercent.toFloat(),
+                                onValueChange = { onBrightnessChange(it.roundToInt()) },
+                                valueRange = 1f..100f,
+                            )
+                            TextButton(
+                                enabled = brightnessOverridden,
+                                onClick = onRestoreBrightness,
+                                modifier = Modifier.height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text("恢复设置", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
-                    Text(
-                        if (brightnessOverridden) "本次阅读亮度" else "跟随阅读设置",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 if (showResetZoom) {
-                    TextButton(onClick = onResetZoom) { Text("还原页面") }
-                }
-            }
-            // 亮度说明并入上方按钮行，展开后只留一行滑块，避免底部卡片被撑高
-            ExpandableContent(visible = showBrightness) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Slider(
-                        modifier = Modifier.weight(1f).height(40.dp),
-                        value = brightnessPercent.toFloat(),
-                        onValueChange = { onBrightnessChange(it.roundToInt()) },
-                        valueRange = 1f..100f,
-                    )
                     TextButton(
-                        enabled = brightnessOverridden,
-                        onClick = onRestoreBrightness,
-                        modifier = Modifier.height(40.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        onClick = onResetZoom,
+                        modifier = Modifier.height(36.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     ) {
-                        Text(
-                            "恢复设置",
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+                        Text("还原页面", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -217,7 +252,7 @@ private fun PageProgressBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(32.dp)
             .onSizeChanged { size = it }
             .pointerInput(pageCount, size) {
                 awaitEachGesture {
@@ -237,7 +272,7 @@ private fun PageProgressBar(
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val trackHeight = 8.dp.toPx()
-            val thumbRadius = 12.dp.toPx()
+            val thumbRadius = 10.dp.toPx()
             val centerY = size.height / 2f
             val radius = trackHeight / 2f
             val activeFraction = if (pageCount <= 1) {
