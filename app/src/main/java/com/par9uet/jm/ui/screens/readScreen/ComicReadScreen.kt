@@ -5,10 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -551,16 +552,32 @@ fun ComicReadScreen(
                     AnimatedVisibility(
                         visible = showBrightnessPanel,
                         enter = if (motion.enabled) {
-                            expandHorizontally(
-                                animationSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionEasing)
-                            ) + fadeIn(tween(durationMillis = motion.expandCollapseMs, easing = motionEasing))
+                            // 从侧栏一侧轻微滑出并以左缘为原点放大，不做宽度裁剪，
+                            // 亮度文字与滑块在途中不会被切掉
+                            val enterDuration = (motion.expandCollapseMs * 0.85f).roundToInt()
+                            fadeIn(tween(durationMillis = enterDuration / 2, easing = motionEasing)) +
+                                slideInHorizontally(
+                                    animationSpec = tween(durationMillis = enterDuration, easing = motionEasing)
+                                ) { width -> -(width / 8) } +
+                                scaleIn(
+                                    initialScale = 0.92f,
+                                    transformOrigin = TransformOrigin(0f, 0.5f),
+                                    animationSpec = tween(durationMillis = enterDuration, easing = motionEasing),
+                                )
                         } else {
                             EnterTransition.None
                         },
                         exit = if (motion.enabled) {
-                            shrinkHorizontally(
-                                animationSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionExitEasing)
-                            ) + fadeOut(tween(durationMillis = motion.expandCollapseMs, easing = motionExitEasing))
+                            // 收起走 exitMs：比展开更快，与工具栏整体收起节奏一致
+                            fadeOut(tween(durationMillis = motion.exitMs, easing = motionExitEasing)) +
+                                slideOutHorizontally(
+                                    animationSpec = tween(durationMillis = motion.exitMs, easing = motionExitEasing)
+                                ) { width -> -(width / 8) } +
+                                scaleOut(
+                                    targetScale = 0.92f,
+                                    transformOrigin = TransformOrigin(0f, 0.5f),
+                                    animationSpec = tween(durationMillis = motion.exitMs, easing = motionExitEasing),
+                                )
                         } else {
                             ExitTransition.None
                         },
