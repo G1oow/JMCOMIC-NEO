@@ -104,10 +104,11 @@ fun LoadingScreen(
         }
     }
 
-    // 使用 Bitmap 方式加载 mipmap adaptive-icon，避免 painterResource 对 mipmap XML 的不支持
+    // 只取 adaptive-icon 的前景层：mipmap/logo 自带深色底板，加载页需要背景透出页面底色，
+    // 因此直接用无底色的 logo_foreground 矢量；仍走 Bitmap 以兼容 adaptive-icon XML。
     val logoBitmap = remember {
         runCatching {
-            ContextCompat.getDrawable(context, R.mipmap.logo)?.toBitmap()
+            ContextCompat.getDrawable(context, R.drawable.logo_foreground)?.toBitmap()
         }.getOrNull()
     }
 
@@ -124,7 +125,7 @@ fun LoadingScreen(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.padding(horizontal = 32.dp)
             ) {
-                // 应用 Logo，圆形裁剪；使用 Bitmap 方式兼容 adaptive-icon XML
+                // 应用 Logo（无底色），圆形裁剪
                 logoBitmap?.let { bmp ->
                     Image(
                         bitmap = bmp.asImageBitmap(),

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+        Android 12+ 系统 SplashScreen：默认取 application 的 adaptive-icon，
+        会把 logo_background 的深色底板一起画成圆形底盘。
+        这里显式改用无底色的 logo_foreground，并让图标底色透明，
+        使启动画面只剩应用徽章本身。
+    -->
+    <style name="Theme.Jmmobile" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/launch_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+</resources>
