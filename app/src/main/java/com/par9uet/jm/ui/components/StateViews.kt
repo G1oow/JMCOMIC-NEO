@@ -53,19 +53,15 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
-        Box(
+        // 裸图标：去掉原来的大色块底，放大到 64dp 补偿视觉重量，颜色跟随主色
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
             modifier = Modifier
-                .size(108.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(44.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
+                .padding(bottom = 4.dp)
+                .size(64.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
