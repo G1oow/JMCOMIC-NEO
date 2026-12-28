@@ -339,9 +339,12 @@ fun HomeScreen(
             if (atTop) collapseState.expand()
         }
     }
+    // 最近一次切分类的方向，交给列表揭示动画做同方向的微位移
+    var tabSwitchDirection by remember { mutableStateOf(0) }
     val onTabClick: (index: Int) -> Unit = {
         val targetIndex = it.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
         if (targetIndex != selectedTabIndex) {
+            tabSwitchDirection = if (targetIndex > selectedTabIndex) 1 else -1
             selectedCategoryId = categories.getOrNull(targetIndex)?.id
         }
     }
@@ -438,6 +441,7 @@ fun HomeScreen(
                         .revealComicPage(
                             contentKey = selectedTabIndex to currentPageData?.id,
                             ready = visibleComics.isNotEmpty(),
+                            direction = tabSwitchDirection,
                         )
                         .nestedScroll(barsScrollConnection)
                         .pointerInput(selectedTabIndex, categories.map { it.id }) {

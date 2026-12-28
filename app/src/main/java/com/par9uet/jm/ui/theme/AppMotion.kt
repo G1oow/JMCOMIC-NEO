@@ -31,7 +31,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** M3 Emphasized Decelerate：用于页面进入与落位。 */
 internal val motionEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
@@ -48,6 +52,14 @@ data class AppMotionPolicy(
     val exitMs: Int,
     val pageTurnMs: Int = if (enabled) 180 else 0,
 ) {
+    /** 共享元素（封面 → 详情）：上限 350ms，不随进入时长无限放大。 */
+    val sharedElementMs: Int
+        get() = if (!enabled) 0 else (enterMs * 1.25f).roundToInt().coerceIn(180, 350)
+
+    /** 展开 / 收起（详情页区块、设置关联子项）：与页内切换同一时长基准。 */
+    val expandCollapseMs: Int
+        get() = if (!enabled) 0 else enterMs
+
     /**
      * M3 序贯切换时间拆分：前段（~35%）退出页完全淡出，后段（~65%）进入页再显现。
      * 两页在时间轴上严格错开，杜绝透明叠加导致的「上一页残影」。
@@ -153,6 +165,14 @@ data class AppMotionPolicy(
                     -(height / 3).coerceAtMost(16) * direction
                 })
     }
+
+    /** 页内内容切换（骨架 → 内容、内容 ↔ 空 / 错误状态）：交叉淡入，不做位移避免布局跳动。 */
+    fun contentCrossfade(): ContentTransform = if (!enabled) {
+        EnterTransition.None togetherWith ExitTransition.None
+    } else {
+        fadeIn(tween((enterMs * 0.75f).roundToInt().coerceAtLeast(60), easing = motionEasing)) togetherWith
+            fadeOut(tween((exitMs * 0.6f).roundToInt().coerceAtLeast(40), easing = motionExitEasing))
+    }
 }
 
 internal fun sharedAxisOffsetPx(width: Int, fraction: Int, maxPx: Int): Int =
@@ -193,7 +213,8 @@ fun rememberAppMotionPolicy(): AppMotionPolicy {
 }
 
 /**
- * 列表翻页/切换分类时的轻量淡入，不做位移以免出现「页面重新定位/抖动」观感。
+ * 列表翻页 / 切换分类时的轻量揭示：淡入，配合 [direction] 时带一点横向位移，
+ * 与横向滑动切分类的手势方向一致（+1 表示切到右侧分类，内容从右侧滑入）。
  *
  * 首次数据就绪（[hasRevealed] == false）时只记录已展示的 key 而不播动画，
  * 避免切回 Tab 或 Paging 重连时整张列表闪一下。
@@ -202,9 +223,12 @@ fun rememberAppMotionPolicy(): AppMotionPolicy {
 fun Modifier.revealComicPage(
     contentKey: Any?,
     ready: Boolean,
+    direction: Int = 0,
 ): Modifier {
     val motion = LocalAppMotion.current
+    val slideDistancePx = with(LocalDensity.current) { REVEAL_SLIDE_DISTANCE_DP.dp.toPx() }
     val alpha = remember { Animatable(1f) }
+    val slide = remember { Animatable(0f) }
     var hasRevealed by remember { mutableStateOf(false) }
     var shownKey by remember { mutableStateOf<Any?>(null) }
     LaunchedEffect(contentKey, ready, motion.enabled) {
@@ -215,22 +239,42 @@ fun Modifier.revealComicPage(
                     shownKey = contentKey
                 }
                 alpha.snapTo(1f)
+                slide.snapTo(0f)
             }
             !ready -> Unit
             !hasRevealed -> {
                 hasRevealed = true
                 shownKey = contentKey
                 alpha.snapTo(1f)
+                slide.snapTo(0f)
             }
             shownKey == contentKey -> Unit
             else -> {
                 shownKey = contentKey
                 alpha.snapTo(0.35f)
-                alpha.animateTo(1f, tween(motion.exitMs, easing = motionEasing))
+                // 方向只在内容真正切换时读取一次，避免动画途中方向变化造成抖动
+                slide.snapTo(contentSlideOffsetPx(direction, slideDistancePx, progress = 0f))
+                coroutineScope {
+                    launch { alpha.animateTo(1f, tween(motion.exitMs, easing = motionEasing)) }
+                    launch { slide.animateTo(0f, tween(motion.exitMs, easing = motionEasing)) }
+                }
             }
         }
     }
     return graphicsLayer {
         this.alpha = if (motion.enabled) alpha.value else 1f
+        translationX = if (motion.enabled) slide.value else 0f
     }
 }
+
+/**
+ * 内容切换时的方向位移像素：direction 为 +1（切到右侧分类）或 -1（切回左侧），
+ * progress 从 0（刚换入）走到 1（落位）。
+ */
+internal fun contentSlideOffsetPx(direction: Int, distancePx: Float, progress: Float): Float {
+    if (direction == 0) return 0f
+    val remaining = 1f - progress.coerceIn(0f, 1f)
+    return direction * distancePx * remaining
+}
+
+private const val REVEAL_SLIDE_DISTANCE_DP = 16
