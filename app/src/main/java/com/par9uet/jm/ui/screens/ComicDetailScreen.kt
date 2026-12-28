@@ -1,5 +1,7 @@
 package com.par9uet.jm.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -142,6 +144,8 @@ private fun ComicStatItem(
 }
 
 private val DETAIL_TABLET_BREAKPOINT = 600.dp
+private val CHAPTER_GRID_SPACING = 8.dp
+private val CHAPTER_TILE_MIN_WIDTH = 68.dp
 
 @Composable
 private fun ComicDetailSkeleton(
@@ -584,14 +588,6 @@ private fun ComicChapterDirectoryCard(
             comic.comicChapterList.take(6)
         }
     }
-
-    val visibleChapters: List<Pair<ComicChapter, Int>> = if (chaptersExpanded) {
-        comic.comicChapterList.mapIndexed { index, chapter -> chapter to index }
-    } else {
-        previewChapters.map { chapter ->
-            chapter to comic.comicChapterList.indexOfFirst { it.id == chapter.id }
-        }
-    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -637,28 +633,57 @@ private fun ComicChapterDirectoryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    maxItemsInEachRow = if (chaptersExpanded) 4 else 2,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    visibleChapters.forEach { (chapter, index) ->
-                        val isLastRead = comicReadingMemoryEnabled && chapter.id == lastReadChapterId
-                        val isRead = chapter.id in readChapterIds
-                        ChapterTile(
-                            modifier = Modifier.weight(1f),
-                            text = chapter.name.ifBlank { "第 ${index + 1} 话" },
-                            read = isRead,
-                            current = isLastRead,
-                            onClick = { onRead(chapter.id) },
-                        )
+                val motion = LocalAppMotion.current
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columns = ((maxWidth + CHAPTER_GRID_SPACING) / (CHAPTER_TILE_MIN_WIDTH + CHAPTER_GRID_SPACING))
+                        .toInt()
+                        .coerceAtLeast(1)
+                    AnimatedContent(
+                        targetState = chaptersExpanded,
+                        transitionSpec = {
+                            motion.contentCrossfade().using(
+                                if (motion.enabled) {
+                                    SizeTransform(clip = true) { _, _ ->
+                                        tween(durationMillis = motion.expandCollapseMs, easing = motionEasing)
+                                    }
+                                } else {
+                                    null
+                                }
+                            )
+                        },
+                        label = "chapterDirectory",
+                    ) { expanded ->
+                        val displayChapters: List<Pair<ComicChapter, Int>> = if (expanded) {
+                            comic.comicChapterList.mapIndexed { index, chapter -> chapter to index }
+                        } else {
+                            previewChapters.map { chapter ->
+                                chapter to comic.comicChapterList.indexOfFirst { it.id == chapter.id }
+                            }
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            maxItemsInEachRow = columns,
+                            horizontalArrangement = Arrangement.spacedBy(CHAPTER_GRID_SPACING),
+                            verticalArrangement = Arrangement.spacedBy(CHAPTER_GRID_SPACING),
+                        ) {
+                            displayChapters.forEach { (chapter, index) ->
+                                val isLastRead = comicReadingMemoryEnabled && chapter.id == lastReadChapterId
+                                val isRead = chapter.id in readChapterIds
+                                ChapterTile(
+                                    modifier = Modifier.weight(1f),
+                                    text = chapter.name.ifBlank { "第 ${index + 1} 话" },
+                                    read = isRead,
+                                    current = isLastRead,
+                                    onClick = { onRead(chapter.id) },
+                                )
+                            }
+                            ChapterTile(
+                                modifier = Modifier.weight(1f),
+                                text = if (expanded) "收起" else "全部 ${comic.comicChapterList.size} 话",
+                                onClick = onToggleChaptersExpanded,
+                            )
+                        }
                     }
-                    ChapterTile(
-                        modifier = Modifier.weight(1f),
-                        text = if (chaptersExpanded) "收起" else "全部 ${comic.comicChapterList.size} 话",
-                        onClick = onToggleChaptersExpanded,
-                    )
                 }
             }
         }
