@@ -216,6 +216,7 @@ VERSION_NAME=1.2.6
 - APK 输出名自动带上版本与短 hash：`jm-mobile_v{versionName}_{gitHash}.apk`；应用内更新按 `jm-mobile_v{versionName}` 前缀挑选下载资产，改命名规则要同步改 `selectApkAsset`。
 - 只有可见变化才升号：纯 CI、文档改动不升 `VERSION_CODE`。
 - 面向用户的变更同步更新 `CHANGELOG.md`（若存在）：平时累积在 `# 未发布` 下，发版时改成 `# vX.Y.Z`，CI 会把该段落写进 Release 说明。
+- **发版前必须加载 `release-notes` skill**：准备 `# vX.Y.Z` 段落（含破坏性变更、迁移与兼容影响）时，先加载并按 `release-notes` skill 的分组与措辞整理，正式版与 beta 预发布都适用；不要凭记忆直接拼条目。
 - Release 必须是非草稿、非预发布并标记为 latest，否则 `releases/latest` 取不到，应用内检查更新会一直认为已是最新。预发布版本（标签里带 `-`，如 `v2.0.0-beta.1`）例外：CI 以 `--prerelease --latest=false` 发布，`releases/latest` 仍指向最近正式版，普通用户不会收到 beta 提示，只能到 Releases 页手动下载。
 - 已发布的 Release 和标签不要删除或改名：用户端的更新检查与下载链接都指向它们。
 
@@ -269,5 +270,6 @@ VERSION_NAME=1.2.6
 - [ ] `git status` 无密钥、APK、构建产物、临时文件
 - [ ] 提交信息符合第 7 节；改动都在 `dev` 上提交，未新建临时分支，`main` 仅通过 `dev` → `main` 的 PR 合入
 - [ ] 发版时 `version.properties` 的 `VERSION_CODE` / `VERSION_NAME` 已递增，Release 标签为 `v{VERSION_NAME}`
+- [ ] 发版已加载 `release-notes` skill，并据此整理 `CHANGELOG.md` 的 `# vX.Y.Z` 段落
 - [ ] `CHANGELOG.md`（若存在）与 `README` 在需要时已更新（面向用户的变更写 CHANGELOG）
 - [ ] 无法验证的部分（真机观感、特定设备行为）在交付说明中明确写出
