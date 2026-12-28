@@ -29,6 +29,7 @@ import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.theme.ExtendedTheme
 import com.par9uet.jm.ui.theme.tabular
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
+import com.par9uet.jm.utils.formatWanCount
 import org.koin.compose.viewmodel.koinActivityViewModel
 
 @Composable
@@ -91,12 +92,15 @@ fun RankRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = "阅读 ${comic.readCount}",
-                style = MaterialTheme.typography.labelSmall.tabular,
-                color = ExtendedTheme.colors.textTertiary,
-                maxLines = 1,
-            )
+            // 榜单列表接口不返回阅读数，缺计数时不渲染该项，避免显示「阅读 0」
+            if (comic.readCount > 0) {
+                Text(
+                    text = "阅读 ${formatWanCount(comic.readCount)}",
+                    style = MaterialTheme.typography.labelSmall.tabular,
+                    color = ExtendedTheme.colors.textTertiary,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

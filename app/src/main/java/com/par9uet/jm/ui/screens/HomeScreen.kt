@@ -972,6 +972,12 @@ private fun FeaturedHeroCard(
         )
     }
     val authorText = comic.authorList.joinToString(", ").ifBlank { "未知作者" }
+    // 首页列表接口不返回阅读数，缺计数时只显示作者，避免渲染「阅读 0」
+    val metaText = if (comic.readCount > 0) {
+        "$authorText · 阅读 ${formatWanCount(comic.readCount)}"
+    } else {
+        authorText
+    }
     val positionText = if (pageCount > 1) "第 ${pageIndex + 1}/$pageCount 张" else null
     val descriptionText = if (positionText != null) {
         "本周精选：${comic.name}，$positionText"
@@ -1038,7 +1044,7 @@ private fun FeaturedHeroCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "$authorText · 阅读 ${formatWanCount(comic.readCount)}",
+                text = metaText,
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.82f),
                 maxLines = 1,
