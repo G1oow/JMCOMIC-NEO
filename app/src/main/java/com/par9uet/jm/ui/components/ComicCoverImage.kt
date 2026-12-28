@@ -245,7 +245,7 @@ fun FallbackAsyncImage(
             imageLoader = imageLoader,
             contentDescription = contentDescription,
             contentScale = contentScale,
-            onSuccess = { loadedDrawable = it.result.drawable },
+            onSuccess = { if (copyOnLongPress) loadedDrawable = it.result.drawable },
             onError = {
                 if (coverIndex < coverUrls.lastIndex) {
                     coverIndex += 1
