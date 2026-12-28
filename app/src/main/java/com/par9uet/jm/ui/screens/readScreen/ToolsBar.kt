@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.screens.readScreen
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -42,6 +43,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.par9uet.jm.ui.components.ExpandableContent
+import com.par9uet.jm.ui.theme.LocalAppMotion
 import kotlin.math.roundToInt
 
 @Composable
@@ -62,11 +65,9 @@ fun ToolsBar(
     onRestoreBrightness: () -> Unit = {},
 ) {
     var showBrightness by rememberSaveable { mutableStateOf(false) }
+    val motion = LocalAppMotion.current
     val lastIndex = (pageCount - 1).coerceAtLeast(0)
     val safeIndex = currentIndex.coerceIn(0, lastIndex)
-    val currentPage = if (pageCount <= 0) 0 else safeIndex + 1
-    val progress = if (pageCount <= 0) 0f else currentPage.toFloat() / pageCount
-    val progressText = if (pageCount <= 0) "0%" else "${(progress * 100).roundToInt()}%"
 
     Card(
         modifier = modifier
@@ -98,21 +99,36 @@ fun ToolsBar(
                         contentDescription = "上一章"
                     )
                 }
-                Text(
-                    text = "$currentPage / $pageCount",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                AnimatedContent(
+                    targetState = safeIndex,
+                    transitionSpec = { motion.pageLabelTransform(forward = targetState >= initialState) },
+                    label = "readerPageLabel",
+                ) { index ->
+                    val page = if (pageCount <= 0) 0 else index + 1
+                    Text(
+                        text = "$page / $pageCount",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = progressText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    AnimatedContent(
+                        targetState = safeIndex,
+                        transitionSpec = { motion.pageLabelTransform(forward = targetState >= initialState) },
+                        label = "readerProgressLabel",
+                    ) { index ->
+                        val page = if (pageCount <= 0) 0 else index + 1
+                        val percent = if (pageCount <= 0) 0 else ((page * 100f) / pageCount).roundToInt()
+                        Text(
+                            text = "$percent%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     FilledTonalIconButton(
                         enabled = nextChapterEnabled,
                         onClick = onNextChapter
@@ -135,7 +151,7 @@ fun ToolsBar(
                     TextButton(onClick = onResetZoom) { Text("还原页面") }
                 }
             }
-            if (showBrightness) {
+            ExpandableContent(visible = showBrightness) {
                 Slider(
                     value = brightnessPercent.toFloat(),
                     onValueChange = { onBrightnessChange(it.roundToInt()) },
