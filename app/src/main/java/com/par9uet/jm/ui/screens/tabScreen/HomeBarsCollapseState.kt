@@ -38,6 +38,9 @@ class HomeBarsCollapseState {
             else -> false
         }
     }
+    /** Compose onPostScroll 的 consumed.y 在手指下滑（往回滚）时为正，这里换算成「向下浏览为正」。 */
+    fun onNestedPostScroll(consumedY: Float, thresholdPx: Float): Boolean =
+        onScrollDelta(-consumedY, thresholdPx)
 
     /** 按当前滚动位置直接设定形态（切回首页或重建时同步）。 */
     fun syncFromScrollPosition(scrolledBeyondThreshold: Boolean) {

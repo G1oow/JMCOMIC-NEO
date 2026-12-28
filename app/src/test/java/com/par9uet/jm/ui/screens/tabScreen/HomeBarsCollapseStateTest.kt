@@ -66,4 +66,15 @@ class HomeBarsCollapseStateTest {
         state.expand()
         assertFalse(state.collapsed)
     }
+
+    @Test
+    fun nestedPostScrollCollapsesOnForwardScrollAndExpandsOnBackwardScroll() {
+        val state = HomeBarsCollapseState()
+        // Compose onPostScroll：手指上滑向下浏览时 consumed.y 为负
+        assertTrue(state.onNestedPostScroll(-threshold, threshold))
+        assertTrue(state.collapsed)
+        // 手指下滑往回滚时 consumed.y 为正
+        assertTrue(state.onNestedPostScroll(threshold, threshold))
+        assertFalse(state.collapsed)
+    }
 }

@@ -353,8 +353,9 @@ private fun HomeContent(
                 source: NestedScrollSource,
             ): Offset {
                 // 只统计列表真正消费掉的纵向位移；横向切分类手势与下拉刷新都不会进到这里
+                // Compose onPostScroll 的 consumed.y 在手指下滑（往回滚）时为正，交给状态类统一换算
                 if (consumed.y != 0f) {
-                    homeBarsCollapse?.onScrollDelta(consumed.y, collapseThresholdPx)
+                    homeBarsCollapse?.onNestedPostScroll(consumed.y, collapseThresholdPx)
                 }
                 return Offset.Zero
             }
