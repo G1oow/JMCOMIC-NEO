@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
-import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -27,13 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -60,12 +56,7 @@ fun ToolsBar(
     onNextChapter: () -> Unit,
     onPageSelected: (index: Int) -> Unit,
     onResetZoom: () -> Unit = {},
-    brightnessPercent: Int = 100,
-    brightnessOverridden: Boolean = false,
-    onBrightnessChange: (Int) -> Unit = {},
-    onRestoreBrightness: () -> Unit = {},
 ) {
-    var showBrightness by rememberSaveable { mutableStateOf(false) }
     val motion = LocalAppMotion.current
     val lastIndex = (pageCount - 1).coerceAtLeast(0)
     val safeIndex = currentIndex.coerceIn(0, lastIndex)
@@ -141,76 +132,12 @@ fun ToolsBar(
                     }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // 亮度调节与展开态共用一行：展开时原位换成滑块，展开不再撑高卡片
-                AnimatedContent(
-                    targetState = showBrightness,
-                    modifier = Modifier.weight(1f),
-                    transitionSpec = { motion.contentCrossfade() },
-                    label = "readerBrightnessRow",
-                ) { expanded ->
-                    if (!expanded) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                onClick = { showBrightness = true },
-                                modifier = Modifier.height(36.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Brightness6,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    "亮度 $brightnessPercent%",
-                                    modifier = Modifier.padding(start = 6.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            }
-                            Text(
-                                if (brightnessOverridden) "本次阅读亮度" else "跟随阅读设置",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            TextButton(
-                                onClick = { showBrightness = false },
-                                modifier = Modifier.height(36.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            ) {
-                                Text(
-                                    "亮度 $brightnessPercent%",
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            }
-                            Slider(
-                                modifier = Modifier.weight(1f).height(32.dp),
-                                value = brightnessPercent.toFloat(),
-                                onValueChange = { onBrightnessChange(it.roundToInt()) },
-                                valueRange = 1f..100f,
-                            )
-                            TextButton(
-                                enabled = brightnessOverridden,
-                                onClick = onRestoreBrightness,
-                                modifier = Modifier.height(36.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            ) {
-                                Text("恢复设置", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
-                if (showResetZoom) {
+            if (showResetZoom) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
                     TextButton(
                         onClick = onResetZoom,
                         modifier = Modifier.height(36.dp),

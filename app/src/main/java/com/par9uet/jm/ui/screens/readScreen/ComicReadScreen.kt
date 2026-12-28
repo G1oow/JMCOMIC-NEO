@@ -5,22 +5,27 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -37,6 +42,7 @@ import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -45,6 +51,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +73,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +100,7 @@ import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.motionExitEasing
 import com.par9uet.jm.ui.viewModel.ComicReadViewModel
 import com.par9uet.jm.utils.VolumeKeyPageTurnDispatcher
+import kotlin.math.roundToInt
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.getKoin
 
@@ -115,6 +124,7 @@ fun ComicReadScreen(
     var currentIndexState by comicReadViewModel.currentIndexState
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     var brightnessOverride by rememberSaveable { mutableIntStateOf(0) }
+    var showBrightnessPanel by rememberSaveable { mutableStateOf(false) }
     val systemDark = isSystemInDarkTheme()
     val brightnessPercent = readerBrightnessPercent(
         localSetting.readerBrightnessEnabled, systemDark,
@@ -371,6 +381,7 @@ fun ComicReadScreen(
             controller?.show(WindowInsetsCompat.Type.statusBars())
         } else {
             controller?.hide(WindowInsetsCompat.Type.statusBars())
+            showBrightnessPanel = false
         }
     }
     DisposableEffect(Unit) {
@@ -489,49 +500,79 @@ fun ComicReadScreen(
                     ExitTransition.None
                 }
             ) {
-                ReadSideBar(
-                    comic = comic,
-                    localOnly = localOnly,
-                    chapterEnabled = readableChapters.isNotEmpty(),
-                    autoPageTurnRunning = autoPageTurnRunning,
-                    autoPageTurnProgress = { autoPageTurnProgress },
-                    onToggleAutoPageTurn = { toggleAutoPageTurn() },
-                    onAutoPageTurnInterval = {
-                        showAutoPageTurnIntervalDialog = true
-                    },
-                    onToggleCollect = {
-                        if (!isLogin) {
-                            mainNavController.navigate("login")
-                        } else {
-                            comic?.let { currentComic ->
-                                if (currentComic.isCollect) {
-                                    comicReadViewModel.unCollect(currentComic.id)
-                                } else {
-                                    comicReadViewModel.collect(currentComic.id)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ReadSideBar(
+                        comic = comic,
+                        localOnly = localOnly,
+                        chapterEnabled = readableChapters.isNotEmpty(),
+                        autoPageTurnRunning = autoPageTurnRunning,
+                        autoPageTurnProgress = { autoPageTurnProgress },
+                        onToggleAutoPageTurn = { toggleAutoPageTurn() },
+                        onAutoPageTurnInterval = {
+                            showAutoPageTurnIntervalDialog = true
+                        },
+                        onToggleCollect = {
+                            if (!isLogin) {
+                                mainNavController.navigate("login")
+                            } else {
+                                comic?.let { currentComic ->
+                                    if (currentComic.isCollect) {
+                                        comicReadViewModel.unCollect(currentComic.id)
+                                    } else {
+                                        comicReadViewModel.collect(currentComic.id)
+                                    }
                                 }
                             }
-                        }
-                    },
-                    onCache = {
-                        comic?.let { currentComic ->
-                            if (currentComic.comicChapterList.isEmpty()) {
-                                downloadManager.downloadComic(currentComic)
-                            } else {
-                                selectedCacheChapterIds =
-                                    currentComic.comicChapterList.map { it.id }.toSet()
-                                activeDialog = ReadPanelDialog.Cache
+                        },
+                        onCache = {
+                            comic?.let { currentComic ->
+                                if (currentComic.comicChapterList.isEmpty()) {
+                                    downloadManager.downloadComic(currentComic)
+                                } else {
+                                    selectedCacheChapterIds =
+                                        currentComic.comicChapterList.map { it.id }.toSet()
+                                    activeDialog = ReadPanelDialog.Cache
+                                }
                             }
-                        }
-                    },
-                    onComment = {
-                        mainNavController.navigate("comment/$comicId")
-                    },
-                    onChapterJump = {
-                        if (readableChapters.isNotEmpty()) {
-                            activeDialog = ReadPanelDialog.Chapter
-                        }
-                    },
-                )
+                        },
+                        onComment = {
+                            mainNavController.navigate("comment/$comicId")
+                        },
+                        onBrightness = { showBrightnessPanel = !showBrightnessPanel },
+                        onChapterJump = {
+                            if (readableChapters.isNotEmpty()) {
+                                activeDialog = ReadPanelDialog.Chapter
+                            }
+                        },
+                    )
+                    AnimatedVisibility(
+                        visible = showBrightnessPanel,
+                        enter = if (motion.enabled) {
+                            expandHorizontally(
+                                animationSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionEasing)
+                            ) + fadeIn(tween(durationMillis = motion.expandCollapseMs, easing = motionEasing))
+                        } else {
+                            EnterTransition.None
+                        },
+                        exit = if (motion.enabled) {
+                            shrinkHorizontally(
+                                animationSpec = tween(durationMillis = motion.expandCollapseMs, easing = motionExitEasing)
+                            ) + fadeOut(tween(durationMillis = motion.expandCollapseMs, easing = motionExitEasing))
+                        } else {
+                            ExitTransition.None
+                        },
+                    ) {
+                        ReaderBrightnessPanel(
+                            brightnessPercent = brightnessPercent,
+                            brightnessOverridden = brightnessOverride > 0,
+                            onBrightnessChange = { brightnessOverride = it.coerceIn(1, 100) },
+                            onRestoreBrightness = { brightnessOverride = 0 },
+                        )
+                    }
+                }
             }
             AnimatedVisibility(
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -563,10 +604,6 @@ fun ComicReadScreen(
                     onNextChapter = { navigateToChapter(nextChapter) },
                     onPageSelected = { jumpToIndex(it) },
                     onResetZoom = { zoomState.reset() },
-                    brightnessPercent = brightnessPercent,
-                    brightnessOverridden = brightnessOverride > 0,
-                    onBrightnessChange = { brightnessOverride = it.coerceIn(1, 100) },
-                    onRestoreBrightness = { brightnessOverride = 0 },
                 )
             }
             AnimatedVisibility(
@@ -781,6 +818,7 @@ private fun ReadSideBar(
     onToggleCollect: () -> Unit,
     onCache: () -> Unit,
     onComment: () -> Unit,
+    onBrightness: () -> Unit,
     onChapterJump: () -> Unit,
 ) {
     Surface(
@@ -817,6 +855,11 @@ private fun ReadSideBar(
                     onClick = onComment
                 )
             }
+            ReadSideBarAction(
+                icon = Icons.Rounded.Brightness6,
+                label = "亮度",
+                onClick = onBrightness
+            )
             ReadAutoPageTurnAction(
                 running = autoPageTurnRunning,
                 progress = autoPageTurnProgress,
@@ -828,6 +871,65 @@ private fun ReadSideBar(
                 label = "章节",
                 enabled = chapterEnabled,
                 onClick = onChapterJump
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReaderBrightnessPanel(
+    brightnessPercent: Int,
+    brightnessOverridden: Boolean,
+    onBrightnessChange: (Int) -> Unit,
+    onRestoreBrightness: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .width(196.dp)
+            // 面板内点击不再穿透到阅读区，避免误触翻页或收起工具栏
+            .pointerInput(Unit) { detectTapGestures { } },
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        tonalElevation = 10.dp,
+        shadowElevation = 10.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Text(
+                        text = "亮度 $brightnessPercent%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (brightnessOverridden) "本次阅读亮度" else "跟随阅读设置",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(
+                    enabled = brightnessOverridden,
+                    onClick = onRestoreBrightness,
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text("恢复", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Slider(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp),
+                value = brightnessPercent.toFloat(),
+                onValueChange = { onBrightnessChange(it.roundToInt()) },
+                valueRange = 1f..100f,
             )
         }
     }
