@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -141,29 +142,47 @@ fun ToolsBar(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = { showBrightness = !showBrightness },
-                ) {
-                    Icon(Icons.Rounded.Brightness6, contentDescription = null)
-                    Text("亮度 $brightnessPercent%", modifier = Modifier.padding(start = 6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = { showBrightness = !showBrightness },
+                    ) {
+                        Icon(Icons.Rounded.Brightness6, contentDescription = null)
+                        Text("亮度 $brightnessPercent%", modifier = Modifier.padding(start = 6.dp))
+                    }
+                    Text(
+                        if (brightnessOverridden) "本次阅读亮度" else "跟随阅读设置",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (showResetZoom) {
                     TextButton(onClick = onResetZoom) { Text("还原页面") }
                 }
             }
+            // 亮度说明并入上方按钮行，展开后只留一行滑块，避免底部卡片被撑高
             ExpandableContent(visible = showBrightness) {
-                Slider(
-                    value = brightnessPercent.toFloat(),
-                    onValueChange = { onBrightnessChange(it.roundToInt()) },
-                    valueRange = 1f..100f,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (brightnessOverridden) "本次阅读亮度" else "跟随阅读设置",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Slider(
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        value = brightnessPercent.toFloat(),
+                        onValueChange = { onBrightnessChange(it.roundToInt()) },
+                        valueRange = 1f..100f,
                     )
-                    TextButton(enabled = brightnessOverridden, onClick = onRestoreBrightness) { Text("恢复设置") }
+                    TextButton(
+                        enabled = brightnessOverridden,
+                        onClick = onRestoreBrightness,
+                        modifier = Modifier.height(40.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            "恢复设置",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
             }
             PageProgressBar(
