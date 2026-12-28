@@ -32,7 +32,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 | [G1oow/jmcomic-next](https://github.com/G1oow/jmcomic-next) | **本仓库的直接上游**：内置 API、内容过滤、自动更新与大量体验改进（v1.3.0） |
 | [JUKOMU/JMComic-Api-Java](https://github.com/JUKOMU/JMComic-Api-Java) | 内置数据源库（当前 v2.0.0） |
 
-感谢上述项目的作者与所有贡献者。NEO 沿用上游的 `applicationId`、数据分层、本地数据结构与阅读器实现，上游的成果是这一切的基础。
+感谢上述项目的作者与所有贡献者。NEO 沿用上游的数据分层、本地数据结构与阅读器实现，上游的成果是这一切的基础。
 
 ## NEO 的新变化
 
@@ -195,7 +195,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 
 - Windows 下使用 `gradlew.bat`；依赖源默认走阿里云镜像，CI 通过 init script 切回官方仓库。
 - Release 签名读取 `secrets.properties` 或同名环境变量（`JM_RELEASE_STORE_FILE`、`JM_RELEASE_STORE_PASSWORD`、`JM_RELEASE_KEY_ALIAS`，可选 `JM_RELEASE_KEY_PASSWORD`）；`JM_REQUIRE_RELEASE_SIGNING=true` 时缺少配置直接构建失败。未配置时回退 debug 签名，产物不可用于分发。
-- `coexist` 构建类型使用 `jmcomicoi.net.coexist` 包名，可与正式版共存安装。
+- `coexist` 构建类型使用 `io.github.g1oow.jmcomicneo.coexist` 包名，可与正式版共存安装。
 - 更多开发约定见 [AGENTS.md](AGENTS.md)。
 
 ## 下载与发布
