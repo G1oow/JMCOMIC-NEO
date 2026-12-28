@@ -128,6 +128,7 @@ private fun ComicStatItem(
     ) {
         Text(
             text = value,
+            modifier = Modifier.widthIn(min = STAT_VALUE_MIN_WIDTH),
             style = MaterialTheme.typography.titleMedium.tabular,
             fontWeight = FontWeight.W700,
             color = MaterialTheme.colorScheme.onSurface,
@@ -141,6 +142,9 @@ private fun ComicStatItem(
         )
     }
 }
+
+// 统计值在 999→1K、999K→1M 这类进位时会变长，给值文本一个下限宽度避免右侧两项被挤着位移
+private val STAT_VALUE_MIN_WIDTH = 48.dp
 
 private val DETAIL_TABLET_BREAKPOINT = 600.dp
 private val CHAPTER_GRID_SPACING = 8.dp
