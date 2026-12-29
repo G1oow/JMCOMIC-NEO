@@ -7,21 +7,39 @@ import org.junit.Test
 
 class TelegramBackMotionTest {
     @Test
-    fun previewScaleTracksProgressLinearly() {
+    fun dragEaseAmplifiesSmallProgress() {
+        assertEquals(0f, telegramDragEase(0f), 1e-4f)
+        assertEquals(1f, telegramDragEase(1f), 1e-4f)
+        assertEquals(0.5f, telegramDragEase(0.25f), 1e-4f)
+        assertEquals(1f, telegramDragEase(1.7f), 1e-4f)
+        // 小进度响应快，但不提前饱和
+        assertTrue(telegramDragEase(0.1f) > 0.3f)
+    }
+
+    @Test
+    fun previewScaleRespondsEarlyAndEndsAtNinetyPercent() {
         assertEquals(1f, telegramPreviewScale(0f), 1e-4f)
-        assertEquals(0.95f, telegramPreviewScale(0.5f), 1e-4f)
+        assertEquals(0.95f, telegramPreviewScale(0.25f), 1e-4f)
         assertEquals(0.9f, telegramPreviewScale(1f), 1e-4f)
         assertEquals(0.9f, telegramPreviewScale(1.4f), 1e-4f)
         assertTrue(telegramPreviewScale(0.25f) > telegramPreviewScale(0.75f))
     }
 
     @Test
-    fun previewTranslationFollowsProgressAndCapsAtScreenWidth() {
+    fun fallbackTranslationFollowsEasedProgressAndCapsAtScreenWidth() {
         assertEquals(0f, telegramPreviewTranslationX(0f, widthPx = 1080f, travelPx = 735f), 1e-3f)
-        assertEquals(367.5f, telegramPreviewTranslationX(0.5f, widthPx = 1080f, travelPx = 735f), 1e-3f)
+        assertEquals(
+            0.5f * 735f,
+            telegramPreviewTranslationX(0.25f, widthPx = 1080f, travelPx = 735f),
+            1e-3f,
+        )
         assertEquals(735f, telegramPreviewTranslationX(1f, widthPx = 1080f, travelPx = 735f), 1e-3f)
         // 位移上限不超过屏宽
-        assertEquals(200f, telegramPreviewTranslationX(0.5f, widthPx = 400f, travelPx = 800f), 1e-3f)
+        assertEquals(
+            200f,
+            telegramPreviewTranslationX(0.25f, widthPx = 400f, travelPx = 800f),
+            1e-3f,
+        )
         assertEquals(0f, telegramPreviewTranslationX(0.5f, widthPx = 0f, travelPx = 100f), 1e-3f)
     }
 
@@ -39,19 +57,16 @@ class TelegramBackMotionTest {
     }
 
     @Test
-    fun commitTranslationSlidesCardOffFromPreviewOffset() {
+    fun commitTranslationSlidesCardOffFromCurrentOffset() {
         val width = 1080f
-        val travel = 735f
-        assertEquals(
-            telegramPreviewTranslationX(0.4f, width, travel),
-            telegramCommitTranslationX(0.4f, 0f, width, travel),
-            1e-3f,
-        )
-        assertEquals(width, telegramCommitTranslationX(0.4f, 1f, width, travel), 1e-3f)
+        assertEquals(300f, telegramCommitTranslationX(300f, 0f, width), 1e-3f)
+        assertEquals(width, telegramCommitTranslationX(300f, 1f, width), 1e-3f)
         assertTrue(
-            telegramCommitTranslationX(0.4f, 0.25f, width, travel) <
-                telegramCommitTranslationX(0.4f, 0.75f, width, travel),
+            telegramCommitTranslationX(300f, 0.25f, width) <
+                telegramCommitTranslationX(300f, 0.75f, width),
         )
+        // 起点超过屏宽会被夹回屏宽
+        assertEquals(width, telegramCommitTranslationX(width * 2f, 0f, width), 1e-3f)
     }
 
     @Test

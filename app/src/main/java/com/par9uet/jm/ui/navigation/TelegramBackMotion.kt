@@ -2,13 +2,14 @@ package com.par9uet.jm.ui.navigation
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import kotlin.math.sqrt
 
 /**
  * Telegram ActionBarLayout 预测性返回（newBackTransitions）的动画参数与曲线。
  *
  * 常量取自 Telegram：卡片缩放 1.0 → 0.90、缩放锚点距对侧 82dp、底层页遮罩最大
- * 0.8×120/255 黑、提交 380ms / 取消 320ms 的 EASE_OUT_QUINT；拖动位移沿用 Telegram
- * 手动返回的 5×56dp 系数，让卡片在拖动期间能明显跟随手指。
+ * 0.8×120/255 黑、提交 380ms / 取消 320ms 的 EASE_OUT_QUINT；位移沿用手动返回的
+ * 5×56dp 作为兜底行程，并优先按触点位移 1:1 跟随手指。
  */
 internal const val TELEGRAM_BACK_PIVOT_INSET_DP = 82f
 internal const val TELEGRAM_BACK_SCALE_DELTA = 0.10f
@@ -21,7 +22,7 @@ internal const val TELEGRAM_BACK_COMMIT_MS = 380
 internal const val TELEGRAM_BACK_CANCEL_MS = 320
 internal const val TELEGRAM_BACK_CORNER_FALLBACK_DP = 16f
 
-/** 预览期间 SeekableTransitionState 固定 seek 的进度，只用于让上一页参与布局，不再每帧跟手 seek。 */
+/** 预览期间 SeekableTransitionState 固定 seek 的进度，只用于让上一页参与布局。 */
 internal const val TELEGRAM_BACK_PREVIEW_FRACTION = 0.5f
 
 /** Telegram CubicBezierInterpolator.EASE_OUT_QUINT。 */
@@ -31,33 +32,35 @@ internal enum class TelegramBackPhase { Idle, Preview, Cancelling, Committing }
 
 internal enum class TelegramBackRole { None, Card, Underlay }
 
-/** 拖动 / 取消回弹阶段：线性映射手势进度，保证整段拖动都跟手、不提前饱和。 */
-internal fun telegramPreviewScale(progress: Float): Float =
-    1f - TELEGRAM_BACK_SCALE_DELTA * progress.coerceIn(0f, 1f)
+/** 拖动响应曲线：小进度就明显起步，又保持全程单调跟手。 */
+internal fun telegramDragEase(progress: Float): Float = sqrt(progress.coerceIn(0f, 1f))
 
-/** 拖动阶段卡片随手指右移，最大 5×56dp（不超过屏宽）。 */
+/** 拖动 / 取消回弹阶段：1.0 → 0.90，按 [telegramDragEase] 放大初始响应。 */
+internal fun telegramPreviewScale(progress: Float): Float =
+    1f - TELEGRAM_BACK_SCALE_DELTA * telegramDragEase(progress)
+
+/** 没有触点位移时按进度估算的右移距离，最大 5×56dp（不超过屏宽）。 */
 internal fun telegramPreviewTranslationX(progress: Float, widthPx: Float, travelPx: Float): Float {
     val width = widthPx.coerceAtLeast(0f)
     val travel = travelPx.coerceIn(0f, width)
-    return progress.coerceIn(0f, 1f) * travel
+    return telegramDragEase(progress) * travel
 }
 
 /** 提交阶段（380ms）缩放：从当前预览缩放连续收到 0.90。 */
 internal fun telegramCommitScale(startProgress: Float, slide: Float): Float {
-    val start = startProgress.coerceIn(0f, 1f)
+    val easedStart = telegramDragEase(startProgress)
     val eased = slide.coerceIn(0f, 1f)
-    return telegramPreviewScale(start + (1f - start) * eased)
+    return 1f - TELEGRAM_BACK_SCALE_DELTA * (easedStart + (1f - easedStart) * eased)
 }
 
 /** 提交阶段卡片从当前拖动位移继续滑出整屏。 */
 internal fun telegramCommitTranslationX(
-    startProgress: Float,
+    startTranslationPx: Float,
     slide: Float,
     widthPx: Float,
-    travelPx: Float,
 ): Float {
     val width = widthPx.coerceAtLeast(0f)
-    val start = telegramPreviewTranslationX(startProgress, width, travelPx)
+    val start = startTranslationPx.coerceIn(0f, width)
     return start + (width - start) * slide.coerceIn(0f, 1f)
 }
 

@@ -60,6 +60,7 @@ import com.par9uet.jm.ui.theme.AppMotionPolicy
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
 
 private const val COMPOSABLE_NAVIGATOR_NAME = "composable"
 
@@ -143,6 +144,11 @@ internal class TelegramBackAnimationState {
         private set
     var leftEdge by mutableStateOf(true)
         private set
+    private var startTouchX by mutableFloatStateOf(Float.NaN)
+
+    /** 触点位移（px）：优先跟手指 1:1 移动卡片；NaN 表示触点不可用，由进度兜底。 */
+    var dragPx by mutableFloatStateOf(Float.NaN)
+        private set
 
     /** 只有闲置 / 非闲置需要驱动页面重组；提交与取消阶段切换不触发页面重组。 */
     private val activeState = derivedStateOf { phase != TelegramBackPhase.Idle }
@@ -152,6 +158,7 @@ internal class TelegramBackAnimationState {
         fromEntryId: String,
         toEntryId: String,
         progress: Float,
+        touchX: Float,
         touchY: Float,
         leftEdge: Boolean,
     ) {
@@ -160,14 +167,19 @@ internal class TelegramBackAnimationState {
         this.progress = progress.coerceIn(0f, 1f)
         this.touchY = touchY
         this.leftEdge = leftEdge
+        startTouchX = if (touchX.isFinite()) touchX else Float.NaN
+        dragPx = if (touchX.isFinite()) 0f else Float.NaN
         slide = 0f
         commitStartProgress = 0f
         phase = TelegramBackPhase.Preview
     }
 
-    fun updatePreview(progress: Float) {
+    fun updatePreview(progress: Float, touchX: Float) {
         if (phase != TelegramBackPhase.Preview) return
         this.progress = progress.coerceIn(0f, 1f)
+        if (startTouchX.isFinite() && touchX.isFinite()) {
+            dragPx = abs(touchX - startTouchX)
+        }
     }
 
     fun updateProgress(progress: Float) {
@@ -200,6 +212,8 @@ internal class TelegramBackAnimationState {
         commitStartProgress = 0f
         touchY = Float.NaN
         leftEdge = true
+        startTouchX = Float.NaN
+        dragPx = Float.NaN
     }
 }
 
@@ -330,11 +344,12 @@ fun AppNavHost(
                         fromEntryId = from.id,
                         toEntryId = to.id,
                         progress = event.progress,
+                        touchX = event.touchX,
                         touchY = event.touchY,
                         leftEdge = leftEdge,
                     )
                 } else {
-                    backAnimation.updatePreview(event.progress)
+                    backAnimation.updatePreview(event.progress, event.touchX)
                 }
             }
             completed = true
@@ -528,6 +543,20 @@ private fun predictiveBackExit(motion: AppMotionPolicy): ExitTransition =
         )
     }
 
+/** 预览位移优先跟手指 1:1（触点位移），触点不可用时退回按进度估算。 */
+private fun TelegramBackAnimationState.previewTranslationPx(
+    progress: Float,
+    widthPx: Float,
+    travelPx: Float,
+): Float {
+    val width = widthPx.coerceAtLeast(0f)
+    return if (dragPx.isFinite()) {
+        dragPx.coerceIn(0f, width)
+    } else {
+        telegramPreviewTranslationX(progress, width, travelPx)
+    }
+}
+
 /**
  * 给目的地页面套上 Telegram 预测性返回的卡片变换：
  * - 当前页：随拖动线性缩成圆角卡片并右移跟手；提交时继续滑出整屏
@@ -562,14 +591,17 @@ private fun Modifier.telegramBackPage(entryId: String): Modifier {
                 if (back.phase == TelegramBackPhase.Committing) {
                     scale = telegramCommitScale(back.commitStartProgress, back.slide)
                     translation = telegramCommitTranslationX(
-                        startProgress = back.commitStartProgress,
+                        startTranslationPx = back.previewTranslationPx(
+                            progress = back.commitStartProgress,
+                            widthPx = width,
+                            travelPx = travelPx,
+                        ),
                         slide = back.slide,
                         widthPx = width,
-                        travelPx = travelPx,
                     )
                 } else {
                     scale = telegramPreviewScale(back.progress)
-                    translation = telegramPreviewTranslationX(back.progress, width, travelPx)
+                    translation = back.previewTranslationPx(back.progress, width, travelPx)
                 }
                 val touchY = back.touchY
                     .takeIf { it.isFinite() }
@@ -600,13 +632,13 @@ private fun Modifier.telegramBackPage(entryId: String): Modifier {
             val role = telegramBackRole(back.phase, entryId, back.fromEntryId, back.toEntryId)
             if (role == TelegramBackRole.Underlay) {
                 val alpha = if (back.phase == TelegramBackPhase.Committing) {
+                    val startTranslation = back.previewTranslationPx(
+                        progress = back.commitStartProgress,
+                        widthPx = size.width,
+                        travelPx = TELEGRAM_BACK_DRAG_TRAVEL_DP * density,
+                    )
                     telegramScrimAlpha(
-                        translationX = telegramCommitTranslationX(
-                            startProgress = back.commitStartProgress,
-                            slide = back.slide,
-                            widthPx = size.width,
-                            travelPx = TELEGRAM_BACK_DRAG_TRAVEL_DP * density,
-                        ),
+                        translationX = telegramCommitTranslationX(startTranslation, back.slide, size.width),
                         widthPx = size.width,
                     )
                 } else {
