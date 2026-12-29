@@ -105,8 +105,8 @@ fun TabScreen(
                             navController = tabNavController,
                             enterTransition = { motion.tabEnter() },
                             exitTransition = { motion.tabExit() },
-                            popEnterTransition = { motion.tabEnter() },
-                            popExitTransition = { motion.tabExit() },
+                            popEnterTransition = { motion.tabPopEnter() },
+                            popExitTransition = { motion.tabPopExit() },
                             startDestination = tabName
                         ) {
                             composable("home") {

@@ -39,12 +39,35 @@ class AppMotionTest {
     }
 
     @Test
-    fun popTransitionNeverLetsTheReturnedPageCoverImmediately() {
+    fun popTransitionsSlideFullWidthWithParallaxTarget() {
         val policy = appMotionPolicy(35, 1f)
-        // AnimatedContent 把返回目标页画在最上层，popEnter 若为 None 会在第一帧就瞬盖当前页，
-        // popExit 的位移和预测性返回的跟手预览都会消失
+        // 主 NavHost 返回：当前页整屏右滑，目标页只做 1/4 屏视差跟进
         assertTrue(policy.popEnter() != EnterTransition.None)
         assertTrue(policy.popExit() != ExitTransition.None)
+        assertEquals(400, popExitOffsetPx(400))
+        assertEquals(800, popExitOffsetPx(800))
+        assertEquals(-100, popEnterOffsetPx(400))
+        assertEquals(-200, popEnterOffsetPx(800))
+        assertEquals(0, popExitOffsetPx(0))
+        assertEquals(0, popEnterOffsetPx(0))
+        assertTrue(-popEnterOffsetPx(1080) < popExitOffsetPx(1080))
+    }
+
+    @Test
+    fun tabAndReaderPopTransitionsAreAnimatedWhenEnabled() {
+        val policy = appMotionPolicy(35, 1f)
+        assertTrue(policy.tabPopEnter() != EnterTransition.None)
+        assertTrue(policy.tabPopExit() != ExitTransition.None)
+        assertTrue(policy.readerPopEnter() != EnterTransition.None)
+        assertTrue(policy.readerPopExit() != ExitTransition.None)
+    }
+
+    @Test
+    fun popDurationIsSharedByPagesAndSharedCoverAndStopsWithAnimationsOff() {
+        assertEquals(0, appMotionPolicy(35, 0f).popMs)
+        val normal = appMotionPolicy(35, 1f)
+        assertEquals(normal.enterMs, normal.popMs)
+        assertEquals(normal.enterMs, appMotionPolicy(35, 2f).popMs)
     }
 
     @Test
@@ -56,8 +79,12 @@ class AppMotionTest {
         assertEquals(ExitTransition.None, policy.popExit())
         assertEquals(EnterTransition.None, policy.tabEnter())
         assertEquals(ExitTransition.None, policy.tabExit())
+        assertEquals(EnterTransition.None, policy.tabPopEnter())
+        assertEquals(ExitTransition.None, policy.tabPopExit())
         assertEquals(EnterTransition.None, policy.readerEnter())
         assertEquals(ExitTransition.None, policy.readerExit())
+        assertEquals(EnterTransition.None, policy.readerPopEnter())
+        assertEquals(ExitTransition.None, policy.readerPopExit())
     }
 
     @Test

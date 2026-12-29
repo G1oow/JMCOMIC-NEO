@@ -10,6 +10,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -56,6 +57,13 @@ data class AppMotionPolicy(
     val sharedElementMs: Int
         get() = if (!enabled) 0 else (enterMs * 1.25f).roundToInt().coerceIn(180, 350)
 
+    /**
+     * 返回（pop）过渡时长：整屏位移与共享元素返回共用同一时长，预测性返回按手势进度
+     * seek 时页面与封面落在同一个 root transition 时长内，不会页面先走完、封面抢跑。
+     */
+    val popMs: Int
+        get() = if (!enabled) 0 else enterMs
+
     /** 页内元素状态变化（区块展开收起、Tab 指示器滑动）：与页内切换同一时长基准。 */
     val expandCollapseMs: Int
         get() = if (!enabled) 0 else enterMs
@@ -90,35 +98,31 @@ data class AppMotionPolicy(
     fun pushExit(): ExitTransition = ExitTransition.None
 
     /**
-     * 返回（Pop）：下层页不能原地瞬盖。
+     * 返回（Pop）：目标页从左侧视差跟进。
      *
-     * AnimatedContent（NavHost 内部）总是把目标内容、也就是返回目标页，画在其它内容之上，
-     * 与 `targetContentZIndex` 同为 0 时目标页排在最后绘制。若这里返回 None，目标页第一帧
-     * 就以不透明整页压住当前页，[popExit] 的位移一帧都看不到，预测性返回拖动时也没有任何
-     * 跟手预览。改为淡入加极小位移：进度 0 时目标页完全透明，下面垫的当前页全程不透明，
-     * 不会露出 NavHost 底色。
+     * NavHost 在返回 / 预测性返回时把目标页的 targetContentZIndex 设为当前页之下，
+     * 当前页全程不透明地向右滑出，目标页不再需要淡入避让。位移用 LinearEasing 与手势
+     * 进度 1:1 映射，拖动时页面跟手；取消回弹与提交补完由 NavHost 的
+     * SeekableTransitionState 从当前进度继续。
      */
     fun popEnter(): EnterTransition = if (!enabled) EnterTransition.None else
-        fadeIn(
-            animationSpec = tween(durationMillis = exitMs, easing = motionStandardEasing)
-        ) + slideInHorizontally(
-            animationSpec = tween(durationMillis = exitMs, easing = motionStandardEasing)
+        slideInHorizontally(
+            animationSpec = tween(durationMillis = popMs, easing = LinearEasing)
         ) { width ->
-            -sharedAxisOffsetPx(width, fraction = 6, maxPx = 32)
+            popEnterOffsetPx(width)
         }
 
     /**
-     * 返回（Pop）：当前页向右滑出，下层页淡入盖上来。
+     * 返回（Pop）：当前页向右滑出整屏，目标页在下方视差跟进。
      *
-     * 预测性返回拖动时 Compose 按手势进度直接 seek 动画，tween 的缓动会作用在手指进度上：
-     * Emphasized Accelerate 起步几乎不动（拖过半屏只走近两成行程），这里改用 Standard 并
-     * 放大行程，页面才跟得上手指。
+     * 位移直接按进度线性映射，不再用 160px 上限 + 缓动去「缓解」手势进度；两页全程
+     * 不透明，不会在过渡中透出 NavHost 底色。
      */
     fun popExit(): ExitTransition = if (!enabled) ExitTransition.None else
         slideOutHorizontally(
-            animationSpec = tween(durationMillis = exitMs, easing = motionStandardEasing)
+            animationSpec = tween(durationMillis = popMs, easing = LinearEasing)
         ) { width ->
-            sharedAxisOffsetPx(width, fraction = 4, maxPx = 160)
+            popExitOffsetPx(width)
         }
 
     /**
@@ -134,6 +138,20 @@ data class AppMotionPolicy(
     /** 切 Tab 时旧页原地铺底，等新页盖上来。 */
     fun tabExit(): ExitTransition = ExitTransition.None
 
+    /** 返回首页：当前 Tab 向右滑出，首页从 0.94 缩放跟进，拖动时跟手。 */
+    fun tabPopEnter(): EnterTransition = if (!enabled) EnterTransition.None else
+        scaleIn(
+            initialScale = 0.94f,
+            animationSpec = tween(durationMillis = popMs, easing = LinearEasing),
+        )
+
+    fun tabPopExit(): ExitTransition = if (!enabled) ExitTransition.None else
+        slideOutHorizontally(
+            animationSpec = tween(durationMillis = popMs, easing = LinearEasing)
+        ) { width ->
+            popExitOffsetPx(width)
+        }
+
     /** 沉浸式全屏页面（阅读页）进入：不透明地从 0.96 放大盖住下层页，与阅读内翻页手势正交。 */
     fun readerEnter(): EnterTransition = if (!enabled) EnterTransition.None else
         scaleIn(
@@ -141,15 +159,31 @@ data class AppMotionPolicy(
             animationSpec = tween(durationMillis = enterMs, easing = motionEasing),
         )
 
-    /**
-     * 退出阅读页：阅读页缩小让出下层页，全程不透明，不露底。
-     * 缓动走 Standard、幅度放大到 0.94：这条同时是返回手势的 popExit，Accelerate 加
-     * 0.97 的幅度在拖动过程中几乎看不出变化。
-     */
+    /** 退出阅读页（章节切换等前进场景）：阅读页缩小让出下层页，全程不透明，不露底。 */
     fun readerExit(): ExitTransition = if (!enabled) ExitTransition.None else
         scaleOut(
             targetScale = 0.94f,
             animationSpec = tween(durationMillis = exitMs, easing = motionStandardEasing),
+        )
+
+    /**
+     * 返回详情页：阅读页在向右滑出整屏的同时缩到 0.88，下层详情页从 0.94 放大跟进。
+     * 全程不透明、位移与手势进度线性映射，幅度比原来 0.94 的缩放更可感知。
+     */
+    fun readerPopEnter(): EnterTransition = if (!enabled) EnterTransition.None else
+        scaleIn(
+            initialScale = 0.94f,
+            animationSpec = tween(durationMillis = popMs, easing = LinearEasing),
+        )
+
+    fun readerPopExit(): ExitTransition = if (!enabled) ExitTransition.None else
+        slideOutHorizontally(
+            animationSpec = tween(durationMillis = popMs, easing = LinearEasing)
+        ) { width ->
+            popExitOffsetPx(width)
+        } + scaleOut(
+            targetScale = 0.88f,
+            animationSpec = tween(durationMillis = popMs, easing = LinearEasing),
         )
 
     /** 页码/分段文字切换：带方向感的轻快上下微位移淡入淡出。 */
@@ -178,6 +212,15 @@ data class AppMotionPolicy(
 
 internal fun sharedAxisOffsetPx(width: Int, fraction: Int, maxPx: Int): Int =
     if (width <= 0) 0 else (width / fraction).coerceIn(1, maxPx)
+
+/** 返回时当前页滑出整屏，位移与手势进度 1:1。 */
+internal fun popExitOffsetPx(width: Int): Int = width.coerceAtLeast(0)
+
+/** 返回时目标页视差跟进的起点偏移：屏宽 1/4。 */
+internal fun popEnterOffsetPx(width: Int): Int =
+    if (width <= 0) 0 else -(width / POP_PARALLAX_FRACTION)
+
+private const val POP_PARALLAX_FRACTION = 4
 
 internal fun appMotionPolicy(api: Int, systemScale: Float): AppMotionPolicy {
     // 系统动画缩放由 Compose 运行时的 MotionDurationScale 施加到每个 tween 上，
