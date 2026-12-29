@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -38,7 +39,6 @@ import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.screens.UserCollectComicScreen
 import com.par9uet.jm.ui.screens.UserScreen
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadScreen
-import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import org.koin.compose.getKoin
 
@@ -48,7 +48,6 @@ fun TabScreen(
     userManager: UserManager = getKoin().get(),
 ) {
     val tabNavController = rememberNavController()
-    val homeBarsCollapse = rememberHomeBarsCollapseState()
     val motion = LocalAppMotion.current
     val mainNavController = LocalMainNavController.current
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -57,12 +56,18 @@ fun TabScreen(
     val density = LocalDensity.current
     val statusBarInset = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val navigationBarInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val homeBarsCollapse = rememberHomeBarsCollapseState(navigationBarInset)
     val userTitle = stringResource(R.string.user_title)
     val loginRequiredMessage = stringResource(R.string.tab_login_required)
     val userHeader: @Composable () -> Unit = remember(statusBarInset, userTitle) {
         { TabHeader(inset = statusBarInset, title = userTitle) }
     }
     val pageBackground = MaterialTheme.colorScheme.background
+
+    // 切走 Tab 时把收起进度复位，回到首页时底栏先完整显示，之后随滚动再收起
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != "home") homeBarsCollapse.show()
+    }
 
     CompositionLocalProvider(
         LocalTabNavController provides tabNavController,
@@ -79,11 +84,12 @@ fun TabScreen(
             val barsCollapseActive = currentRoute == "home" && !useNavigationRail
             // 收起进度在布局阶段读取，这里只在「是否已收到底」翻转时重组
             val barsCollapsed = barsCollapseActive && homeBarsCollapse.collapsed
-            // 内容底部避让：收到底后把整栏高度让出来，其余时候保持整栏高度，避免拖动中反复改内边距
+            // 内容底部避让：胶囊收起后只留系统导航栏 inset，其余时候按胶囊遮挡高度避让，
+            // 拖动过程中不反复改内边距
             val bottomContentPadding = when {
                 useNavigationRail -> 0.dp
                 barsCollapsed -> navigationBarInset
-                else -> AppBottomBarHeight + navigationBarInset
+                else -> TabCapsuleClearance + navigationBarInset
             }
             CompositionLocalProvider(LocalTabBottomContentPadding provides bottomContentPadding) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -169,5 +175,8 @@ val LocalTabNavController = staticCompositionLocalOf<NavHostController> {
     error("none")
 }
 
-/** Tab 壳内页面底部需要避让固定底栏的高度（已含系统导航栏 inset）；宽屏侧栏或独立页面为 0。 */
+/**
+ * Tab 壳内页面底部需要避让的高度：系统导航栏 inset 加上悬浮胶囊遮住的最小高度
+ * （[TabCapsuleClearance]）；胶囊收起后只剩系统导航栏 inset，宽屏侧栏或独立页面为 0。
+ */
 val LocalTabBottomContentPadding = compositionLocalOf<Dp> { 0.dp }

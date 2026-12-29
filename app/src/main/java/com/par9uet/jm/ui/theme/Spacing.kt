@@ -39,6 +39,3 @@ object AppRadius {
     val button = 14.dp
     val sheet = 28.dp
 }
-
-/** Tab 固定底栏高度（不含系统导航栏 inset）。 */
-val AppBottomBarHeight = AppSizes.BottomBarHeight

@@ -94,12 +94,13 @@ class HomeBarsCollapseStateTest {
     }
 
     @Test
-    fun syncFromScrollPositionSnapsWithoutAnimation() {
+    fun showSnapsExpandedWhenMotionDisabled() {
         val state = state()
-        state.syncFromScrollPosition(true)
+        state.scroll(-200f)
         assertEquals(1f, state.progress, 0.001f)
         assertTrue(state.collapsed)
-        state.syncFromScrollPosition(false)
+        // 系统关闭动画：展开直接落位，不插值
+        state.show()
         assertEquals(0f, state.progress, 0.001f)
         assertFalse(state.collapsed)
     }
@@ -136,7 +137,7 @@ class HomeBarsCollapseStateTest {
     @Test
     fun showExpandsBarsBack() {
         val state = state()
-        state.syncFromScrollPosition(true)
+        state.scroll(-200f)
         state.show()
         assertEquals(0f, state.progress, 0.001f)
         assertFalse(state.collapsed)

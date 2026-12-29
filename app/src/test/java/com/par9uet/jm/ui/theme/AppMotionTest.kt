@@ -1,5 +1,7 @@
 package com.par9uet.jm.ui.theme
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,8 +16,6 @@ class AppMotionTest {
             assertEquals(0, policy.enterMs)
             assertEquals(0, policy.exitMs)
             assertEquals(0, policy.pageTurnMs)
-            assertEquals(0, policy.fadeThroughOutMs)
-            assertEquals(0, policy.fadeThroughInMs)
         }
     }
 
@@ -31,11 +31,25 @@ class AppMotionTest {
     }
 
     @Test
-    fun fadeThroughSeparatesExitBeforeEnter() {
+    fun pageTransitionsKeepTheUnderlyingPageOpaque() {
         val policy = appMotionPolicy(35, 1f)
-        assertTrue(policy.fadeThroughOutMs > 0)
-        assertTrue(policy.fadeThroughInMs > policy.fadeThroughOutMs)
-        assertTrue(policy.fadeThroughOutMs + policy.fadeThroughInMs <= 320)
+        // 垫底的旧页 / 下层页不做过渡：淡出或位移都会在其另一侧露出容器底色
+        assertEquals(ExitTransition.None, policy.pushExit())
+        assertEquals(EnterTransition.None, policy.popEnter())
+        assertEquals(ExitTransition.None, policy.tabExit())
+    }
+
+    @Test
+    fun disabledAnimationsTurnEveryPageTransitionOff() {
+        val policy = appMotionPolicy(35, 0f)
+        assertEquals(EnterTransition.None, policy.pushEnter())
+        assertEquals(ExitTransition.None, policy.pushExit())
+        assertEquals(EnterTransition.None, policy.popEnter())
+        assertEquals(ExitTransition.None, policy.popExit())
+        assertEquals(EnterTransition.None, policy.tabEnter())
+        assertEquals(ExitTransition.None, policy.tabExit())
+        assertEquals(EnterTransition.None, policy.readerEnter())
+        assertEquals(ExitTransition.None, policy.readerExit())
     }
 
     @Test

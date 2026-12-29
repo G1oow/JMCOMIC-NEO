@@ -69,95 +69,59 @@ data class AppMotionPolicy(
         get() = if (!enabled) 0 else (enterMs * 2).coerceIn(320, 520)
 
     /**
-     * M3 序贯切换时间拆分：前段（~35%）退出页完全淡出，后段（~65%）进入页再显现。
-     * 两页在时间轴上严格错开，杜绝透明叠加导致的「上一页残影」。
+     * 前进（Push）：只有新页动，旧页原地铺底。
+     *
+     * 不再做「旧页先淡出、新页再淡入」的序贯交叉淡入：两页都接近全透明的那一刻会透出 NavHost
+     * 底色，深色 / AMOLED 主题下就是一帧明显的闪黑。现在新页全程不透明、只从右侧滑入，
+     * 旧页保持不透明垫在下面被逐步盖住，既不露底，也没有两页半透明叠加的残影。
      */
-    internal val fadeThroughOutMs: Int
-        get() = if (!enabled) 0 else (exitMs * 0.6f).roundToInt().coerceAtLeast(50)
+    fun pushEnter(): EnterTransition = if (!enabled) EnterTransition.None else
+        slideInHorizontally(
+            animationSpec = tween(durationMillis = enterMs, easing = motionEasing)
+        ) { width ->
+            sharedAxisOffsetPx(width, fraction = 10, maxPx = 96)
+        }
 
-    internal val fadeThroughInMs: Int
-        get() = if (!enabled) 0 else (enterMs * 0.78f).roundToInt().coerceAtLeast(90)
+    /** 前进时旧页只当垫底：任何位移或淡出都会在另一侧露出底色。 */
+    fun pushExit(): ExitTransition = ExitTransition.None
 
-    /**
-     * M3 Shared Axis X（前进 / Push）：
-     * 旧页在前段快速向左微退并完全淡出；新页延迟接力从右侧平滑滑入。
-     */
-    fun pushEnter(): EnterTransition = if (!enabled) EnterTransition.None else {
-        val delay = fadeThroughOutMs
-        fadeIn(tween(durationMillis = fadeThroughInMs, delayMillis = delay, easing = motionEasing)) +
-            slideInHorizontally(
-                animationSpec = tween(durationMillis = enterMs, delayMillis = delay / 2, easing = motionEasing)
-            ) { width ->
-                sharedAxisOffsetPx(width, fraction = 10, maxPx = 96)
-            }
-    }
+    /** 返回（Pop）时下层页原地铺底，等当前页滑走。 */
+    fun popEnter(): EnterTransition = EnterTransition.None
 
-    fun pushExit(): ExitTransition = if (!enabled) ExitTransition.None else
-        fadeOut(tween(durationMillis = fadeThroughOutMs, easing = motionExitEasing)) +
-            slideOutHorizontally(
-                animationSpec = tween(durationMillis = fadeThroughOutMs, easing = motionExitEasing)
-            ) { width ->
-                -sharedAxisOffsetPx(width, fraction = 16, maxPx = 48)
-            }
-
-    /**
-     * M3 Shared Axis X（返回 / Pop）：
-     * 当前页先快速向右滑出并淡出；上一级页再从左侧平滑滑回并显现。
-     */
-    fun popEnter(): EnterTransition = if (!enabled) EnterTransition.None else {
-        val delay = fadeThroughOutMs
-        fadeIn(tween(durationMillis = fadeThroughInMs, delayMillis = delay, easing = motionEasing)) +
-            slideInHorizontally(
-                animationSpec = tween(durationMillis = enterMs, delayMillis = delay / 2, easing = motionEasing)
-            ) { width ->
-                -sharedAxisOffsetPx(width, fraction = 16, maxPx = 48)
-            }
-    }
-
+    /** 返回（Pop）：当前页向右滑出，下层页原地不动被逐步露出。 */
     fun popExit(): ExitTransition = if (!enabled) ExitTransition.None else
-        fadeOut(tween(durationMillis = fadeThroughOutMs, easing = motionExitEasing)) +
-            slideOutHorizontally(
-                animationSpec = tween(durationMillis = fadeThroughOutMs, easing = motionExitEasing)
-            ) { width ->
-                sharedAxisOffsetPx(width, fraction = 10, maxPx = 96)
-            }
+        slideOutHorizontally(
+            animationSpec = tween(durationMillis = exitMs, easing = motionExitEasing)
+        ) { width ->
+            sharedAxisOffsetPx(width, fraction = 10, maxPx = 96)
+        }
 
     /**
-     * M3 Fade Through（顶层底栏 Tab 切换）：
-     * 同级页面没有层级先后，采用官方推荐的 Fade Through——旧页先完全淡出，
-     * 新页再以轻微缩放（0.97 -> 1.0）淡入。无横向漂移、无双页重叠残影。
+     * 顶层底栏 Tab 切换：旧页原地铺底，新页以轻微缩放（0.97 -> 1.0）不透明地盖上来。
+     * 与 Push / Pop 一样不做透明度过渡，避免两页同时半透明时露底。
      */
-    fun tabEnter(): EnterTransition = if (!enabled) EnterTransition.None else {
-        val delay = fadeThroughOutMs
-        fadeIn(tween(durationMillis = fadeThroughInMs, delayMillis = delay, easing = motionEasing)) +
-            scaleIn(
-                initialScale = 0.97f,
-                animationSpec = tween(durationMillis = fadeThroughInMs, delayMillis = delay, easing = motionEasing),
-            )
-    }
+    fun tabEnter(): EnterTransition = if (!enabled) EnterTransition.None else
+        scaleIn(
+            initialScale = 0.97f,
+            animationSpec = tween(durationMillis = enterMs, easing = motionEasing),
+        )
 
-    fun tabExit(): ExitTransition = if (!enabled) ExitTransition.None else
-        fadeOut(tween(durationMillis = fadeThroughOutMs, easing = motionExitEasing))
+    /** 切 Tab 时旧页原地铺底，等新页盖上来。 */
+    fun tabExit(): ExitTransition = ExitTransition.None
 
-    /**
-     * 沉浸式全屏页面（阅读页）进入/退出：
-     * 序贯 Fade Through + 轻微缩放，与阅读内翻页手势正交、不产生重影。
-     */
-    fun readerEnter(): EnterTransition = if (!enabled) EnterTransition.None else {
-        val delay = fadeThroughOutMs
-        fadeIn(tween(durationMillis = fadeThroughInMs, delayMillis = delay, easing = motionEasing)) +
-            scaleIn(
-                initialScale = 0.96f,
-                animationSpec = tween(durationMillis = fadeThroughInMs, delayMillis = delay, easing = motionEasing),
-            )
-    }
+    /** 沉浸式全屏页面（阅读页）进入：不透明地从 0.96 放大盖住下层页，与阅读内翻页手势正交。 */
+    fun readerEnter(): EnterTransition = if (!enabled) EnterTransition.None else
+        scaleIn(
+            initialScale = 0.96f,
+            animationSpec = tween(durationMillis = enterMs, easing = motionEasing),
+        )
 
+    /** 退出阅读页：阅读页轻微缩小让出下层页，全程不透明，不露底。 */
     fun readerExit(): ExitTransition = if (!enabled) ExitTransition.None else
-        fadeOut(tween(durationMillis = fadeThroughOutMs, easing = motionExitEasing)) +
-            scaleOut(
-                targetScale = 0.97f,
-                animationSpec = tween(durationMillis = fadeThroughOutMs, easing = motionExitEasing),
-            )
+        scaleOut(
+            targetScale = 0.97f,
+            animationSpec = tween(durationMillis = exitMs, easing = motionExitEasing),
+        )
 
     /** 页码/分段文字切换：带方向感的轻快上下微位移淡入淡出。 */
     fun pageLabelTransform(forward: Boolean = true): ContentTransform = if (!enabled) {

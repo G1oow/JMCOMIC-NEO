@@ -115,11 +115,10 @@ import com.par9uet.jm.ui.components.ScrollToTopButtonShadowRoom
 import com.par9uet.jm.ui.components.SectionHeader
 import com.par9uet.jm.ui.components.TabSkeleton
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
-import com.par9uet.jm.ui.screens.tabScreen.HomeBarsCollapseState
 import com.par9uet.jm.ui.screens.tabScreen.LocalHomeBarsCollapseState
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
+import com.par9uet.jm.ui.screens.tabScreen.TabCapsuleClearance
 import com.par9uet.jm.ui.theme.AppRadius
-import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.LocalAppMotion
@@ -164,7 +163,6 @@ private const val HOME_FEATURED_DOT_SIZE_DP = 6
 private const val HOME_FEATURED_DOT_ACTIVE_WIDTH_DP = 14
 private const val HOME_FEATURED_DOT_STEP_DP = 10
 private const val HOME_FEATURED_INDICATOR_END_DP = 14
-private const val HOME_BARS_COLLAPSE_THRESHOLD_DP = 48
 
 private val HOME_FEATURED_CARD_HEIGHT = 200.dp
 
@@ -181,6 +179,12 @@ private val HOME_TITLE_BLOCK_HEIGHT = 74.dp
 
 /** 顶栏本体：搜索框 + 提取码这一栏的高度。 */
 private val HOME_SEARCH_ROW_HEIGHT = 46.dp
+
+/** 标题块背景向下多铺的一段：下缘被搜索栏盖住，不靠亚像素对接，展开静止时接缝也不透光。 */
+private val HOME_TITLE_BLOCK_BACKGROUND_OVERSCAN = 2.dp
+
+/** 搜索栏收起时额外多滑出的距离：搜索框底边框彻底越过裁剪线，不在分类行上缘留残线。 */
+private val HOME_SEARCH_COLLAPSE_OVERSCAN = 3.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -364,19 +368,13 @@ private fun HomeContent(
     val currentPageData = categories.getOrNull(selectedTabIndex)
     val gridState = rememberLazyGridState()
     val homeBarsCollapse = LocalHomeBarsCollapseState.current
-    val collapseThresholdPx = with(LocalDensity.current) {
-        HOME_BARS_COLLAPSE_THRESHOLD_DP.dp.toPx()
-    }
     val barsScrollModifier = remember(homeBarsCollapse) {
         if (homeBarsCollapse == null) Modifier else Modifier.nestedScroll(homeBarsCollapse.nestedScrollConnection)
     }
-    LaunchedEffect(gridState, homeBarsCollapse, collapseThresholdPx) {
+    LaunchedEffect(gridState, homeBarsCollapse) {
         val collapseState = homeBarsCollapse ?: return@LaunchedEffect
-        // 首次进入或切回首页时按当前滚动位置同步形态，不播动画
-        collapseState.syncFromScrollPosition(
-            collapsed = gridState.firstVisibleItemIndex > 0 ||
-                gridState.firstVisibleItemScrollOffset >= collapseThresholdPx
-        )
+        // 滚回列表顶部时把栏位展开。进入 / 切回首页不按滚动位置直接收起，
+        // 否则从其他 Tab 回来时底栏会瞬间消失；离开首页时收起进度已由 TabScreen 复位
         snapshotFlow {
             gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
         }.distinctUntilChanged().collect { atTop ->
@@ -647,7 +645,6 @@ private fun HomeContent(
                     }
                 }
                 HomeBarsOverlay(
-                    collapseState = homeBarsCollapse,
                     gridState = gridState,
                     screenWidth = screenWidth,
                     categories = categories.map { it.id to it.title },
@@ -668,13 +665,13 @@ private fun HomeContent(
             }
             val density = LocalDensity.current
             val tabBarVisible = bottomClearance > 0.dp
-            // 底边避让按「底栏展开」算静态值，收起的落差用收起进度在绘制期补，按钮跟着底栏一起上下移动
+            // 底边避让按「胶囊展开」算静态值，收起的落差用收起进度在绘制期补，按钮跟着胶囊一起上下移动
             val scrollToTopBaseClearance = if (tabBarVisible) {
-                with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + AppBottomBarHeight
+                with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + TabCapsuleClearance
             } else {
                 0.dp
             }
-            val tabBarLiftPx = with(density) { AppBottomBarHeight.toPx() }
+            val tabBarLiftPx = with(density) { TabCapsuleClearance.toPx() }
             ScrollToTopButton(
                 gridState = gridState,
                 modifier = Modifier
@@ -701,28 +698,49 @@ private fun HomeContent(
     }
 }
 
-/** 顶栏随列表滚出的位移：标题行滑走前最多移动一个标题区块的高度。 */
-private fun titleScrollPx(gridState: LazyGridState, titleBlockPx: Float): Float {
-    val offset = if (gridState.firstVisibleItemIndex == 0) {
+/** 列表从顶部累计滚出的像素：首项还在时取它的滚动偏移，首项已滚走就按顶栏全部滚出处理。 */
+private fun headerScrollOffsetPx(gridState: LazyGridState, travelPx: Float): Float =
+    if (gridState.firstVisibleItemIndex == 0) {
         gridState.firstVisibleItemScrollOffset.toFloat()
     } else {
-        titleBlockPx
+        travelPx
     }
-    return offset.coerceIn(0f, titleBlockPx)
+
+/**
+ * 顶栏随列表滚出的位移模型。
+ *
+ * 各栏位作为一个整体跟列表 1:1 滚出，滚动中互不追赶：「发现」块还在视口里时，搜索栏不会抢在它前面往上跑；
+ * 等「发现」块正好被滚出视口，搜索栏才接着滚出，行程走完后分类行正好钉在顶部。
+ */
+internal class HomeHeaderScrollGeometry(
+    private val titleBlockPx: Float,
+    private val searchRowPx: Float,
+    private val collapseOverscanPx: Float,
+) {
+    /** 顶栏整体滚出的行程：标题块 + 搜索栏。 */
+    val travelPx: Float = titleBlockPx + searchRowPx
+
+    /** 「发现」标题块的位移：滑满一个标题区块就钉住。 */
+    fun titleTranslationPx(offsetPx: Float): Float = offsetPx.coerceIn(0f, titleBlockPx)
+
+    /** 搜索栏 + 分类行的位移：行程走完时分类行正好落到视口顶部。 */
+    fun barTranslationPx(offsetPx: Float): Float = offsetPx.coerceIn(0f, travelPx)
+
+    /** 搜索框在行程走完后多滑出的一段：底边框彻底越过裁剪线，收起静止时不在分类行上缘留残线。 */
+    fun searchOverscanPx(offsetPx: Float): Float =
+        if (offsetPx >= travelPx) collapseOverscanPx else 0f
 }
 
 /**
  * 首页覆盖层：标题行、顶栏（搜索 + 提取码）、分类行。
  *
- * 只在绘制期做位移（gridState / progress 都在 graphicsLayer 里读），列表视口尺寸与布局始终不变，
+ * 只在绘制期做位移（gridState 在 graphicsLayer 里读），列表视口尺寸与布局始终不变，
  * 滚动位移不会被栏位变化放大，滚动与手指保持 1:1：
- * - 标题行（发现 + 签到/下载）只在列表最顶上出现，跟列表滚动 1:1 滑走；
- * - 顶栏本体只保留搜索 + 提取码这一栏，随收起进度滑出；
- * - 分类行跟着顶栏走，顶栏收起后钉在状态栏下方。
+ * - 「发现」标题块、顶栏、分类行作为一个整体跟列表 1:1 滚出，滚动中互不追赶；
+ * - 等「发现」块刚被滚出视口，搜索栏才接着滚出，滚完后分类行钉在状态栏下方。
  */
 @Composable
 private fun HomeBarsOverlay(
-    collapseState: HomeBarsCollapseState?,
     gridState: LazyGridState,
     screenWidth: Dp,
     categories: List<Pair<String, String>>,
@@ -737,8 +755,15 @@ private fun HomeBarsOverlay(
     onExtract: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val titleBlockPx = with(density) { HOME_TITLE_BLOCK_HEIGHT.toPx() }
-    val searchRowPx = with(density) { HOME_SEARCH_ROW_HEIGHT.toPx() }
+    val geometry = remember(density) {
+        with(density) {
+            HomeHeaderScrollGeometry(
+                titleBlockPx = HOME_TITLE_BLOCK_HEIGHT.toPx(),
+                searchRowPx = HOME_SEARCH_ROW_HEIGHT.toPx(),
+                collapseOverscanPx = HOME_SEARCH_COLLAPSE_OVERSCAN.toPx(),
+            )
+        }
+    }
     // 覆盖层裁剪在状态栏下方：栏位滑出时直接被裁掉，不会在状态栏那一条里露出来
     Box(
         modifier = Modifier
@@ -747,11 +772,16 @@ private fun HomeBarsOverlay(
             .clipToBounds()
     ) {
         Column(
-            // 固定占满标题区块高度，滑走时顶部不会露出内容
+            // 固定占满标题区块高度，背景再向下多铺一段压进搜索栏下面：
+            // 滑走时顶部不会露出内容，两块背景也不在接缝处透光
             modifier = Modifier
                 .fillMaxWidth()
-                .height(HOME_TITLE_BLOCK_HEIGHT)
-                .graphicsLayer { translationY = -titleScrollPx(gridState, titleBlockPx) }
+                .height(HOME_TITLE_BLOCK_HEIGHT + HOME_TITLE_BLOCK_BACKGROUND_OVERSCAN)
+                .graphicsLayer {
+                    translationY = -geometry.titleTranslationPx(
+                        headerScrollOffsetPx(gridState, geometry.travelPx)
+                    ).roundToInt().toFloat()
+                }
                 .background(background),
         ) {
             HomeTopBar(
@@ -767,8 +797,9 @@ private fun HomeBarsOverlay(
                 .fillMaxWidth()
                 .padding(top = HOME_TITLE_BLOCK_HEIGHT)
                 .graphicsLayer {
-                    val titleScroll = titleScrollPx(gridState, titleBlockPx)
-                    translationY = -(titleScroll + searchRowPx * (collapseState?.progress ?: 0f))
+                    // 位移取整像素：小数像素会让背景与搜索框边框出现抗锯齿接缝，透出下层列表
+                    val scroll = geometry.barTranslationPx(headerScrollOffsetPx(gridState, geometry.travelPx))
+                    translationY = -scroll.roundToInt().toFloat()
                 }
                 .background(background),
         ) {
@@ -776,6 +807,13 @@ private fun HomeBarsOverlay(
                 placeholder = TEXT_SEARCH_HINT,
                 onClick = onSearch,
                 modifier = Modifier
+                    .graphicsLayer {
+                        // 行程走完后多滑出一段：搜索框底边框彻底越过裁剪线，不在分类行上缘留残线
+                        val overscan = geometry.searchOverscanPx(
+                            headerScrollOffsetPx(gridState, geometry.travelPx)
+                        )
+                        translationY = -overscan.roundToInt().toFloat()
+                    }
                     .padding(horizontal = AppSpacing.lg)
                     .height(HOME_SEARCH_ROW_HEIGHT),
                 trailing = {

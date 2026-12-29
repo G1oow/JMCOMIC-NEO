@@ -202,6 +202,25 @@ class ComicRepositoryImpl(
         }
     }
 
+    /** 取消喜欢：服务端 like 接口按 toggle 语义复用同一个 POST，与 unCollectComic 复用 favorite 一致；嵌入式同样是 toggle。 */
+    override suspend fun unlikeComic(id: Int): NetWorkResult<LikeComicResponse> {
+        if (useEmbeddedApi()) {
+            return withContext(Dispatchers.IO) {
+                try {
+                    withEmbeddedClient { client ->
+                        client.toggleAlbumLike(id.toString())
+                    }
+                    NetWorkResult.Success(LikeComicResponse(code = 200, msg = "success", status = "ok"))
+                } catch (e: Exception) {
+                    NetWorkResult.Error("内置 API 取消喜欢失败：${e.message ?: "未知错误"}")
+                }
+            }
+        }
+        return safeApiCall {
+            service.likeComic(id)
+        }
+    }
+
     override suspend fun collectComic(id: Int): NetWorkResult<CollectComicResponse> {
         if (useEmbeddedApi()) {
             return withContext(Dispatchers.IO) {
