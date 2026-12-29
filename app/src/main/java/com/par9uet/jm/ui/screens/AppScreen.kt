@@ -1,6 +1,7 @@
 package com.par9uet.jm.ui.screens
 
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
@@ -9,17 +10,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.par9uet.jm.ui.components.LocalSharedCoverSuspended
 import com.par9uet.jm.ui.components.LocalSharedElementHost
 import com.par9uet.jm.ui.components.LocalSharedTransitionScope
+import com.par9uet.jm.ui.components.sharedCoverSuspended
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadScreen
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadComicDetailScreen
 import com.par9uet.jm.ui.screens.readScreen.ComicReadScreen
@@ -73,11 +79,15 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val tabName = backStackEntry.arguments?.getString("tabName") ?: "home"
-                ProvideSharedElementHost { TabScreen(tabName = tabName) }
+                ProvideSharedElementHost(backStackEntry) { TabScreen(tabName = tabName) }
             }
             composable("login") { LoginScreen() }
-            composable(route = "userCollectComic") { ProvideSharedElementHost { UserCollectComicScreen() } }
-            composable(route = "userHistoryComic") { ProvideSharedElementHost { UserHistoryComicScreen() } }
+            composable(route = "userCollectComic") { entry ->
+                ProvideSharedElementHost(entry) { UserCollectComicScreen() }
+            }
+            composable(route = "userHistoryComic") { entry ->
+                ProvideSharedElementHost(entry) { UserHistoryComicScreen() }
+            }
             composable(route = "userHistoryComment") { UserHistoryCommentScreen() }
             composable(route = "appLocalSetting") { LocalSettingScreen() }
             composable(route = "dohSetting") { DohSettingScreen() }
@@ -99,7 +109,7 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                ProvideSharedElementHost { ComicDetailScreen(id = id) }
+                ProvideSharedElementHost(backStackEntry) { ComicDetailScreen(id = id) }
             }
             composable(
                 route = "comicChapter/{id}?currentChapterId={currentChapterId}",
@@ -119,7 +129,7 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                ProvideSharedElementHost { ComicRelateListScreen(/*comicId = id*/) }
+                ProvideSharedElementHost(backStackEntry) { ComicRelateListScreen(/*comicId = id*/) }
             }
             composable(
                 route = "comicRead/{id}",
@@ -175,7 +185,7 @@ fun AppScreen(
                 LaunchedEffect(searchContent, mainTag) {
                     comicViewModel.changeSearchComicContent(searchContent, mainTag)
                 }
-                ProvideSharedElementHost { ComicSearchResultScreen(backToOrigin = backToOrigin) }
+                ProvideSharedElementHost(backStackEntry) { ComicSearchResultScreen(backToOrigin = backToOrigin) }
             }
             composable(
                 route = "comicRanking/{targetType}/{targetValue}?period={period}",
@@ -188,7 +198,7 @@ fun AppScreen(
                     },
                 ),
             ) { backStackEntry ->
-                ProvideSharedElementHost {
+                ProvideSharedElementHost(backStackEntry) {
                     ComicRankingScreen(
                         targetType = backStackEntry.arguments?.getString("targetType").orEmpty(),
                         targetValue = backStackEntry.arguments?.getString("targetValue").orEmpty(),
@@ -196,7 +206,9 @@ fun AppScreen(
                     )
                 }
             }
-            composable(route = "comicRecommend") { ProvideSharedElementHost { ComicWeekRecommendScreen() } }
+            composable(route = "comicRecommend") { entry ->
+                ProvideSharedElementHost(entry) { ComicWeekRecommendScreen() }
+            }
             composable(
                 route = "comment/{comicId}",
                 arguments = listOf(
@@ -236,10 +248,29 @@ fun AppScreen(
     }
 }
 
+/**
+ * 给目的地提供共享元素宿主与「共享封面是否暂停」标记。
+ *
+ * 预测性返回预览时，上一页已经以 PreEnter 状态进场、但返回栈还没有出栈（栈顶仍是上一层），
+ * 这时共享封面要留在原页，等返回确认出栈后再飞。
+ */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun AnimatedContentScope.ProvideSharedElementHost(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalSharedElementHost provides this, content = content)
+private fun AnimatedContentScope.ProvideSharedElementHost(
+    entry: NavBackStackEntry,
+    content: @Composable () -> Unit,
+) {
+    val navController = LocalMainNavController.current
+    val backStack by navController.currentBackStack.collectAsState()
+    val suspended = sharedCoverSuspended(
+        isTopEntry = backStack.lastOrNull()?.id == entry.id,
+        entering = transition.currentState == EnterExitState.PreEnter,
+    )
+    CompositionLocalProvider(
+        LocalSharedElementHost provides this,
+        LocalSharedCoverSuspended provides suspended,
+        content = content,
+    )
 }
 
 val LocalMainNavController = staticCompositionLocalOf<NavHostController> {
