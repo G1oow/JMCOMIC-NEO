@@ -186,6 +186,11 @@ internal class TelegramBackAnimationState {
         this.progress = progress.coerceIn(0f, 1f)
     }
 
+    fun updateCancel(progress: Float, dragPx: Float) {
+        this.progress = progress.coerceIn(0f, 1f)
+        if (dragPx.isFinite()) this.dragPx = dragPx.coerceAtLeast(0f)
+    }
+
     fun updateCommit(progress: Float, slide: Float) {
         this.progress = progress.coerceIn(0f, 1f)
         this.slide = slide.coerceIn(0f, 1f)
@@ -385,10 +390,23 @@ fun AppNavHost(
             when (backAnimation.phase) {
                 TelegramBackPhase.Cancelling -> {
                     val fromId = backAnimation.fromEntryId
+                    val toId = backAnimation.toEntryId
                     val start = backAnimation.progress.coerceIn(0f, 1f)
-                    driveTelegramBackAnimation(TELEGRAM_BACK_CANCEL_MS, TelegramEaseOutQuint) { eased ->
-                        backAnimation.updateProgress((start * (1f - eased)).coerceIn(0f, 1f))
+                    val startDrag = backAnimation.dragPx
+                    val targetEntry = toId?.let { id ->
+                        composeNavigator.backStack.value.firstOrNull { it.id == id }
                     }
+                    // 极快手势可能还没挂上上一页，取消回弹前保证底层页也已参与布局
+                    if (targetEntry != null && transitionState.targetState != targetEntry) {
+                        transitionState.seekTo(TELEGRAM_BACK_PREVIEW_FRACTION, targetEntry)
+                    }
+                    driveTelegramBackAnimation(TELEGRAM_BACK_CANCEL_MS, TelegramEaseOutQuint) { eased ->
+                        backAnimation.updateCancel(
+                            progress = (start * (1f - eased)).coerceIn(0f, 1f),
+                            dragPx = if (startDrag.isFinite()) startDrag * (1f - eased) else Float.NaN,
+                        )
+                    }
+                    if (backAnimation.phase != TelegramBackPhase.Cancelling) return@LaunchedEffect
                     val fromEntry = fromId?.let { id ->
                         composeNavigator.backStack.value.firstOrNull { it.id == id }
                     } ?: backStackEntry
@@ -402,15 +420,21 @@ fun AppNavHost(
                     val stack = composeNavigator.backStack.value
                     val fromEntry = fromId?.let { id -> stack.firstOrNull { it.id == id } } ?: backStackEntry
                     val targetEntry = toId?.let { id -> stack.firstOrNull { it.id == id } }
+                    // 极快手势可能还没挂上上一页，提交动画开始前保证底层页已参与布局
+                    if (targetEntry != null && transitionState.targetState != targetEntry) {
+                        transitionState.seekTo(TELEGRAM_BACK_PREVIEW_FRACTION, targetEntry)
+                    }
+                    // 提交一开始就把当前页真正出栈：滑出动画期间再点列表卡片，不会被旧提交一起弹掉
+                    if (targetEntry != null && stack.lastOrNull() === fromEntry) {
+                        composeNavigator.popBackStack(fromEntry, false)
+                    }
                     driveTelegramBackAnimation(TELEGRAM_BACK_COMMIT_MS, TelegramEaseOutQuint) { eased ->
                         val progress = startProgress + (1f - startProgress) * eased
                         backAnimation.updateCommit(progress = progress, slide = eased)
                     }
+                    if (backAnimation.phase != TelegramBackPhase.Committing) return@LaunchedEffect
                     if (targetEntry != null) {
                         transitionState.snapTo(targetEntry)
-                        if (stack.any { it === fromEntry }) {
-                            composeNavigator.popBackStack(fromEntry, false)
-                        }
                     }
                     backAnimation.finish()
                 }
@@ -420,7 +444,24 @@ fun AppNavHost(
 
         // 普通导航（压栈 / 出栈）走默认的 SeekableTransitionState 补间
         LaunchedEffect(backStackEntry) {
-            if (backAnimation.phase != TelegramBackPhase.Idle) return@LaunchedEffect
+            if (backAnimation.active) {
+                if (backStackEntry.id == backAnimation.toEntryId) {
+                    // 提交时把当前页出栈到返回目标：仍由返回补间协程收尾
+                    return@LaunchedEffect
+                }
+                // 返回动画尚未结束时又发起了新导航：结束返回动画并按新目标过渡，
+                // 避免旧提交把新页面一起弹掉、留下共享封面叠加层
+                backAnimation.finish()
+                val stack = composeNavigator.backStack.value
+                val previousEntry = stack.dropLast(1).lastOrNull()
+                if (previousEntry != null && !directionTracker.lastWasPop) {
+                    transitionState.snapTo(previousEntry)
+                    transitionState.animateTo(backStackEntry)
+                } else {
+                    transitionState.snapTo(backStackEntry)
+                }
+                return@LaunchedEffect
+            }
             if (transitionState.currentState != backStackEntry) {
                 transitionState.animateTo(backStackEntry)
             } else if (transitionState.fraction != 0f) {
