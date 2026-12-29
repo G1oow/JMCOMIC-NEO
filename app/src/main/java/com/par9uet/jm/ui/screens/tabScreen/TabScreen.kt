@@ -27,13 +27,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.par9uet.jm.R
 import com.par9uet.jm.store.UserManager
 import com.par9uet.jm.ui.components.LoginRequiredPlaceholder
+import com.par9uet.jm.ui.navigation.AppNavHost
 import com.par9uet.jm.ui.screens.HomeScreen
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.screens.UserCollectComicScreen
@@ -97,7 +96,7 @@ fun TabScreen(
                         if (useNavigationRail) {
                             NavigationRailComponent()
                         }
-                        NavHost(
+                        AppNavHost(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxSize()
@@ -109,19 +108,19 @@ fun TabScreen(
                             popExitTransition = { motion.tabPopExit() },
                             startDestination = tabName
                         ) {
-                            composable("home") {
+                            appComposable("home") {
                                 Box(modifier = Modifier.fillMaxSize().background(pageBackground)) {
                                     HomeScreen()
                                 }
                             }
-                            composable("user") {
+                            appComposable("user") {
                                 CompositionLocalProvider(LocalTabHeader provides userHeader) {
                                     Box(modifier = Modifier.fillMaxSize().background(pageBackground)) {
                                         UserScreen()
                                     }
                                 }
                             }
-                            composable("collect") {
+                            appComposable("collect") {
                                 Box(modifier = Modifier.fillMaxSize().background(pageBackground)) {
                                     AnimatedContent(
                                         targetState = isLogin,
@@ -146,7 +145,7 @@ fun TabScreen(
                                     }
                                 }
                             }
-                            composable("download") {
+                            appComposable("download") {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
