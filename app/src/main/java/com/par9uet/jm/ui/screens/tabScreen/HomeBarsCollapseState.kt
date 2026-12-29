@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.par9uet.jm.ui.theme.AppMotionPolicy
@@ -30,7 +31,7 @@ import kotlinx.coroutines.launch
  * 首页顶栏 / 底栏的收起进度：0f 完全展开，1f 完全收起。
  *
  * 沿用旧版 TabChromeState 的策略——进度连续跟着手指走（只统计用户拖动，惯性不参与），松手再按
- * 位置和甩动方向补一段短动画收尾。收起过程不改列表视口：顶栏整体移出视口、底栏只抬内容区底边，
+ * 位置和甩动方向补一段短动画收尾。收起过程不改列表视口：顶栏整体移出视口、底栏胶囊平移出屏幕，
  * 滚动位移全部留给列表，滚动始终与手指 1:1，不会多出一段「额外的加速度」。
  */
 @Stable
@@ -74,15 +75,6 @@ class HomeBarsCollapseState internal constructor(
             settle(available.y)
             return Velocity.Zero
         }
-    }
-
-    /** 按当前滚动位置直接同步形态，不播动画（首次进入 / 切回首页）。 */
-    fun syncFromScrollPosition(collapsed: Boolean) {
-        settleJob?.cancel()
-        settleJob = null
-        dragDirection = 0f
-        reverseDragPx = 0f
-        progress = if (collapsed) 1f else 0f
     }
 
     /** 回到列表顶部等场景展开栏位。 */
@@ -149,15 +141,16 @@ class HomeBarsCollapseState internal constructor(
 }
 
 @Composable
-fun rememberHomeBarsCollapseState(): HomeBarsCollapseState {
+fun rememberHomeBarsCollapseState(navigationBarInset: Dp = 0.dp): HomeBarsCollapseState {
     val density = LocalDensity.current
     val motion = LocalAppMotion.current
     val scope = rememberCoroutineScope()
-    return remember(density, motion, scope) {
+    return remember(density, motion, scope, navigationBarInset) {
         HomeBarsCollapseState(
             scope = scope,
             motion = motion,
-            dragDistancePx = with(density) { HOME_BARS_DRAG_DISTANCE.toPx() },
+            // 拖动行程 = 胶囊滑出屏幕的行程：手指滑多少胶囊就走多少
+            dragDistancePx = with(density) { capsuleTravel(navigationBarInset).toPx() },
             settleVelocityPx = with(density) { HOME_BARS_SETTLE_VELOCITY.toPx() },
             directionTogglePx = with(density) { HOME_BARS_DIRECTION_TOGGLE.toPx() },
         )
@@ -166,12 +159,6 @@ fun rememberHomeBarsCollapseState(): HomeBarsCollapseState {
 
 /** 由 TabScreen 提供；独立使用 HomeScreen 时为 null，不启用滚动联动。 */
 val LocalHomeBarsCollapseState = staticCompositionLocalOf<HomeBarsCollapseState?> { null }
-
-/**
- * 从完全展开拖到完全收起需要滑过的距离：与底栏高度一致，底栏像被手指推出去一样 1:1 滑出；
- * 顶栏本体只有搜索那一栏（46dp），在这一段里更早滑干净。
- */
-private val HOME_BARS_DRAG_DISTANCE = 64.dp
 
 /** 松手时超过这个速度就顺着甩动方向收起或展开。 */
 private val HOME_BARS_SETTLE_VELOCITY = 600.dp

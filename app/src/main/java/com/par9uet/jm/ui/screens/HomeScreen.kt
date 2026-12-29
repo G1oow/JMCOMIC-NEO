@@ -118,8 +118,8 @@ import com.par9uet.jm.ui.components.adaptiveComicGridCells
 import com.par9uet.jm.ui.screens.tabScreen.HomeBarsCollapseState
 import com.par9uet.jm.ui.screens.tabScreen.LocalHomeBarsCollapseState
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
+import com.par9uet.jm.ui.screens.tabScreen.TabCapsuleClearance
 import com.par9uet.jm.ui.theme.AppRadius
-import com.par9uet.jm.ui.theme.AppBottomBarHeight
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.LocalAppMotion
@@ -164,7 +164,6 @@ private const val HOME_FEATURED_DOT_SIZE_DP = 6
 private const val HOME_FEATURED_DOT_ACTIVE_WIDTH_DP = 14
 private const val HOME_FEATURED_DOT_STEP_DP = 10
 private const val HOME_FEATURED_INDICATOR_END_DP = 14
-private const val HOME_BARS_COLLAPSE_THRESHOLD_DP = 48
 
 private val HOME_FEATURED_CARD_HEIGHT = 200.dp
 
@@ -364,19 +363,13 @@ private fun HomeContent(
     val currentPageData = categories.getOrNull(selectedTabIndex)
     val gridState = rememberLazyGridState()
     val homeBarsCollapse = LocalHomeBarsCollapseState.current
-    val collapseThresholdPx = with(LocalDensity.current) {
-        HOME_BARS_COLLAPSE_THRESHOLD_DP.dp.toPx()
-    }
     val barsScrollModifier = remember(homeBarsCollapse) {
         if (homeBarsCollapse == null) Modifier else Modifier.nestedScroll(homeBarsCollapse.nestedScrollConnection)
     }
-    LaunchedEffect(gridState, homeBarsCollapse, collapseThresholdPx) {
+    LaunchedEffect(gridState, homeBarsCollapse) {
         val collapseState = homeBarsCollapse ?: return@LaunchedEffect
-        // 首次进入或切回首页时按当前滚动位置同步形态，不播动画
-        collapseState.syncFromScrollPosition(
-            collapsed = gridState.firstVisibleItemIndex > 0 ||
-                gridState.firstVisibleItemScrollOffset >= collapseThresholdPx
-        )
+        // 滚回列表顶部时把栏位展开。进入 / 切回首页不按滚动位置直接收起，
+        // 否则从其他 Tab 回来时底栏会瞬间消失；离开首页时收起进度已由 TabScreen 复位
         snapshotFlow {
             gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
         }.distinctUntilChanged().collect { atTop ->
@@ -668,13 +661,13 @@ private fun HomeContent(
             }
             val density = LocalDensity.current
             val tabBarVisible = bottomClearance > 0.dp
-            // 底边避让按「底栏展开」算静态值，收起的落差用收起进度在绘制期补，按钮跟着底栏一起上下移动
+            // 底边避让按「胶囊展开」算静态值，收起的落差用收起进度在绘制期补，按钮跟着胶囊一起上下移动
             val scrollToTopBaseClearance = if (tabBarVisible) {
-                with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + AppBottomBarHeight
+                with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + TabCapsuleClearance
             } else {
                 0.dp
             }
-            val tabBarLiftPx = with(density) { AppBottomBarHeight.toPx() }
+            val tabBarLiftPx = with(density) { TabCapsuleClearance.toPx() }
             ScrollToTopButton(
                 gridState = gridState,
                 modifier = Modifier
