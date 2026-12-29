@@ -1,6 +1,11 @@
 package com.par9uet.jm.ui.screens
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,16 +31,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import com.par9uet.jm.R
+import com.par9uet.jm.ui.theme.LocalAppMotion
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -90,8 +93,6 @@ fun LoadingScreen(
     var tipIndex by remember {
         mutableIntStateOf(Random.nextInt(LOADING_TIPS.size))
     }
-    val context = LocalContext.current
-
     LaunchedEffect(Unit) {
         while (true) {
             delay(3000L)
@@ -104,13 +105,23 @@ fun LoadingScreen(
         }
     }
 
-    // 只取 adaptive-icon 的前景层：mipmap/logo 自带深色底板，加载页需要背景透出页面底色，
-    // 因此直接用无底色的 logo_foreground 矢量；仍走 Bitmap 以兼容 adaptive-icon XML。
-    val logoBitmap = remember {
-        runCatching {
-            ContextCompat.getDrawable(context, R.drawable.logo_foreground)?.toBitmap()
-        }.getOrNull()
+    val motion = LocalAppMotion.current
+    // 花瓣层持续旋转、JM 字标保持静止：与系统开屏图标同形同向，加载页出现后花瓣转起来。
+    val petalRotation = if (motion.enabled) {
+        val transition = rememberInfiniteTransition(label = "logoPetals")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = motion.splashSpinMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "logoPetalsRotation",
+        )
+    } else {
+        null
     }
+    val logoBackground = MaterialTheme.colorScheme.background
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -125,14 +136,20 @@ fun LoadingScreen(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.padding(horizontal = 32.dp)
             ) {
-                // 应用 Logo（无底色），圆形裁剪
-                logoBitmap?.let { bmp ->
+                // 应用 Logo：花瓣层旋转，JM 字标用页面底色着色以露出镂空
+                Box(modifier = Modifier.size(120.dp)) {
                     Image(
-                        bitmap = bmp.asImageBitmap(),
+                        painter = painterResource(R.drawable.logo_petals),
                         contentDescription = null,
                         modifier = Modifier
-                            .size(120.dp)
-                            .clip(CircleShape)
+                            .fillMaxSize()
+                            .graphicsLayer { rotationZ = petalRotation?.value ?: 0f }
+                    )
+                    Image(
+                        painter = painterResource(R.drawable.logo_wordmark),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(logoBackground),
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
 

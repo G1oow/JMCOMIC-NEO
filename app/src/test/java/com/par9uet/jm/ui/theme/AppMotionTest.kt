@@ -96,6 +96,14 @@ class AppMotionTest {
     }
 
     @Test
+    fun splashPetalsSpinStopsWhenAnimationsAreOff() {
+        assertEquals(0, appMotionPolicy(35, 0f).splashSpinMs)
+        val normal = appMotionPolicy(35, 1f)
+        assertTrue(normal.splashSpinMs > 0)
+        assertEquals(normal.splashSpinMs, appMotionPolicy(35, 2f).splashSpinMs)
+    }
+
+    @Test
     fun expandCollapseFollowsEnterDuration() {
         assertEquals(0, appMotionPolicy(35, 0f).expandCollapseMs)
         val normal = appMotionPolicy(35, 1f)
