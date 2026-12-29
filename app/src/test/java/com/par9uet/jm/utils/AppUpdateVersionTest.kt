@@ -43,8 +43,8 @@ class AppUpdateVersionTest {
     @Test
     fun prefersApkAssetMatchingReleaseVersion() {
         val assets = listOf(
-            ReleaseApkAsset("jm-mobile_v1.2.5_aaaa.apk", "https://example.com/old.apk"),
-            ReleaseApkAsset("jm-mobile_v1.2.6_bbbb.apk", "https://example.com/new.apk"),
+            ReleaseApkAsset("JMcomic-Neo_v1.2.5.apk", "https://example.com/old.apk"),
+            ReleaseApkAsset("JMcomic-Neo_v1.2.6.apk", "https://example.com/new.apk"),
         )
 
         assertEquals("https://example.com/new.apk", selectApkAsset(assets, "v1.2.6")?.downloadUrl)

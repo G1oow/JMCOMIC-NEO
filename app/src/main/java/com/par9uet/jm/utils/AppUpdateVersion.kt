@@ -176,14 +176,14 @@ fun isUpdateAvailable(remoteVersion: String, installedVersion: String): Boolean 
 /**
  * 从 Release 资源中挑出可下载的 APK。
  *
- * 优先匹配文件名里带版本号的那个（`jm-mobile_v{version}_{hash}.apk`），
+ * 优先匹配文件名里带版本号的那个（`JMcomic-Neo_v{version}.apk`），
  * 否则退回第一个 APK，避免发布时改了命名规则就完全下载不了。
  */
 fun selectApkAsset(assets: List<ReleaseApkAsset>, version: String): ReleaseApkAsset? {
     val apkAssets = assets.filter {
         it.name.endsWith(".apk", ignoreCase = true) && it.downloadUrl.isNotBlank()
     }
-    val expected = "jm-mobile_v${normalizeVersion(version)}"
+    val expected = "JMcomic-Neo_v${normalizeVersion(version)}"
     return apkAssets.firstOrNull { it.name.contains(expected, ignoreCase = true) }
         ?: apkAssets.firstOrNull()
 }

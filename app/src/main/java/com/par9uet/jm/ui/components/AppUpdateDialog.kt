@@ -135,7 +135,7 @@ fun AppUpdateDialog(
                         downloadManager.start(
                             AppUpdateDownloadRequest(
                                 version = release.version,
-                                fileName = release.fileName.ifBlank { "jm-mobile_v${release.version}.apk" },
+                                fileName = release.fileName.ifBlank { "JMcomic-Neo_v${release.version}.apk" },
                                 downloadUrl = release.downloadUrl,
                             )
                         )

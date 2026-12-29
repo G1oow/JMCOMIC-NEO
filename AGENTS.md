@@ -213,7 +213,7 @@ VERSION_NAME=1.2.6
 - `VERSION_NAME` 用 `MAJOR.MINOR.PATCH` 三段数字，逐段单调递增；不带 `v` 前缀，不带构建号、日期或 `-beta` 之外的标记。应用内更新检查按它逐段比较，命名乱序会让用户收不到更新或反复被提示。
 - 预发布版本号写作 `MAJOR.MINOR.PATCH-beta.N`（如 `2.0.0-beta.1`）。`utils/AppUpdateVersion.kt` 的 `normalizeVersion()` 会截掉第一个 `-` 起的后缀，`compareVersion()` 只比较前三段数字，所以 beta 版会被判为比同基线的正式版更新；`VERSION_CODE` 仍须严格递增（`001` 这类前导零写法的实际值是 1，低于现网会导致 `INSTALL_FAILED_VERSION_DOWNGRADE` 覆盖安装失败）。
 - 标签统一为 `v{VERSION_NAME}`，在 PR 合并之后打并推送，推送标签即触发 `Release APK` workflow；标签必须与 `version.properties` 一致，不一致会导致 Release 和安装包版本对不上。
-- APK 输出名自动带上版本与短 hash：`jm-mobile_v{versionName}_{gitHash}.apk`；应用内更新按 `jm-mobile_v{versionName}` 前缀挑选下载资产，改命名规则要同步改 `selectApkAsset`。
+- 发版产物统一按 `JMcomic-Neo_v{VERSION_NAME}` 命名：构建产物与 GitHub Release 资产为 `JMcomic-Neo_v{VERSION_NAME}.apk`，Actions artifact 为 `JMcomic-Neo_v{VERSION_NAME}`（zip 内为同名 APK），Release 标签与标题为 `v{VERSION_NAME}`；应用内更新按 `JMcomic-Neo_v{VERSION_NAME}` 前缀挑选下载资产，改命名规则要同步改 `selectApkAsset`。
 - 只有可见变化才升号：纯 CI、文档改动不升 `VERSION_CODE`。
 - 面向用户的变更同步更新 `CHANGELOG.md`（若存在）：平时累积在 `# 未发布` 下，发版时改成 `# vX.Y.Z`，CI 会把该段落写进 Release 说明。
 - **发版前必须加载 `release-notes` skill**：准备 `# vX.Y.Z` 段落（含破坏性变更、迁移与兼容影响）时，先加载并按 `release-notes` skill 的分组与措辞整理，正式版与 beta 预发布都适用；不要凭记忆直接拼条目。
@@ -237,9 +237,10 @@ VERSION_NAME=1.2.6
 
 ### CI
 
-`.github/workflows/android-release.yml`：推送 `v*` 标签或手动 `workflow_dispatch` 时构建 Release APK，构建成功后自动发布到 GitHub Releases（标签 `v{VERSION_NAME}`，资产为 `jm-mobile_v*_*.apk`），同时上传 `jm-mobile-release` artifact（保留 14 天）。需要仓库 Secrets：`JM_RELEASE_KEYSTORE_BASE64`（keystore 的 base64）、`JM_RELEASE_STORE_PASSWORD`、`JM_RELEASE_KEY_ALIAS`、`JM_RELEASE_KEY_PASSWORD`。
+`.github/workflows/android-release.yml`：推送 `v*` 标签或手动 `workflow_dispatch` 时构建 Release APK，构建成功后自动发布到 GitHub Releases（标签与标题 `v{VERSION_NAME}`，资产为 `JMcomic-Neo_v{VERSION_NAME}.apk`），同时上传同基名的 `JMcomic-Neo_v{VERSION_NAME}` artifact（保留 14 天）。需要仓库 Secrets：`JM_RELEASE_KEYSTORE_BASE64`（keystore 的 base64）、`JM_RELEASE_STORE_PASSWORD`、`JM_RELEASE_KEY_ALIAS`、`JM_RELEASE_KEY_PASSWORD`。
 
 - 发布步骤 `Publish GitHub release` 只在 `main` / `beta` 分支或 `v*` 标签上执行；其他分支上的验证构建只产出 artifact，不会创建标签和 Release。版本名里带 `-` 时按预发布发布（`--prerelease --latest=false`），否则按正式版发布（`--latest`）。
+- 产物命名：Release 标签/标题固定为 `v{VERSION_NAME}`，Release 资产与 Actions artifact 统一用 `JMcomic-Neo_v{VERSION_NAME}` 基名；标签触发时 CI 校验 `github.ref_name` 必须等于 `v{VERSION_NAME}`，发布前校验 Gradle 产出的 APK 文件名符合该规范，不符直接失败。
 - 同名 Release 已存在时更新说明并覆盖 APK（`--clobber`），重复构建同一版本不会失败。
 
 - 修 CI 时优先在分支上 `gh workflow run ... --ref <branch>` 验证，再合入 `main`。
@@ -254,7 +255,7 @@ VERSION_NAME=1.2.6
 3. 先推本地 `dev` 到远端：`git push origin dev`。
 4. 提交 PR 到 `main`：`gh pr create --base main --head dev`，标题与发版提交一致，正文按第 8 节写。想先验证构建时在 `dev` 上跑 `gh workflow run android-release.yml --ref dev`（分支上只出 artifact，不发布）。
 5. 合并 PR 后触发标签发版：`git tag v{VERSION_NAME} && git push origin v{VERSION_NAME}`，标签推送会触发 `Release APK` workflow 构建并创建 Release（正式版 `--latest`，预发布 `--prerelease --latest=false`）。等价写法是合并后在 `main` 上 `gh workflow run android-release.yml --ref main`，由 workflow 创建标签。
-6. 核对发布结果：`gh release view v{VERSION_NAME}` 确认非草稿、正式版标记 latest、资产为 `jm-mobile_v{VERSION_NAME}_*.apk`、说明里含 release note 段落；再确认 `releases/latest` 指向新版本。
+6. 核对发布结果：`gh release view v{VERSION_NAME}` 确认非草稿、正式版标记 latest、资产为 `JMcomic-Neo_v{VERSION_NAME}.apk`、说明里含 release note 段落；再确认 `releases/latest` 指向新版本。
 7. Release 发布后再关闭对应 issue，在关闭说明里写清版本号与未覆盖的验证边界。
 
 - 预发布走 `beta` 分支的同一条流程：版本提升与 `CHANGELOG.md` 提交在 `beta`，标签为 `v{MAJOR.MINOR.PATCH}-beta.N`。
