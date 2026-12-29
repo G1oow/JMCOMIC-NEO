@@ -144,6 +144,10 @@ internal class TelegramBackAnimationState {
     var leftEdge by mutableStateOf(true)
         private set
 
+    /** 只有闲置 / 非闲置需要驱动页面重组；提交与取消阶段切换不触发页面重组。 */
+    private val activeState = derivedStateOf { phase != TelegramBackPhase.Idle }
+    val active: Boolean get() = activeState.value
+
     fun startPreview(
         fromEntryId: String,
         toEntryId: String,
@@ -161,11 +165,9 @@ internal class TelegramBackAnimationState {
         phase = TelegramBackPhase.Preview
     }
 
-    fun updatePreview(progress: Float, touchY: Float, leftEdge: Boolean) {
+    fun updatePreview(progress: Float) {
         if (phase != TelegramBackPhase.Preview) return
         this.progress = progress.coerceIn(0f, 1f)
-        if (touchY.isFinite()) this.touchY = touchY
-        this.leftEdge = leftEdge
     }
 
     fun updateProgress(progress: Float) {
@@ -315,13 +317,13 @@ fun AppNavHost(
         var completed = false
         try {
             events.collect { event ->
-                val leftEdge = when (event.swipeEdge) {
-                    BackEventCompat.EDGE_LEFT -> true
-                    BackEventCompat.EDGE_RIGHT -> false
-                    else -> event.touchX < screenWidthPx / 2f
-                }
                 if (!sawEvent) {
                     sawEvent = true
+                    val leftEdge = when (event.swipeEdge) {
+                        BackEventCompat.EDGE_LEFT -> true
+                        BackEventCompat.EDGE_RIGHT -> false
+                        else -> event.touchX < screenWidthPx / 2f
+                    }
                     composeNavigator.prepareForTransition(from)
                     composeNavigator.prepareForTransition(to)
                     backAnimation.startPreview(
@@ -332,7 +334,7 @@ fun AppNavHost(
                         leftEdge = leftEdge,
                     )
                 } else {
-                    backAnimation.updatePreview(event.progress, event.touchY, leftEdge)
+                    backAnimation.updatePreview(event.progress)
                 }
             }
             completed = true
@@ -353,13 +355,13 @@ fun AppNavHost(
         val transitionState = remember { SeekableTransitionState(backStackEntry) }
         val transition = rememberTransition(transitionState, label = "entry")
 
-        // 拖动期间：把当前手势进度同步到 SeekableTransitionState，驱动共享封面跟随进度
-        LaunchedEffect(backAnimation.phase, backAnimation.progress, backAnimation.toEntryId) {
+        // 进入预览时只 seek 一次，让上一页参与布局；拖动期间不再 seek，避免每帧重建过渡
+        LaunchedEffect(backAnimation.phase, backAnimation.toEntryId) {
             if (backAnimation.phase == TelegramBackPhase.Preview) {
                 val target = backAnimation.toEntryId?.let { id ->
                     composeNavigator.backStack.value.firstOrNull { it.id == id }
                 } ?: return@LaunchedEffect
-                transitionState.seekTo(backAnimation.progress.coerceIn(0f, 1f), target)
+                transitionState.seekTo(TELEGRAM_BACK_PREVIEW_FRACTION, target)
             }
         }
 
@@ -368,17 +370,9 @@ fun AppNavHost(
             when (backAnimation.phase) {
                 TelegramBackPhase.Cancelling -> {
                     val fromId = backAnimation.fromEntryId
-                    val toId = backAnimation.toEntryId
                     val start = backAnimation.progress.coerceIn(0f, 1f)
-                    val targetEntry = toId?.let { id ->
-                        composeNavigator.backStack.value.firstOrNull { it.id == id }
-                    }
                     driveTelegramBackAnimation(TELEGRAM_BACK_CANCEL_MS, TelegramEaseOutQuint) { eased ->
-                        val value = (start * (1f - eased)).coerceIn(0f, 1f)
-                        backAnimation.updateProgress(value)
-                        if (targetEntry != null) {
-                            transitionState.seekTo(value, targetEntry)
-                        }
+                        backAnimation.updateProgress((start * (1f - eased)).coerceIn(0f, 1f))
                     }
                     val fromEntry = fromId?.let { id ->
                         composeNavigator.backStack.value.firstOrNull { it.id == id }
@@ -396,9 +390,6 @@ fun AppNavHost(
                     driveTelegramBackAnimation(TELEGRAM_BACK_COMMIT_MS, TelegramEaseOutQuint) { eased ->
                         val progress = startProgress + (1f - startProgress) * eased
                         backAnimation.updateCommit(progress = progress, slide = eased)
-                        if (targetEntry != null) {
-                            transitionState.seekTo(progress, targetEntry)
-                        }
                     }
                     if (targetEntry != null) {
                         transitionState.snapTo(targetEntry)
@@ -476,7 +467,7 @@ fun AppNavHost(
                 contentAlignment = Alignment.TopStart,
                 contentKey = { it.id },
             ) { entry ->
-                val inBackAnimation = backAnimation.phase != TelegramBackPhase.Idle
+                val inBackAnimation = backAnimation.active
                 val currentEntry =
                     if (inBackAnimation) {
                         entry
@@ -539,10 +530,11 @@ private fun predictiveBackExit(motion: AppMotionPolicy): ExitTransition =
 
 /**
  * 给目的地页面套上 Telegram 预测性返回的卡片变换：
- * - 当前页：按手势进度缩成圆角卡片；提交时继续缩放并向右滑出
- * - 上一页：全屏垫底，盖一层随进度渐隐的黑色遮罩
+ * - 当前页：随拖动线性缩成圆角卡片并右移跟手；提交时继续滑出整屏
+ * - 上一页：全屏垫底，盖一层遮罩（提交滑出时按露出宽度渐隐）
  *
- * 进度只在 graphicsLayer / draw 阶段读取，拖动过程中不会触发页面重组。
+ * 修饰符始终挂在页面上，所有状态只在 graphicsLayer / draw 阶段读取，
+ * 拖动过程中既不重组页面，也不每帧重建层节点。
  */
 @Composable
 private fun Modifier.telegramBackPage(entryId: String): Modifier {
@@ -558,73 +550,73 @@ private fun Modifier.telegramBackPage(entryId: String): Modifier {
         )
     }
     if (back == null) return this
-    val role = telegramBackRole(back.phase, entryId, back.fromEntryId, back.toEntryId)
-    return when (role) {
-        TelegramBackRole.Card -> graphicsLayer {
-            val width = size.width
-            val height = size.height
-            val maxOffsetPx = TELEGRAM_BACK_MAX_OFFSET_DP * this.density
-            val phase = back.phase
-            val scale: Float
-            val translation: Float
-            if (phase == TelegramBackPhase.Committing) {
-                scale = telegramCommitScale(
-                    progress = back.commitStartProgress,
-                    slide = back.slide,
-                    widthPx = width,
-                    maxOffsetPx = maxOffsetPx,
-                )
-                translation = telegramCommitTranslationX(
-                    progress = back.commitStartProgress,
-                    slide = back.slide,
-                    widthPx = width,
-                    maxOffsetPx = maxOffsetPx,
-                )
+    return this
+        .graphicsLayer {
+            val role = telegramBackRole(back.phase, entryId, back.fromEntryId, back.toEntryId)
+            if (role == TelegramBackRole.Card) {
+                val width = size.width
+                val height = size.height
+                val travelPx = TELEGRAM_BACK_DRAG_TRAVEL_DP * this.density
+                val scale: Float
+                val translation: Float
+                if (back.phase == TelegramBackPhase.Committing) {
+                    scale = telegramCommitScale(back.commitStartProgress, back.slide)
+                    translation = telegramCommitTranslationX(
+                        startProgress = back.commitStartProgress,
+                        slide = back.slide,
+                        widthPx = width,
+                        travelPx = travelPx,
+                    )
+                } else {
+                    scale = telegramPreviewScale(back.progress)
+                    translation = telegramPreviewTranslationX(back.progress, width, travelPx)
+                }
+                val touchY = back.touchY
+                    .takeIf { it.isFinite() }
+                    ?.coerceIn(0f, height)
+                    ?: (height / 2f)
+                val pivotX = if (width > 0f) {
+                    (telegramPivotX(width, back.leftEdge, TELEGRAM_BACK_PIVOT_INSET_DP * this.density) / width)
+                        .coerceIn(0f, 1f)
+                } else {
+                    0.5f
+                }
+                val pivotY = if (height > 0f) (touchY / height).coerceIn(0f, 1f) else 0.5f
+                scaleX = scale
+                scaleY = scale
+                translationX = translation
+                transformOrigin = TransformOrigin(pivotX, pivotY)
+                shape = cornerShape
+                clip = true
             } else {
-                scale = telegramPreviewScale(back.progress)
-                translation = 0f
+                scaleX = 1f
+                scaleY = 1f
+                translationX = 0f
+                clip = false
             }
-            val touchY = back.touchY
-                .takeIf { it.isFinite() }
-                ?.coerceIn(0f, height)
-                ?: (height / 2f)
-            val pivotX = if (width > 0f) {
-                (telegramPivotX(width, back.leftEdge, TELEGRAM_BACK_PIVOT_INSET_DP * this.density) / width)
-                    .coerceIn(0f, 1f)
-            } else {
-                0.5f
-            }
-            val pivotY = if (height > 0f) (touchY / height).coerceIn(0f, 1f) else 0.5f
-            scaleX = scale
-            scaleY = scale
-            translationX = translation
-            transformOrigin = TransformOrigin(pivotX, pivotY)
-            shape = cornerShape
-            clip = true
         }
-        TelegramBackRole.Underlay -> drawWithContent {
+        .drawWithContent {
             drawContent()
-            val alpha = if (back.phase == TelegramBackPhase.Committing) {
-                telegramScrimAlpha(
-                    progress = back.commitStartProgress,
-                    slide = back.slide,
-                    widthPx = size.width,
-                    maxOffsetPx = TELEGRAM_BACK_MAX_OFFSET_DP * density,
-                )
-            } else {
-                telegramScrimAlpha(
-                    progress = back.progress,
-                    slide = 0f,
-                    widthPx = size.width,
-                    maxOffsetPx = TELEGRAM_BACK_MAX_OFFSET_DP * density,
-                )
-            }
-            if (alpha > 0f) {
-                drawRect(color = Color.Black, alpha = alpha)
+            val role = telegramBackRole(back.phase, entryId, back.fromEntryId, back.toEntryId)
+            if (role == TelegramBackRole.Underlay) {
+                val alpha = if (back.phase == TelegramBackPhase.Committing) {
+                    telegramScrimAlpha(
+                        translationX = telegramCommitTranslationX(
+                            startProgress = back.commitStartProgress,
+                            slide = back.slide,
+                            widthPx = size.width,
+                            travelPx = TELEGRAM_BACK_DRAG_TRAVEL_DP * density,
+                        ),
+                        widthPx = size.width,
+                    )
+                } else {
+                    TELEGRAM_BACK_PREVIEW_SCRIM_ALPHA
+                }
+                if (alpha > 0f) {
+                    drawRect(color = Color.Black, alpha = alpha)
+                }
             }
         }
-        TelegramBackRole.None -> this
-    }
 }
 
 /** 读取屏幕物理圆角半径（Telegram 用 display corner radius 裁卡片）；没有圆角时退回 16dp。 */

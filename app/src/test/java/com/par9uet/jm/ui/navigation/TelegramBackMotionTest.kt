@@ -7,56 +7,63 @@ import org.junit.Test
 
 class TelegramBackMotionTest {
     @Test
-    fun previewScaleShrinksToOneTenthWithDecelerateCurve() {
+    fun previewScaleTracksProgressLinearly() {
         assertEquals(1f, telegramPreviewScale(0f), 1e-4f)
+        assertEquals(0.95f, telegramPreviewScale(0.5f), 1e-4f)
         assertEquals(0.9f, telegramPreviewScale(1f), 1e-4f)
-        assertEquals(telegramPreviewScale(1.2f), telegramPreviewScale(1f), 1e-4f)
-        // StandardDecelerate 起步很快：半程已经走完大半缩放
-        assertTrue(telegramPreviewScale(0.5f) < 0.935f)
+        assertEquals(0.9f, telegramPreviewScale(1.4f), 1e-4f)
         assertTrue(telegramPreviewScale(0.25f) > telegramPreviewScale(0.75f))
     }
 
     @Test
+    fun previewTranslationFollowsProgressAndCapsAtScreenWidth() {
+        assertEquals(0f, telegramPreviewTranslationX(0f, widthPx = 1080f, travelPx = 735f), 1e-3f)
+        assertEquals(367.5f, telegramPreviewTranslationX(0.5f, widthPx = 1080f, travelPx = 735f), 1e-3f)
+        assertEquals(735f, telegramPreviewTranslationX(1f, widthPx = 1080f, travelPx = 735f), 1e-3f)
+        // 位移上限不超过屏宽
+        assertEquals(200f, telegramPreviewTranslationX(0.5f, widthPx = 400f, travelPx = 800f), 1e-3f)
+        assertEquals(0f, telegramPreviewTranslationX(0.5f, widthPx = 0f, travelPx = 100f), 1e-3f)
+    }
+
+    @Test
     fun commitScaleIsContinuousWithPreviewAndEndsAtNinetyPercent() {
-        val width = 1080f
-        val maxOffset = 168f
         listOf(0f, 0.3f, 0.6f, 1f).forEach { progress ->
             assertEquals(
                 telegramPreviewScale(progress),
-                telegramCommitScale(progress, 0f, width, maxOffset),
+                telegramCommitScale(progress, 0f),
                 1e-4f,
             )
         }
-        assertEquals(0.9f, telegramCommitScale(0.4f, 1f, width, maxOffset), 1e-4f)
+        assertEquals(0.9f, telegramCommitScale(0.4f, 1f), 1e-4f)
+        assertTrue(telegramCommitScale(0.4f, 0.5f) >= telegramCommitScale(0.4f, 1f))
+    }
+
+    @Test
+    fun commitTranslationSlidesCardOffFromPreviewOffset() {
+        val width = 1080f
+        val travel = 735f
+        assertEquals(
+            telegramPreviewTranslationX(0.4f, width, travel),
+            telegramCommitTranslationX(0.4f, 0f, width, travel),
+            1e-3f,
+        )
+        assertEquals(width, telegramCommitTranslationX(0.4f, 1f, width, travel), 1e-3f)
         assertTrue(
-            telegramCommitScale(0.4f, 0.5f, width, maxOffset) >=
-                telegramCommitScale(0.4f, 1f, width, maxOffset),
+            telegramCommitTranslationX(0.4f, 0.25f, width, travel) <
+                telegramCommitTranslationX(0.4f, 0.75f, width, travel),
         )
     }
 
     @Test
-    fun commitTranslationSlidesCardOffToTheRight() {
+    fun scrimDimsUnderlayDuringPreviewAndFadesAsCardSlidesAway() {
         val width = 1080f
-        val maxOffset = 168f
-        assertEquals(0f, telegramCommitTranslationX(0.5f, 0f, width, maxOffset), 1e-3f)
-        assertEquals(width, telegramCommitTranslationX(0.5f, 1f, width, maxOffset), 1e-3f)
-        assertTrue(
-            telegramCommitTranslationX(0.5f, 0.25f, width, maxOffset) <
-                telegramCommitTranslationX(0.5f, 0.75f, width, maxOffset),
-        )
-    }
-
-    @Test
-    fun scrimDimsUnderlayDuringPreviewAndFadesOnCommit() {
-        val width = 1080f
-        val maxOffset = 168f
-        val preview = telegramScrimAlpha(0.5f, 0f, width, maxOffset)
-        assertEquals(0.8f * (120f / 255f), preview, 1e-3f)
-        assertEquals(0f, telegramScrimAlpha(0.5f, 1f, width, maxOffset), 1e-4f)
-        assertTrue(
-            telegramScrimAlpha(0.5f, 0.5f, width, maxOffset) <= preview,
-        )
-        assertEquals(0f, telegramScrimAlpha(0.5f, 0f, 0f, maxOffset), 1e-4f)
+        val previewAlpha = TELEGRAM_BACK_PREVIEW_SCRIM_ALPHA
+        assertEquals(0.8f * (120f / 255f), previewAlpha, 1e-3f)
+        assertEquals(previewAlpha, telegramScrimAlpha(0f, width), 1e-3f)
+        assertEquals(0.5f * (120f / 255f), telegramScrimAlpha(width * 0.5f, width), 1e-3f)
+        assertEquals(0f, telegramScrimAlpha(width, width), 1e-4f)
+        assertTrue(telegramScrimAlpha(width * 0.3f, width) < telegramScrimAlpha(width * 0.1f, width))
+        assertEquals(0f, telegramScrimAlpha(0f, 0f), 1e-4f)
     }
 
     @Test
