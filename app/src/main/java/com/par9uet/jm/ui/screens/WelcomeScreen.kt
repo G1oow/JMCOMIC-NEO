@@ -120,7 +120,7 @@ fun WelcomeScreen(
     userViewModel: UserViewModel = koinActivityViewModel(),
 ) {
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
-    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     val loginState by userViewModel.loginState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val biometricCaps = remember(context) { biometricCapabilities(context) }

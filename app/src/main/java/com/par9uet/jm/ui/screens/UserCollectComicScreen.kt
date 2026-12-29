@@ -144,7 +144,7 @@ fun UserCollectComicScreen(
     val imageLoader: ImageLoader = getKoin().get()
     val userManager: UserManager = getKoin().get()
     val collectComicLazyPagingItems = userViewModel.collectComicPager.collectAsLazyPagingItems()
-    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     val order by userViewModel.collectComicOrder.collectAsStateWithLifecycle()
     val collectComicFilter by userViewModel.collectComicFilter.collectAsStateWithLifecycle()
     val tagCountMap by userViewModel.collectTagCounts.collectAsStateWithLifecycle()

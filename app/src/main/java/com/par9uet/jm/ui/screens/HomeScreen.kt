@@ -318,7 +318,7 @@ private fun HomeContent(
     val mainNavController = LocalMainNavController.current
     val homeComicState by comicViewModel.homeComicState.collectAsStateWithLifecycle()
     val weekDataState by comicViewModel.weekDataState.collectAsStateWithLifecycle()
-    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsStateWithLifecycle()
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()

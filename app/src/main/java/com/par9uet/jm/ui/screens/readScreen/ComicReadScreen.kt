@@ -139,7 +139,7 @@ fun ComicReadScreen(
         localSetting.readerDarkBrightnessPercent,
         brightnessOverride,
     )
-    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     val comicPicState by comicReadViewModel.comicPicState.collectAsStateWithLifecycle()
     val comicDetailState by comicReadViewModel.comicDetailState.collectAsStateWithLifecycle()
     val localChapterList by comicReadViewModel.localChapterList.collectAsStateWithLifecycle()

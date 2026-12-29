@@ -13,7 +13,6 @@ import com.par9uet.jm.ui.models.CommonUIState
 import com.par9uet.jm.utils.log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 class UserManager(
@@ -25,7 +24,15 @@ class UserManager(
     private val _userState = MutableStateFlow(CommonUIState<User>())
     val userState = _userState.asStateFlow()
 
-    val isLoginState = _userState.map { (it.data?.id ?: 0) > 0 }
+    // 与 userState 同步维护登录态，StateFlow 读取 value 即可拿到当前值；
+    // 原冷流配合 collectAsStateWithLifecycle(false) 时首帧恒为未登录，已登录用户进入签到页会先闪一下登录页。
+    private val _isLoginState = MutableStateFlow(false)
+    val isLoginState = _isLoginState.asStateFlow()
+
+    private fun updateUserState(transform: (CommonUIState<User>) -> CommonUIState<User>) {
+        _userState.update(transform)
+        _isLoginState.value = (_userState.value.data?.id ?: 0) > 0
+    }
 
     private val appTaskInfo = AppTaskInfo(
         taskName = "加载上次退出前保存的用户信息",
@@ -33,7 +40,7 @@ class UserManager(
     )
 
     fun updateUser(user: User) {
-        _userState.update {
+        updateUserState {
             it.copy(
                 data = user
             )
@@ -42,7 +49,7 @@ class UserManager(
     }
 
     fun clearUser() {
-        _userState.update {
+        updateUserState {
             it.copy(
                 data = User.create()
             )
@@ -53,7 +60,7 @@ class UserManager(
     }
 
     suspend fun autoLogin(username: String, password: String) {
-        _userState.update {
+        updateUserState {
             it.copy(
                 isLoading = true,
                 isError = false,
@@ -62,7 +69,7 @@ class UserManager(
         }
         when (val data = userRepository.login(username, password)) {
             is NetWorkResult.Error -> {
-                _userState.update {
+                updateUserState {
                     it.copy(
                         isError = true,
                         errorMsg = data.message
@@ -78,7 +85,7 @@ class UserManager(
                 )
             }
         }
-        _userState.update {
+        updateUserState {
             it.copy(
                 isLoading = false
             )
@@ -88,7 +95,7 @@ class UserManager(
     override suspend fun init() {
         log("用户信息开始初始化")
         log("加载本地用户、cookie、登录信息")
-        _userState.update {
+        updateUserState {
             it.copy(
                 data = userStorage.get()
             )
