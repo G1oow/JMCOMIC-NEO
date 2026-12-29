@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -104,6 +105,12 @@ import com.par9uet.jm.utils.VolumeKeyPageTurnDispatcher
 import kotlin.math.roundToInt
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.getKoin
+
+/**
+ * 左右翻页（page）模式下，屏幕左右边缘的横向滑动归翻页 / 章节回弹，不让给系统返回手势；
+ * 滚动（scroll）模式只做纵向滚动、点击（tap）模式不响应拖动，两者保留系统返回手势。
+ */
+internal fun readerExcludesSystemBackGesture(readMode: String): Boolean = readMode == "page"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -401,10 +408,21 @@ fun ComicReadScreen(
                 modifier = Modifier.align(Alignment.Center)
             )
         } else {
-            Box(Modifier.fillMaxSize().drawWithContent {
-                drawContent()
-                if (dimmingAlpha > 0f) drawRect(Color.Black.copy(alpha = dimmingAlpha))
-            }) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (readerExcludesSystemBackGesture(localSetting.readMode)) {
+                            Modifier.systemGestureExclusion()
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .drawWithContent {
+                        drawContent()
+                        if (dimmingAlpha > 0f) drawRect(Color.Black.copy(alpha = dimmingAlpha))
+                    }
+            ) {
                 if (localSetting.readMode == "scroll") {
                     if (seamChapterEnabled) {
                         ComicSeamScrollRead(
