@@ -17,7 +17,7 @@ fun ComicWorkTag(label: String) {
             containerColor = ExtendedTheme.colors.workTag.colorContainer
         ),
         onClick = {
-            mainNavController.navigate(comicSearchResultRoute(label, backToOrigin = true))
+            mainNavController.navigate(comicSearchResultRoute(label))
         },
         label = {
             Text(

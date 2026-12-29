@@ -825,7 +825,7 @@ fun ComicDetailScreen(
     }
 
     fun searchTag(tag: String) {
-        mainNavController.navigate(comicSearchResultRoute(tag, backToOrigin = true))
+        mainNavController.navigate(comicSearchResultRoute(tag))
     }
 
     fun searchContentTag(tag: String) {

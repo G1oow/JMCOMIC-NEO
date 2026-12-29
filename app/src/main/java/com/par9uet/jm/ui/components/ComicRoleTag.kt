@@ -17,7 +17,7 @@ fun ComicRoleTag(label: String) {
             containerColor = ExtendedTheme.colors.roleTag.colorContainer
         ),
         onClick = {
-            mainNavController.navigate(comicSearchResultRoute(label, backToOrigin = true))
+            mainNavController.navigate(comicSearchResultRoute(label))
         },
         label = {
             Text(
