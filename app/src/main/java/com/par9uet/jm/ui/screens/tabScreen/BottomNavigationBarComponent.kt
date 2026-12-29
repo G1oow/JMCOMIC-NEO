@@ -7,7 +7,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +14,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -39,8 +40,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -160,7 +161,7 @@ private fun CapsuleNavRow(
                 .clip(TabCapsuleStadium)
                 .background(pillColor)
         )
-        Row {
+        Row(modifier = Modifier.selectableGroup()) {
             items.forEachIndexed { index, item ->
                 val isSelected = index == selectedIndex
                 // 图标颜色跟着 pill 一起过渡，避免切换时颜色瞬跳。
@@ -176,12 +177,17 @@ private fun CapsuleNavRow(
                 Box(
                     modifier = Modifier
                         .size(width = TabCapsuleSlotWidth, height = TabCapsuleHeight)
+                        .semantics { contentDescription = item.label }
                         // 不要点击水波纹：选中 pill 的滑动本身就是反馈，多一层涟漪反而重。
-                        .clickable(interactionSource = null, indication = null) { onNavigate(item.route) }
-                        .semantics {
-                            contentDescription = item.label
-                            this.selected = isSelected
-                        },
+                        // 必须配合 Role.Tab：Compose 只在 role 为 Tab 时把 selected 映射成无障碍节点的
+                        // isSelected，否则会退化成 checkable/checked，读屏不播报「已选中」。
+                        .selectable(
+                            selected = isSelected,
+                            interactionSource = null,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onNavigate(item.route) },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     NavIcon(item = item, tint = tint)
