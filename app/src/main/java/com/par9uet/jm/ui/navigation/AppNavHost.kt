@@ -10,7 +10,6 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
@@ -63,6 +62,9 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 
 private const val COMPOSABLE_NAVIGATOR_NAME = "composable"
+
+/** 速度采样的最小间隔：同一帧内到达的多个事件只取一次，避免除零与抖动。 */
+private const val MIN_VELOCITY_SAMPLE_SECONDS = 0.004f
 
 /**
  * 目的地注册表：保存每个路由的内容与自定义过渡。
@@ -150,6 +152,12 @@ internal class TelegramBackAnimationState {
     var dragPx by mutableFloatStateOf(Float.NaN)
         private set
 
+    /** 松手瞬间的拖动速度（progress/秒），作为收尾弹簧的初速度；不参与重组。 */
+    var flingVelocity = 0f
+        private set
+    private var lastSampleNanos = 0L
+    private var lastSampleProgress = 0f
+
     /** 只有闲置 / 非闲置需要驱动页面重组；提交与取消阶段切换不触发页面重组。 */
     private val activeState = derivedStateOf { phase != TelegramBackPhase.Idle }
     val active: Boolean get() = activeState.value
@@ -171,6 +179,9 @@ internal class TelegramBackAnimationState {
         dragPx = if (touchX.isFinite()) 0f else Float.NaN
         slide = 0f
         commitStartProgress = 0f
+        flingVelocity = 0f
+        lastSampleNanos = 0L
+        lastSampleProgress = this.progress
         phase = TelegramBackPhase.Preview
     }
 
@@ -180,6 +191,22 @@ internal class TelegramBackAnimationState {
         if (startTouchX.isFinite() && touchX.isFinite()) {
             dragPx = abs(touchX - startTouchX)
         }
+        sampleVelocity(this.progress)
+    }
+
+    /** 用相邻事件的时间差估计拖动速度（progress/秒），供松手后的弹簧补间取初速度。 */
+    private fun sampleVelocity(progress: Float) {
+        val now = System.nanoTime()
+        if (lastSampleNanos == 0L) {
+            lastSampleNanos = now
+            lastSampleProgress = progress
+            return
+        }
+        val deltaSeconds = (now - lastSampleNanos) / 1_000_000_000f
+        if (deltaSeconds < MIN_VELOCITY_SAMPLE_SECONDS) return
+        flingVelocity = telegramSmoothedVelocity(flingVelocity, progress - lastSampleProgress, deltaSeconds)
+        lastSampleNanos = now
+        lastSampleProgress = progress
     }
 
     fun updateProgress(progress: Float) {
@@ -198,6 +225,7 @@ internal class TelegramBackAnimationState {
 
     fun requestCommit() {
         if (phase != TelegramBackPhase.Preview) return
+        decayVelocityForIdle()
         commitStartProgress = progress
         slide = 0f
         phase = TelegramBackPhase.Committing
@@ -205,7 +233,18 @@ internal class TelegramBackAnimationState {
 
     fun requestCancel() {
         if (phase != TelegramBackPhase.Preview) return
+        decayVelocityForIdle()
         phase = TelegramBackPhase.Cancelling
+    }
+
+    /** 手指停住一会儿再松手时，按停顿时长衰减残余速度，避免停住后仍被当作快甩。 */
+    private fun decayVelocityForIdle() {
+        if (lastSampleNanos == 0L) {
+            flingVelocity = 0f
+            return
+        }
+        val idleSeconds = (System.nanoTime() - lastSampleNanos) / 1_000_000_000f
+        flingVelocity = telegramDecayedVelocity(flingVelocity, idleSeconds)
     }
 
     fun finish() {
@@ -219,6 +258,9 @@ internal class TelegramBackAnimationState {
         leftEdge = true
         startTouchX = Float.NaN
         dragPx = Float.NaN
+        flingVelocity = 0f
+        lastSampleNanos = 0L
+        lastSampleProgress = 0f
     }
 }
 
@@ -244,7 +286,8 @@ private class NavDirectionTracker {
 
 /**
  * 对齐 navigation-compose 的 NavHost，但预测性返回改走 Telegram 的卡片式过渡：
- * 拖动期间当前页缩成圆角卡片、底层上一页压暗；松手提交时卡片滑出（380ms），取消时回弹（320ms）。
+ * 拖动期间当前页缩成圆角卡片、底层上一页压暗；松手提交时卡片滑出、取消时回弹，
+ * 收尾时长由松手速度与剩余距离决定（临界阻尼弹簧），不再是固定时长。
  *
  * 普通压栈 / 出栈仍走 [AppMotionPolicy] 与各路由自定义的过渡；共享封面通过同一个
  * SeekableTransitionState 的 fraction 驱动，因此返回预览、取消与提交都保持跟手。
@@ -400,10 +443,15 @@ fun AppNavHost(
                     if (targetEntry != null && transitionState.targetState != targetEntry) {
                         transitionState.seekTo(TELEGRAM_BACK_PREVIEW_FRACTION, targetEntry)
                     }
-                    driveTelegramBackAnimation(TELEGRAM_BACK_CANCEL_MS, TelegramEaseOutQuint) { eased ->
+                    driveTelegramBackSpring(
+                        start = 1f,
+                        target = 0f,
+                        velocity = telegramCancelVelocity(backAnimation.flingVelocity, start),
+                        baseOmega = TELEGRAM_BACK_CANCEL_OMEGA,
+                    ) { remaining ->
                         backAnimation.updateCancel(
-                            progress = (start * (1f - eased)).coerceIn(0f, 1f),
-                            dragPx = if (startDrag.isFinite()) startDrag * (1f - eased) else Float.NaN,
+                            progress = (start * remaining).coerceIn(0f, 1f),
+                            dragPx = if (startDrag.isFinite()) startDrag * remaining else Float.NaN,
                         )
                     }
                     if (backAnimation.phase != TelegramBackPhase.Cancelling) return@LaunchedEffect
@@ -428,9 +476,16 @@ fun AppNavHost(
                     if (targetEntry != null && stack.lastOrNull() === fromEntry) {
                         composeNavigator.popBackStack(fromEntry, false)
                     }
-                    driveTelegramBackAnimation(TELEGRAM_BACK_COMMIT_MS, TelegramEaseOutQuint) { eased ->
-                        val progress = startProgress + (1f - startProgress) * eased
-                        backAnimation.updateCommit(progress = progress, slide = eased)
+                    driveTelegramBackSpring(
+                        start = 0f,
+                        target = 1f,
+                        velocity = telegramCommitVelocity(backAnimation.flingVelocity, startProgress),
+                        baseOmega = TELEGRAM_BACK_COMMIT_OMEGA,
+                    ) { slide ->
+                        backAnimation.updateCommit(
+                            progress = startProgress + (1f - startProgress) * slide,
+                            slide = slide.coerceIn(0f, 1f),
+                        )
                     }
                     if (backAnimation.phase != TelegramBackPhase.Committing) return@LaunchedEffect
                     if (targetEntry != null) {
@@ -543,23 +598,31 @@ fun AppNavHost(
     }
 }
 
-private suspend fun driveTelegramBackAnimation(
-    durationMs: Int,
-    easing: Easing,
-    onFrame: suspend (eased: Float) -> Unit,
+/**
+ * 用临界阻尼弹簧驱动返回收尾：初速度取自松手瞬间的拖动速度，实际时长由剩余距离与
+ * 速度共同决定，甩得越快收尾越短；系统关闭动画时直接落到目标值。
+ */
+private suspend fun driveTelegramBackSpring(
+    start: Float,
+    target: Float,
+    velocity: Float,
+    baseOmega: Float,
+    onFrame: suspend (value: Float) -> Unit,
 ) {
     val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    // 甩得越快等效角频率越高：初速度仍等于松手速度，但减速更利落、收尾更短
+    val omega = telegramSpringOmega(baseOmega, velocity)
     if (durationScale <= 0f) {
-        onFrame(1f)
+        onFrame(target)
         return
     }
-    val durationNanos = (durationMs * 1_000_000.0 * durationScale).toLong().coerceAtLeast(1L)
     val startFrame = withFrameNanos { it }
     while (true) {
         val frame = withFrameNanos { it }
-        val fraction = ((frame - startFrame).toDouble() / durationNanos).coerceIn(0.0, 1.0).toFloat()
-        onFrame(easing.transform(fraction))
-        if (fraction >= 1f) break
+        val seconds = ((frame - startFrame) / 1_000_000_000.0 * durationScale).toFloat()
+        val settled = telegramSpringSettled(start, target, velocity, omega, seconds)
+        onFrame(if (settled) target else telegramSpringValue(start, target, velocity, omega, seconds))
+        if (settled) break
     }
 }
 
