@@ -6,12 +6,15 @@ import org.junit.Test
 
 class ComicCoverTransitionTest {
     @Test
-    fun sharedCoverOnlySuspendsWhileAPreviewedPageIsNotOnTop() {
-        // 预测性返回预览：上一页已进场（PreEnter）但栈顶仍是当前页，封面必须留在原页
-        assertTrue(sharedCoverSuspended(isTopEntry = false, entering = true))
-        // 正常 push（新页进场且在栈顶）/ 正常 pop（目标页已出栈到栈顶）/ 静止，照常飞封面
-        assertFalse(sharedCoverSuspended(isTopEntry = true, entering = true))
-        assertFalse(sharedCoverSuspended(isTopEntry = false, entering = false))
-        assertFalse(sharedCoverSuspended(isTopEntry = true, entering = false))
+    fun sharedCoverOnlySuspendsWhileReturning() {
+        // push 进详情：返回栈 [列表, 详情]，目标排在后面 → 照常飞封面
+        assertFalse(sharedCoverSuspended(order = listOf("list", "detail"), from = "list", to = "detail"))
+        // 预测性返回预览与返回提交：目标是前面的列表页 → 暂停封面飞行
+        assertTrue(sharedCoverSuspended(order = listOf("list", "detail"), from = "detail", to = "list"))
+        // 返回提交后详情页已经出栈
+        assertTrue(sharedCoverSuspended(order = listOf("list"), from = "detail", to = "list"))
+        // 静止或无过渡
+        assertFalse(sharedCoverSuspended(order = listOf("list"), from = "list", to = "list"))
+        assertFalse(sharedCoverSuspended(order = listOf("list"), from = null, to = null))
     }
 }

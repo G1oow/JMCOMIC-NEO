@@ -1,7 +1,6 @@
 package com.par9uet.jm.ui.screens
 
 import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
@@ -79,15 +78,11 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val tabName = backStackEntry.arguments?.getString("tabName") ?: "home"
-                ProvideSharedElementHost(backStackEntry) { TabScreen(tabName = tabName) }
+                ProvideSharedElementHost { TabScreen(tabName = tabName) }
             }
             composable("login") { LoginScreen() }
-            composable(route = "userCollectComic") { entry ->
-                ProvideSharedElementHost(entry) { UserCollectComicScreen() }
-            }
-            composable(route = "userHistoryComic") { entry ->
-                ProvideSharedElementHost(entry) { UserHistoryComicScreen() }
-            }
+            composable(route = "userCollectComic") { ProvideSharedElementHost { UserCollectComicScreen() } }
+            composable(route = "userHistoryComic") { ProvideSharedElementHost { UserHistoryComicScreen() } }
             composable(route = "userHistoryComment") { UserHistoryCommentScreen() }
             composable(route = "appLocalSetting") { LocalSettingScreen() }
             composable(route = "dohSetting") { DohSettingScreen() }
@@ -109,7 +104,7 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                ProvideSharedElementHost(backStackEntry) { ComicDetailScreen(id = id) }
+                ProvideSharedElementHost { ComicDetailScreen(id = id) }
             }
             composable(
                 route = "comicChapter/{id}?currentChapterId={currentChapterId}",
@@ -129,7 +124,7 @@ fun AppScreen(
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                ProvideSharedElementHost(backStackEntry) { ComicRelateListScreen(/*comicId = id*/) }
+                ProvideSharedElementHost { ComicRelateListScreen(/*comicId = id*/) }
             }
             composable(
                 route = "comicRead/{id}",
@@ -185,7 +180,7 @@ fun AppScreen(
                 LaunchedEffect(searchContent, mainTag) {
                     comicViewModel.changeSearchComicContent(searchContent, mainTag)
                 }
-                ProvideSharedElementHost(backStackEntry) { ComicSearchResultScreen(backToOrigin = backToOrigin) }
+                ProvideSharedElementHost { ComicSearchResultScreen(backToOrigin = backToOrigin) }
             }
             composable(
                 route = "comicRanking/{targetType}/{targetValue}?period={period}",
@@ -198,7 +193,7 @@ fun AppScreen(
                     },
                 ),
             ) { backStackEntry ->
-                ProvideSharedElementHost(backStackEntry) {
+                ProvideSharedElementHost {
                     ComicRankingScreen(
                         targetType = backStackEntry.arguments?.getString("targetType").orEmpty(),
                         targetValue = backStackEntry.arguments?.getString("targetValue").orEmpty(),
@@ -206,9 +201,7 @@ fun AppScreen(
                     )
                 }
             }
-            composable(route = "comicRecommend") { entry ->
-                ProvideSharedElementHost(entry) { ComicWeekRecommendScreen() }
-            }
+            composable(route = "comicRecommend") { ProvideSharedElementHost { ComicWeekRecommendScreen() } }
             composable(
                 route = "comment/{comicId}",
                 arguments = listOf(
@@ -251,20 +244,19 @@ fun AppScreen(
 /**
  * 给目的地提供共享元素宿主与「共享封面是否暂停」标记。
  *
- * 预测性返回预览时，上一页已经以 PreEnter 状态进场、但返回栈还没有出栈（栈顶仍是上一层），
- * 这时共享封面要留在原页，等返回确认出栈后再飞。
+ * 子 transition 的父级就是 NavHost 的 AnimatedContent transition，状态是这次过渡的起点与
+ * 目标目的地；目标页在返回栈里排在起点页之前就说明正在返回，此时暂停共享封面飞行。
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun AnimatedContentScope.ProvideSharedElementHost(
-    entry: NavBackStackEntry,
-    content: @Composable () -> Unit,
-) {
+private fun AnimatedContentScope.ProvideSharedElementHost(content: @Composable () -> Unit) {
     val navController = LocalMainNavController.current
     val backStack by navController.currentBackStack.collectAsState()
+    val navTransition = transition.parentTransition
     val suspended = sharedCoverSuspended(
-        isTopEntry = backStack.lastOrNull()?.id == entry.id,
-        entering = transition.currentState == EnterExitState.PreEnter,
+        order = backStack.map { it.id },
+        from = (navTransition?.currentState as? NavBackStackEntry)?.id,
+        to = (navTransition?.targetState as? NavBackStackEntry)?.id,
     )
     CompositionLocalProvider(
         LocalSharedElementHost provides this,
