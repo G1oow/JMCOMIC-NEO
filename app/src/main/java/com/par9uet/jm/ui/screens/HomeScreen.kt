@@ -181,6 +181,12 @@ private val HOME_TITLE_BLOCK_HEIGHT = 74.dp
 /** 顶栏本体：搜索框 + 提取码这一栏的高度。 */
 private val HOME_SEARCH_ROW_HEIGHT = 46.dp
 
+/** 标题块背景向下多铺的一段：下缘被搜索栏盖住，不靠亚像素对接，展开静止时接缝也不透光。 */
+private val HOME_TITLE_BLOCK_BACKGROUND_OVERSCAN = 2.dp
+
+/** 搜索栏收起时额外多滑出的距离：搜索框底边框彻底越过裁剪线，不在分类行上缘留残线。 */
+private val HOME_SEARCH_COLLAPSE_OVERSCAN = 3.dp
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeSkeleton() {
@@ -732,6 +738,7 @@ private fun HomeBarsOverlay(
     val density = LocalDensity.current
     val titleBlockPx = with(density) { HOME_TITLE_BLOCK_HEIGHT.toPx() }
     val searchRowPx = with(density) { HOME_SEARCH_ROW_HEIGHT.toPx() }
+    val collapseOverscanPx = with(density) { HOME_SEARCH_COLLAPSE_OVERSCAN.toPx() }
     // 覆盖层裁剪在状态栏下方：栏位滑出时直接被裁掉，不会在状态栏那一条里露出来
     Box(
         modifier = Modifier
@@ -740,11 +747,12 @@ private fun HomeBarsOverlay(
             .clipToBounds()
     ) {
         Column(
-            // 固定占满标题区块高度，滑走时顶部不会露出内容
+            // 固定占满标题区块高度，背景再向下多铺一段压进搜索栏下面：
+            // 滑走时顶部不会露出内容，两块背景也不在接缝处透光
             modifier = Modifier
                 .fillMaxWidth()
-                .height(HOME_TITLE_BLOCK_HEIGHT)
-                .graphicsLayer { translationY = -titleScrollPx(gridState, titleBlockPx) }
+                .height(HOME_TITLE_BLOCK_HEIGHT + HOME_TITLE_BLOCK_BACKGROUND_OVERSCAN)
+                .graphicsLayer { translationY = -titleScrollPx(gridState, titleBlockPx).roundToInt().toFloat() }
                 .background(background),
         ) {
             HomeTopBar(
@@ -760,8 +768,10 @@ private fun HomeBarsOverlay(
                 .fillMaxWidth()
                 .padding(top = HOME_TITLE_BLOCK_HEIGHT)
                 .graphicsLayer {
-                    val titleScroll = titleScrollPx(gridState, titleBlockPx)
-                    translationY = -(titleScroll + searchRowPx * (collapseState?.progress ?: 0f))
+                    // 位移取整像素：小数像素会让背景与搜索框边框出现抗锯齿接缝，透出下层列表
+                    val titleScroll = titleScrollPx(gridState, titleBlockPx).roundToInt()
+                    val collapseShift = (searchRowPx * (collapseState?.progress ?: 0f)).roundToInt()
+                    translationY = -(titleScroll + collapseShift).toFloat()
                 }
                 .background(background),
         ) {
@@ -769,6 +779,11 @@ private fun HomeBarsOverlay(
                 placeholder = TEXT_SEARCH_HINT,
                 onClick = onSearch,
                 modifier = Modifier
+                    .graphicsLayer {
+                        // 收起时额外多滑出一段：搜索框底边框彻底越过裁剪线，不在分类行上缘留残线
+                        val progress = (collapseState?.progress ?: 0f).coerceIn(0f, 1f)
+                        translationY = -(progress * collapseOverscanPx).roundToInt().toFloat()
+                    }
                     .padding(horizontal = AppSpacing.lg)
                     .height(HOME_SEARCH_ROW_HEIGHT),
                 trailing = {
