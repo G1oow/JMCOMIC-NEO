@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -151,15 +152,56 @@ private val DETAIL_TABLET_BREAKPOINT = 600.dp
 private val CHAPTER_GRID_SPACING = 8.dp
 private val CHAPTER_TILE_MIN_WIDTH = 68.dp
 
+/**
+ * 详情页顶栏：Content / Error / Loading 三相共用同一份结构，高度与返回键行为严格一致，
+ * 骨架期封面 bounds 才能与正式内容对齐（共享元素封面过渡落点依赖这一点）。
+ * 标题为空时不画标题文本；操作区由调用方传入，数据未到时留空。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ComicDetailTopBar(
+    onBack: () -> Unit,
+    title: String = "",
+    actions: @Composable RowScope.() -> Unit = {},
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+) {
+    TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+        ),
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回上一页"
+                )
+            }
+        },
+        title = {
+            if (title.isNotEmpty()) {
+                Text(
+                    text = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.W700
+                )
+            }
+        },
+        actions = actions,
+        scrollBehavior = scrollBehavior,
+    )
+}
+
 @Composable
 private fun ComicDetailSkeleton(
     comicId: Int,
     previewComic: Comic? = null,
+    modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
+        modifier = modifier.fillMaxSize(),
     ) {
         if (maxWidth >= DETAIL_TABLET_BREAKPOINT) {
             // 平板正式内容是「封面 + 右侧卡片」双栏，骨架沿用同一结构，加载完成时不整页重排
@@ -829,20 +871,7 @@ fun ComicDetailScreen(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = MaterialTheme.colorScheme.background,
                     topBar = {
-                        TopAppBar(
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                            ),
-                            navigationIcon = {
-                                IconButton(onClick = { mainNavController.popBackStack() }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "返回上一页"
-                                    )
-                                }
-                            },
-                            title = {}
-                        )
+                        ComicDetailTopBar(onBack = { mainNavController.popBackStack() })
                     }
                 ) { innerPadding ->
                     ComicDetailErrorPage(
@@ -855,7 +884,19 @@ fun ComicDetailScreen(
             }
 
             ContentPhase.Loading -> {
-                ComicDetailSkeleton(comicId = id, previewComic = previewComic)
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    topBar = {
+                        ComicDetailTopBar(onBack = { mainNavController.popBackStack() })
+                    }
+                ) { innerPadding ->
+                    ComicDetailSkeleton(
+                        comicId = id,
+                        previewComic = previewComic,
+                        modifier = Modifier.padding(innerPadding),
+                    )
+                }
             }
 
             ContentPhase.Empty, ContentPhase.Content -> {
@@ -869,28 +910,9 @@ fun ComicDetailScreen(
         topBar = {
             val comicTitle = comicDetailState.data?.name ?: ""
             val topComic = comicDetailState.data
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                ),
-                navigationIcon = {
-                    IconButton(onClick = { mainNavController.popBackStack() }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回上一页"
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = comicTitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.W700
-                    )
-                },
+            ComicDetailTopBar(
+                title = comicTitle,
+                onBack = { mainNavController.popBackStack() },
                 actions = {
                     if (topComic != null) {
                         IconButton(onClick = { requestDownload(topComic) }) {
@@ -901,7 +923,7 @@ fun ComicDetailScreen(
                         }
                     }
                 },
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
             )
         },
         bottomBar = {
