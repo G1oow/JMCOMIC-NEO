@@ -35,8 +35,16 @@ class AppMotionTest {
         val policy = appMotionPolicy(35, 1f)
         // 垫底的旧页 / 下层页不做过渡：淡出或位移都会在其另一侧露出容器底色
         assertEquals(ExitTransition.None, policy.pushExit())
-        assertEquals(EnterTransition.None, policy.popEnter())
         assertEquals(ExitTransition.None, policy.tabExit())
+    }
+
+    @Test
+    fun popTransitionNeverLetsTheReturnedPageCoverImmediately() {
+        val policy = appMotionPolicy(35, 1f)
+        // AnimatedContent 把返回目标页画在最上层，popEnter 若为 None 会在第一帧就瞬盖当前页，
+        // popExit 的位移和预测性返回的跟手预览都会消失
+        assertTrue(policy.popEnter() != EnterTransition.None)
+        assertTrue(policy.popExit() != ExitTransition.None)
     }
 
     @Test
