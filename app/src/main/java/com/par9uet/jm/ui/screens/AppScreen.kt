@@ -240,9 +240,9 @@ fun AppScreen(
 /**
  * 给目的地提供共享元素宿主与「共享封面是否处于返回过渡」标记。
  *
- * 子 transition 的父级就是 NavHost 的 AnimatedContent transition，状态是这次过渡的起点与
- * 目标目的地；目标页在返回栈里排在起点页之前（或起点页已出栈）说明正在返回，共享封面
- * 改用与页面 pop 过渡一致的线性时长，跟随 SeekableTransitionState 的手势进度。
+ * 子 transition 的父级就是导航宿主的 AnimatedContent transition，状态是这次过渡的起点与
+ * 目标目的地；目标页在返回栈里排在起点页之前（或起点页已出栈）说明正在返回，此时共享
+ * 封面不登记跨页飞行，只有点击漫画进入详情的前进过渡才播放。
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable

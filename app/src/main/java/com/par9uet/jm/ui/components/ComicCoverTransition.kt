@@ -4,14 +4,12 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.par9uet.jm.data.models.Comic
-import com.par9uet.jm.ui.theme.AppMotionPolicy
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionEasing
 
@@ -23,9 +21,8 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 val LocalSharedElementHost = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 /**
- * 共享封面是否处于返回（pop）过渡：返回时 bounds 改用与页面 pop 过渡一致的线性时长，
- * 跟随 NavHost 的 SeekableTransitionState 按手势进度 seek；不再暂停登记，避免取消手势
- * 重新登记时封面跳变。
+ * 当前导航过渡是否为返回（pop）：返回期间不登记共享封面，封面留在各自页面内，
+ * 只有前进（push）进详情时才播放跨页飞行。
  */
 val LocalSharedCoverReturning = compositionLocalOf { false }
 
@@ -48,10 +45,6 @@ internal fun sharedCoverReturning(
     return fromIndex < 0 || toIndex < fromIndex
 }
 
-/** 共享封面的 bounds 时长：返回与页面 pop 过渡同长，前进沿用 sharedElementMs。 */
-internal fun sharedCoverAnimationMs(returning: Boolean, motion: AppMotionPolicy): Int =
-    if (returning) motion.popMs else motion.sharedElementMs
-
 /** 列表点进详情时暂存被点的漫画：详情接口返回前先用它渲染封面，共享元素才飞得过去。 */
 object ComicDetailCoverPreview {
     var comic: Comic? = null
@@ -60,7 +53,7 @@ object ComicDetailCoverPreview {
 /**
  * 漫画封面的共享元素：列表封面与详情封面用同一个 key。
  * 前进进详情走 sharedElementMs + motionEasing；返回（含预测性返回预览、取消、提交）
- * 改用与页面 pop 过渡相同的线性时长，跟随手势进度；系统关闭动画时瞬切。
+ * 期间不登记共享元素，封面跟着所在页面走，不再从详情页飞回列表。
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -68,20 +61,13 @@ fun Modifier.sharedComicCover(comicId: Int): Modifier {
     val sharedScope = LocalSharedTransitionScope.current ?: return this
     val visibilityScope = LocalSharedElementHost.current ?: return this
     val motion = LocalAppMotion.current
-    val returning = LocalSharedCoverReturning.current
     val contentState = with(sharedScope) {
         rememberSharedContentState(key = "comicCover-$comicId")
     }
-    val durationMs = sharedCoverAnimationMs(returning, motion)
-    val boundsTransform = remember(durationMs, returning) {
+    if (LocalSharedCoverReturning.current) return this
+    val boundsTransform = remember(motion.sharedElementMs) {
         BoundsTransform { _, _ ->
-            // 返回由 NavHost 的 SeekableTransitionState 按手势进度 seek：必须用线性缓动，
-            // 且时长不能超过页面 pop 过渡，否则 root totalDuration 被拉长，页面会提前走完。
-            if (returning) {
-                tween(durationMillis = durationMs, easing = LinearEasing)
-            } else {
-                tween(durationMillis = durationMs, easing = motionEasing)
-            }
+            tween(durationMillis = motion.sharedElementMs, easing = motionEasing)
         }
     }
     return with(sharedScope) {
