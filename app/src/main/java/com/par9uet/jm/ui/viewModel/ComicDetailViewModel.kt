@@ -96,8 +96,21 @@ class ComicDetailViewModel(
 
     private val _likeComicState = MutableStateFlow(CommonUIState(data = null))
     val likeComicState = _likeComicState.asStateFlow()
-    fun likeComic(id: Int) {
+
+    /** 喜欢。 */
+    fun likeComic(id: Int) = toggleLike(id, liked = true)
+
+    /** 取消喜欢。 */
+    fun unlikeComic(id: Int) = toggleLike(id, liked = false)
+
+    /**
+     * 喜欢 / 取消喜欢共用一个状态机：服务端 like 接口和收藏一样是 toggle 语义（重复调用即取消，
+     * unCollect 也复用同一个 favorite POST），所以两边只差请求后的本地状态方向。
+     */
+    private fun toggleLike(id: Int, liked: Boolean) {
         viewModelScope.launch {
+            // 连点只发一次请求：toggle 接口被连续调用会互相抵消
+            if (_likeComicState.value.isLoading) return@launch
             _likeComicState.update {
                 it.copy(
                     isLoading = true,
@@ -105,25 +118,27 @@ class ComicDetailViewModel(
                     errorMsg = ""
                 )
             }
-            when (val data = comicRepository.likeComic(id)) {
+            val result = if (liked) comicRepository.likeComic(id) else comicRepository.unlikeComic(id)
+            when (result) {
                 is NetWorkResult.Error -> {
                     _likeComicState.update {
                         it.copy(
                             isError = true,
-                            errorMsg = data.message
+                            errorMsg = result.message
                         )
                     }
+                    toastManager.showAsync(result.message)
                 }
 
                 is NetWorkResult.Success<LikeComicResponse> -> {
-                    toastManager.showAsync("喜欢成功")
+                    toastManager.showAsync(if (liked) "喜欢成功" else "已取消喜欢")
                     _comicDetailState.update { state ->
                         val currentData = state.data
                         if (currentData != null) {
                             state.copy(
                                 data = currentData.copy(
-                                    isLike = true,
-                                    likeCount = currentData.likeCount + 1
+                                    isLike = liked,
+                                    likeCount = nextLikeCount(currentData.likeCount, liked)
                                 )
                             )
                         } else {
@@ -420,3 +435,7 @@ class ComicDetailViewModel(
         }
     }
 }
+
+/** 喜欢数增减：取消喜欢时不低于 0（服务端计数可能已经很低）。 */
+internal fun nextLikeCount(likeCount: Int, liked: Boolean): Int =
+    if (liked) likeCount + 1 else (likeCount - 1).coerceAtLeast(0)

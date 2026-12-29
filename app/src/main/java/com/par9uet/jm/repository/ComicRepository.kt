@@ -18,6 +18,7 @@ import com.par9uet.jm.retrofit.model.WeekResponse
 interface ComicRepository {
     suspend fun getComicDetail(id: Int): NetWorkResult<ComicDetailResponse>
     suspend fun likeComic(id: Int): NetWorkResult<LikeComicResponse>
+    suspend fun unlikeComic(id: Int): NetWorkResult<LikeComicResponse>
     suspend fun collectComic(id: Int): NetWorkResult<CollectComicResponse>
     suspend fun unCollectComic(id: Int): NetWorkResult<CollectComicResponse>
     suspend fun getHomeSwiperComicList(): NetWorkResult<List<HomeSwiperComicListItemResponse>>

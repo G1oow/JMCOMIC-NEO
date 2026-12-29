@@ -935,7 +935,11 @@ fun ComicDetailScreen(
                 comicReadingMemoryEnabled = localSetting.comicReadingMemoryEnabled,
                 onLike = {
                     requireLogin {
-                        if (!comic.isLike) comicDetailViewModel.likeComic(comic.id)
+                        if (comic.isLike) {
+                            comicDetailViewModel.unlikeComic(comic.id)
+                        } else {
+                            comicDetailViewModel.likeComic(comic.id)
+                        }
                     }
                 },
                 onCollect = {

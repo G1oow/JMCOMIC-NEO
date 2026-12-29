@@ -329,6 +329,7 @@ class WeekComicPagingSourceTest {
 
         override suspend fun getComicDetail(id: Int): NetWorkResult<ComicDetailResponse> = unused()
         override suspend fun likeComic(id: Int): NetWorkResult<LikeComicResponse> = unused()
+        override suspend fun unlikeComic(id: Int): NetWorkResult<LikeComicResponse> = unused()
         override suspend fun collectComic(id: Int): NetWorkResult<CollectComicResponse> = unused()
         override suspend fun unCollectComic(id: Int): NetWorkResult<CollectComicResponse> = unused()
         override suspend fun getHomeSwiperComicList(): NetWorkResult<List<HomeSwiperComicListItemResponse>> = unused()
