@@ -18,7 +18,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -26,13 +25,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavHostController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.par9uet.jm.R
 import com.par9uet.jm.store.UserManager
 import com.par9uet.jm.ui.components.LoginRequiredPlaceholder
 import com.par9uet.jm.ui.navigation.AppNavHost
+import com.par9uet.jm.ui.navigation.NavDirectionTracker
 import com.par9uet.jm.ui.screens.HomeScreen
 import com.par9uet.jm.ui.screens.LocalMainNavController
 import com.par9uet.jm.ui.screens.UserCollectComicScreen
@@ -51,6 +51,21 @@ fun TabScreen(
     val mainNavController = LocalMainNavController.current
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val directionTracker = remember(tabNavController) { NavDirectionTracker() }
+    val selectTab: (String) -> Unit = remember(tabNavController, directionTracker) {
+        { route ->
+            val from = tabNavController.currentBackStackEntry
+            if (route != from?.destination?.route) {
+                tabNavController.navigate(route) {
+                    popUpTo(tabNavController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                // Reusing an entry through popUpTo is still a Tab selection, not a Back action.
+                directionTracker.recordTabSelection(from?.id, tabNavController.currentBackStackEntry?.id)
+            }
+        }
+    }
     val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val statusBarInset = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -69,7 +84,6 @@ fun TabScreen(
     }
 
     CompositionLocalProvider(
-        LocalTabNavController provides tabNavController,
         LocalHomeBarsCollapseState provides homeBarsCollapse,
     ) {
         BoxWithConstraints(
@@ -94,7 +108,7 @@ fun TabScreen(
                 Box(modifier = Modifier.fillMaxSize()) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         if (useNavigationRail) {
-                            NavigationRailComponent()
+                            NavigationRailComponent(currentRoute = currentRoute, onNavigate = selectTab)
                         }
                         AppNavHost(
                             modifier = Modifier
@@ -106,6 +120,7 @@ fun TabScreen(
                             exitTransition = { motion.tabExit() },
                             popEnterTransition = { motion.tabPopEnter() },
                             popExitTransition = { motion.tabPopExit() },
+                            directionTracker = directionTracker,
                             startDestination = tabName
                         ) {
                             appComposable("home") {
@@ -160,6 +175,8 @@ fun TabScreen(
                     if (showBottomBar) {
                         BottomNavigationBarComponent(
                             inset = navigationBarInset,
+                            currentRoute = currentRoute,
+                            onNavigate = selectTab,
                             progress = { if (barsCollapseActive) homeBarsCollapse.progress else 0f },
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
@@ -168,10 +185,6 @@ fun TabScreen(
             }
         }
     }
-}
-
-val LocalTabNavController = staticCompositionLocalOf<NavHostController> {
-    error("none")
 }
 
 /**

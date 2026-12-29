@@ -180,30 +180,12 @@ private class TelegramBackAnimationState {
     fun offsetPx(width: Float, travel: Float): Float = telegramBackOffsetPx(amount, slide, width, travel)
 }
 
-/** 记录最近一次栈变化的来源，用来区分前进（压栈）与返回（出栈）过渡。 */
-private class NavDirectionTracker {
-    private var lastTopId: String? = null
-    private var lastIds: List<String> = emptyList()
-    var lastWasPop: Boolean = false
-        private set
-
-    fun update(backStack: List<NavBackStackEntry>) {
-        val ids = backStack.map { it.id }
-        val topId = ids.lastOrNull()
-        if (topId != null && topId != lastTopId) {
-            lastWasPop = navDirectionIsPop(lastIds, topId)
-            lastTopId = topId
-        }
-        lastIds = ids
-    }
-}
-
 /**
  * 自定义 NavHost：系统手势直接驱动短程卡片预览，松手后沿 Telegram 的减速曲线提交或取消。
  * SeekableTransitionState 只负责让上一页参与布局；普通导航保留各路由原有过渡。
  */
 @Composable
-fun AppNavHost(
+internal fun AppNavHost(
     navController: NavHostController,
     startDestination: String,
     modifier: Modifier = Modifier,
@@ -217,6 +199,7 @@ fun AppNavHost(
         enterTransition,
     popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition) =
         exitTransition,
+    directionTracker: NavDirectionTracker = remember { NavDirectionTracker() },
     builder: AppNavGraphBuilder.() -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -241,8 +224,7 @@ fun AppNavHost(
 
     val composeNavigator = navController.navigatorProvider.get<ComposeNavigator>(COMPOSABLE_NAVIGATOR_NAME)
     val currentBackStack by composeNavigator.backStack.collectAsState()
-    val directionTracker = remember { NavDirectionTracker() }
-    directionTracker.update(currentBackStack)
+    directionTracker.update(currentBackStack.map { it.id })
 
     val allVisibleEntries by navController.visibleEntries.collectAsState()
     val visibleEntries by remember {

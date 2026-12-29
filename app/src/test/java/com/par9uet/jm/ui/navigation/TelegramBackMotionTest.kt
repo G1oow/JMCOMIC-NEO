@@ -142,6 +142,19 @@ class TelegramBackMotionTest {
     }
 
     @Test
+    fun selectingHomeDoesNotPlayTheReturnTransition() {
+        val direction = NavDirectionTracker()
+        direction.update(listOf("home", "user"))
+        direction.recordTabSelection(fromId = "user", toId = "home")
+        direction.update(listOf("home"))
+        assertFalse(direction.lastWasPop)
+
+        direction.update(listOf("home", "user"))
+        direction.update(listOf("home"))
+        assertTrue(direction.lastWasPop)
+    }
+
+    @Test
     fun navigationDirectionDetectsPopOnlyWhenTargetAlreadyOnStack() {
         assertTrue(navDirectionIsPop(previousIds = listOf("list", "detail"), newTopId = "list"))
         assertFalse(navDirectionIsPop(previousIds = listOf("list"), newTopId = "detail"))

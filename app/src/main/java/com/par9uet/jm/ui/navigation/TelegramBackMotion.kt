@@ -97,3 +97,23 @@ internal fun isTelegramBackTransition(
 /** 新栈顶是返回栈里已有的页面，说明这次栈变化来自出栈（返回），而不是压栈。 */
 internal fun navDirectionIsPop(previousIds: List<String>, newTopId: String?): Boolean =
     newTopId != null && previousIds.isNotEmpty() && newTopId in previousIds
+
+internal class NavDirectionTracker {
+    private var lastIds: List<String> = emptyList()
+    private var tabSelectionId: String? = null
+    var lastWasPop: Boolean = false
+        private set
+
+    fun recordTabSelection(fromId: String?, toId: String?) {
+        if (fromId != toId) tabSelectionId = toId
+    }
+
+    fun update(ids: List<String>) {
+        val topId = ids.lastOrNull()
+        if (topId != null && topId != lastIds.lastOrNull()) {
+            lastWasPop = topId != tabSelectionId && navDirectionIsPop(lastIds, topId)
+            tabSelectionId = null
+        }
+        lastIds = ids
+    }
+}
