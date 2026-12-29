@@ -299,9 +299,7 @@ fun ComicCommentArea(
     val mainNavController = LocalMainNavController.current
     val userState by userManager.userState.collectAsStateWithLifecycle()
     val currentUserId = userState.data?.id ?: 0
-    // 直接由 userState 派生登录态：isLoginState 是 map 出来的冷流，
-    // collectAsStateWithLifecycle(false) 首帧恒为未登录，已登录用户进入评论页会闪一下登录占位。
-    val isLogin = currentUserId > 0
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val activeBlockedKeywordCount = remember(
         localSetting.commentKeywordFilterEnabled,

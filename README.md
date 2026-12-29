@@ -7,7 +7,7 @@
 <p align="center">在 JMcomic Next 之上继续二开的 Android 漫画客户端 · Jetpack Compose · Material 3</p>
 
 <p align="center">
-  <a href="https://github.com/G1oow/JMCOMIC-NEO/releases"><img src="https://img.shields.io/github/v/release/G1oow/JMCOMIC-NEO?include_prereleases&label=release" alt="最新 Release"></a>
+  <a href="https://github.com/G1oow/JMcomic-NEO/releases"><img src="https://img.shields.io/github/v/release/G1oow/JMcomic-NEO?include_prereleases&label=release" alt="最新 Release"></a>
   <img src="https://img.shields.io/badge/Android-6.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.4.21">
   <img src="https://img.shields.io/badge/Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
@@ -201,7 +201,7 @@ NEO 站在上游的肩膀上。没有下面这些项目，就没有今天的客�
 
 ## 下载与发布
 
-- 安装包发布在 [Releases](https://github.com/G1oow/JMCOMIC-NEO/releases)，由 GitHub Actions 使用项目自有密钥签名，可直接覆盖安装。
+- 安装包发布在 [Releases](https://github.com/G1oow/JMcomic-NEO/releases)，由 GitHub Actions 使用项目自有密钥签名，可直接覆盖安装。
 - `version.properties` 是唯一版本来源（当前 `VERSION_CODE=200`、`VERSION_NAME=2.0.0-beta.1`）；推送 `v*` 标签或手动触发 `Release APK` workflow 会构建并发布，资产名形如 `JMcomic-Neo_v{versionName}.apk`。
 - 版本名带 `-`（如 `2.0.0-beta.1`）时以 prerelease 发布，不占用 `releases/latest`，普通用户不会收到 beta 提示，需到 Releases 页手动下载。
 - 应用内「检查更新」读取 GitHub Releases 的 latest 发布并按版本名逐段比较（仓库常量位于 `utils/AppUpdateVersion.kt`）。

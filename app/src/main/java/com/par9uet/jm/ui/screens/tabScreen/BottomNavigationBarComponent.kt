@@ -46,8 +46,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.par9uet.jm.R
 import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.ExtendedTheme
@@ -81,25 +79,11 @@ private fun buildNavItems(): List<AppNavItem> = buildList {
 fun BottomNavigationBarComponent(
     inset: Dp,
     progress: () -> Float,
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tabNavController = LocalTabNavController.current
-    val backStackEntryState by tabNavController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntryState?.destination?.route
     if (currentRoute == "login") return
-
-    // 稳定回调：每次重组给底栏塞新 lambda 会让每个入口白白重组一次。
-    val onNavigate: (String) -> Unit = remember(tabNavController, currentRoute) {
-        { name ->
-            if (name != currentRoute) {
-                tabNavController.navigate(name) {
-                    popUpTo(tabNavController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            }
-        }
-    }
     val items = buildNavItems()
     val travelPx = with(LocalDensity.current) { capsuleTravel(inset).toPx() }
 
@@ -218,19 +202,7 @@ private fun NavIcon(item: AppNavItem, tint: Color) {
 }
 
 @Composable
-fun NavigationRailComponent() {
-    val tabNavController = LocalTabNavController.current
-    val backStackEntryState by tabNavController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntryState?.destination?.route
-
-    fun navigate(name: String) {
-        if (name == currentRoute) return
-        tabNavController.navigate(name) {
-            popUpTo(tabNavController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
+fun NavigationRailComponent(currentRoute: String?, onNavigate: (String) -> Unit) {
 
     val navMainLabel = stringResource(R.string.nav_main)
     val items = buildNavItems()
@@ -251,7 +223,7 @@ fun NavigationRailComponent() {
             NavigationRailItem(
                 colors = itemColors,
                 selected = selected,
-                onClick = { navigate(item.route) },
+                onClick = { onNavigate(item.route) },
                 icon = {
                     NavIcon(item = item, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 },

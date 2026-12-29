@@ -1,7 +1,5 @@
 package com.par9uet.jm.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -59,6 +57,7 @@ import com.par9uet.jm.ui.components.ScrollToTopButtonShadowRoom
 import com.par9uet.jm.ui.components.SelectDialog
 import com.par9uet.jm.ui.components.SelectOption
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
+import com.par9uet.jm.ui.components.comicSearchEditorRoute
 import com.par9uet.jm.ui.components.rememberComicListGridState
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
@@ -87,7 +86,6 @@ private fun ComicSearchResultSkeleton(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComicSearchResultScreen(
-    backToOrigin: Boolean = false,
     comicViewModel: ComicViewModel = koinActivityViewModel(),
     comicDetailViewModel: ComicDetailViewModel = koinActivityViewModel(),
     localSettingManager: LocalSettingManager = getKoin().get(),
@@ -102,10 +100,8 @@ fun ComicSearchResultScreen(
         comicViewModel.normalizeSearchFilterForApiSource(localSetting.comicApiSource)
     }
 
-    fun editRoute(): String {
-        val encodedSearchContent = Uri.encode(comicSearchFilterState.searchContent)
-        return "comicSearch?searchContent=$encodedSearchContent&mainTag=${comicSearchFilterState.mainTag}"
-    }
+    fun editRoute(): String =
+        comicSearchEditorRoute(comicSearchFilterState.searchContent, comicSearchFilterState.mainTag)
 
     fun navigateToSearchEditor() {
         val previousRoute = mainNavController.previousBackStackEntry?.destination?.route.orEmpty()
@@ -118,17 +114,10 @@ fun ComicSearchResultScreen(
         }
     }
 
-    // 标签/作者入口进入的结果页，返回直接 pop 回来源页，不再落到搜索编辑页
+    // 返回一律 pop 回返回栈上一页：从搜索编辑页、排行榜「普通搜索」进入时上一页是编辑页，
+    // 从标签 / 作者入口进入时上一页是来源页；不再拦截系统返回，交给 NavHost 的预测性返回
     fun navigateBack() {
-        if (backToOrigin) {
-            mainNavController.popBackStack()
-            return
-        }
-        navigateToSearchEditor()
-    }
-
-    BackHandler {
-        navigateBack()
+        mainNavController.popBackStack()
     }
 
     LaunchedEffect(searchComicIdState) {

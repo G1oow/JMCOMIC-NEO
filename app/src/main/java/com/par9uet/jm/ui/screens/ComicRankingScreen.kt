@@ -42,6 +42,7 @@ import com.par9uet.jm.ui.components.ContentStateCrossfade
 import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.cards.RankRow
+import com.par9uet.jm.ui.components.comicSearchEditorRoute
 import com.par9uet.jm.ui.components.comicSearchResultRoute
 import com.par9uet.jm.ui.components.rememberComicListGridState
 import com.par9uet.jm.ui.theme.AppSpacing
@@ -185,6 +186,9 @@ fun ComicRankingScreen(
                     }
                     TextButton(
                         onClick = {
+                            // 先压入搜索编辑页再进结果页：返回时直接 pop 回编辑页，
+                            // 与预测性返回预览的落点一致，不再靠 BackHandler 拦截后跳转
+                            mainNavController.navigate(comicSearchEditorRoute(title))
                             mainNavController.navigate(comicSearchResultRoute(title))
                         }
                     ) {

@@ -17,14 +17,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.par9uet.jm.ui.components.LocalSharedCoverSuspended
+import com.par9uet.jm.ui.components.LocalSharedCoverReturning
 import com.par9uet.jm.ui.components.LocalSharedElementHost
 import com.par9uet.jm.ui.components.LocalSharedTransitionScope
-import com.par9uet.jm.ui.components.sharedCoverSuspended
+import com.par9uet.jm.ui.components.sharedCoverReturning
+import com.par9uet.jm.ui.navigation.AppNavHost
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadScreen
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadComicDetailScreen
 import com.par9uet.jm.ui.screens.readScreen.ComicReadScreen
@@ -58,7 +57,7 @@ fun AppScreen(
             CompositionLocalProvider(
                 LocalSharedTransitionScope provides this,
             ) {
-                NavHost(
+                AppNavHost(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
@@ -69,7 +68,7 @@ fun AppScreen(
                     popExitTransition = { motion.popExit() },
                     startDestination = "tab/home",
                 ) {
-            composable(
+            appComposable(
                 route = "tab/{tabName}?",
                 arguments = listOf(
                     navArgument(name = "tabName") {
@@ -80,24 +79,24 @@ fun AppScreen(
                 val tabName = backStackEntry.arguments?.getString("tabName") ?: "home"
                 ProvideSharedElementHost { TabScreen(tabName = tabName) }
             }
-            composable("login") { LoginScreen() }
-            composable(route = "userCollectComic") { ProvideSharedElementHost { UserCollectComicScreen() } }
-            composable(route = "userHistoryComic") { ProvideSharedElementHost { UserHistoryComicScreen() } }
-            composable(route = "userHistoryComment") { UserHistoryCommentScreen() }
-            composable(route = "appLocalSetting") { LocalSettingScreen() }
-            composable(route = "dohSetting") { DohSettingScreen() }
-            composable(route = "routeLatency") { RouteLatencyScreen() }
-            composable(route = "appLockSetting") { AppLockSettingScreen() }
-            composable(route = "colorPalette") { ColorPaletteScreen() }
-            composable(route = "blockedTags") { BlockedTagsScreen() }
-            composable(route = "accountBlockedTags") { AccountBlockedTagsScreen() }
-            composable(route = "commentFilterSetting") { CommentFilterSettingScreen() }
-            composable(route = "about") { AboutScreen() }
-            composable(route = "checkUpdate") { CheckUpdateScreen() }
-            composable(route = "logViewer") { LogViewerScreen() }
-            composable(route = "cacheCleanup") { CacheCleanupScreen() }
-            composable(route = "backupRestore") { BackupRestoreScreen() }
-            composable(
+            appComposable("login") { ProvideSharedElementHost { LoginScreen() } }
+            appComposable(route = "userCollectComic") { ProvideSharedElementHost { UserCollectComicScreen() } }
+            appComposable(route = "userHistoryComic") { ProvideSharedElementHost { UserHistoryComicScreen() } }
+            appComposable(route = "userHistoryComment") { ProvideSharedElementHost { UserHistoryCommentScreen() } }
+            appComposable(route = "appLocalSetting") { ProvideSharedElementHost { LocalSettingScreen() } }
+            appComposable(route = "dohSetting") { ProvideSharedElementHost { DohSettingScreen() } }
+            appComposable(route = "routeLatency") { ProvideSharedElementHost { RouteLatencyScreen() } }
+            appComposable(route = "appLockSetting") { ProvideSharedElementHost { AppLockSettingScreen() } }
+            appComposable(route = "colorPalette") { ProvideSharedElementHost { ColorPaletteScreen() } }
+            appComposable(route = "blockedTags") { ProvideSharedElementHost { BlockedTagsScreen() } }
+            appComposable(route = "accountBlockedTags") { ProvideSharedElementHost { AccountBlockedTagsScreen() } }
+            appComposable(route = "commentFilterSetting") { ProvideSharedElementHost { CommentFilterSettingScreen() } }
+            appComposable(route = "about") { ProvideSharedElementHost { AboutScreen() } }
+            appComposable(route = "checkUpdate") { ProvideSharedElementHost { CheckUpdateScreen() } }
+            appComposable(route = "logViewer") { ProvideSharedElementHost { LogViewerScreen() } }
+            appComposable(route = "cacheCleanup") { ProvideSharedElementHost { CacheCleanupScreen() } }
+            appComposable(route = "backupRestore") { ProvideSharedElementHost { BackupRestoreScreen() } }
+            appComposable(
                 route = "comicDetail/{id}",
                 arguments = listOf(
                     navArgument(name = "id") { type = NavType.IntType; defaultValue = -1 }
@@ -106,7 +105,7 @@ fun AppScreen(
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
                 ProvideSharedElementHost { ComicDetailScreen(id = id) }
             }
-            composable(
+            appComposable(
                 route = "comicChapter/{id}?currentChapterId={currentChapterId}",
                 arguments = listOf(
                     navArgument(name = "id") { type = NavType.IntType; defaultValue = -1 },
@@ -115,9 +114,9 @@ fun AppScreen(
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
                 val currentChapterId = backStackEntry.arguments?.getInt("currentChapterId") ?: -1
-                ComicChapterScreen(currentChapterId = currentChapterId, comicId = id)
+                ProvideSharedElementHost { ComicChapterScreen(currentChapterId = currentChapterId, comicId = id) }
             }
-            composable(
+            appComposable(
                 route = "comicRelate/{id}",
                 arguments = listOf(
                     navArgument(name = "id") { type = NavType.IntType; defaultValue = -1 }
@@ -126,20 +125,20 @@ fun AppScreen(
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
                 ProvideSharedElementHost { ComicRelateListScreen(/*comicId = id*/) }
             }
-            composable(
+            appComposable(
                 route = "comicRead/{id}",
                 arguments = listOf(
                     navArgument(name = "id") { type = NavType.IntType; defaultValue = -1 }
                 ),
                 enterTransition = { motion.readerEnter() },
                 exitTransition = { motion.readerExit() },
-                popEnterTransition = { motion.readerEnter() },
-                popExitTransition = { motion.readerExit() },
+                popEnterTransition = { motion.readerPopEnter() },
+                popExitTransition = { motion.readerPopExit() },
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                ComicReadScreen(comicId = id)
+                ProvideSharedElementHost { ComicReadScreen(comicId = id) }
             }
-            composable(
+            appComposable(
                 route = "comicSearch?searchContent={searchContent}&mainTag={mainTag}",
                 arguments = listOf(
                     navArgument(name = "searchContent") {
@@ -154,35 +153,32 @@ fun AppScreen(
             ) { backStackEntry ->
                 val searchContent = backStackEntry.arguments?.getString("searchContent") ?: ""
                 val mainTag = backStackEntry.arguments?.getInt("mainTag") ?: 0
-                ComicSearchScreen(
-                    initialSearchContent = searchContent,
-                    initialMainTag = mainTag,
-                )
+                ProvideSharedElementHost {
+                    ComicSearchScreen(
+                        initialSearchContent = searchContent,
+                        initialMainTag = mainTag,
+                    )
+                }
             }
-            composable(route = "extractCode") { ExtractCodeScreen() }
-            composable(
-                route = "comicSearchResult/{searchContent}?mainTag={mainTag}&backToOrigin={backToOrigin}",
+            appComposable(route = "extractCode") { ProvideSharedElementHost { ExtractCodeScreen() } }
+            appComposable(
+                route = "comicSearchResult/{searchContent}?mainTag={mainTag}",
                 arguments = listOf(
                     navArgument(name = "searchContent") { type = NavType.StringType },
                     navArgument(name = "mainTag") {
                         type = NavType.IntType
                         defaultValue = 0
                     },
-                    navArgument(name = "backToOrigin") {
-                        type = NavType.BoolType
-                        defaultValue = false
-                    },
                 ),
             ) { backStackEntry ->
                 val searchContent = backStackEntry.arguments?.getString("searchContent") ?: ""
                 val mainTag = backStackEntry.arguments?.getInt("mainTag") ?: 0
-                val backToOrigin = backStackEntry.arguments?.getBoolean("backToOrigin") ?: false
                 LaunchedEffect(searchContent, mainTag) {
                     comicViewModel.changeSearchComicContent(searchContent, mainTag)
                 }
-                ProvideSharedElementHost { ComicSearchResultScreen(backToOrigin = backToOrigin) }
+                ProvideSharedElementHost { ComicSearchResultScreen() }
             }
-            composable(
+            appComposable(
                 route = "comicRanking/{targetType}/{targetValue}?period={period}",
                 arguments = listOf(
                     navArgument(name = "targetType") { type = NavType.StringType },
@@ -201,39 +197,39 @@ fun AppScreen(
                     )
                 }
             }
-            composable(route = "comicRecommend") { ProvideSharedElementHost { ComicWeekRecommendScreen() } }
-            composable(
+            appComposable(route = "comicRecommend") { ProvideSharedElementHost { ComicWeekRecommendScreen() } }
+            appComposable(
                 route = "comment/{comicId}",
                 arguments = listOf(
                     navArgument(name = "comicId") { type = NavType.IntType }
                 ),
             ) { backStackEntry ->
                 val comicId = backStackEntry.arguments?.getInt("comicId") ?: -1
-                ComicCommentScreen(comicId = comicId)
+                ProvideSharedElementHost { ComicCommentScreen(comicId = comicId) }
             }
-            composable(route = "sign") { SignInScreen() }
-            composable(route = "download") { DownloadScreen() }
-            composable(
+            appComposable(route = "sign") { ProvideSharedElementHost { SignInScreen() } }
+            appComposable(route = "download") { ProvideSharedElementHost { DownloadScreen() } }
+            appComposable(
                 route = "downloadComicDetail/{id}",
                 arguments = listOf(
                     navArgument(name = "id") { type = NavType.IntType; defaultValue = -1 }
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                DownloadComicDetailScreen(id = id)
+                ProvideSharedElementHost { DownloadComicDetailScreen(id = id) }
             }
-            composable(
+            appComposable(
                 route = "localComicRead/{id}",
                 arguments = listOf(
                     navArgument(name = "id") { type = NavType.IntType; defaultValue = -1 }
                 ),
                 enterTransition = { motion.readerEnter() },
                 exitTransition = { motion.readerExit() },
-                popEnterTransition = { motion.readerEnter() },
-                popExitTransition = { motion.readerExit() },
+                popEnterTransition = { motion.readerPopEnter() },
+                popExitTransition = { motion.readerPopExit() },
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("id") ?: -1
-                ComicReadScreen(comicId = id, localOnly = true)
+                ProvideSharedElementHost { ComicReadScreen(comicId = id, localOnly = true) }
             }
         }
             }
@@ -242,10 +238,11 @@ fun AppScreen(
 }
 
 /**
- * 给目的地提供共享元素宿主与「共享封面是否暂停」标记。
+ * 给目的地提供共享元素宿主与「共享封面是否处于返回过渡」标记。
  *
- * 子 transition 的父级就是 NavHost 的 AnimatedContent transition，状态是这次过渡的起点与
- * 目标目的地；目标页在返回栈里排在起点页之前就说明正在返回，此时暂停共享封面飞行。
+ * 子 transition 的父级就是导航宿主的 AnimatedContent transition，状态是这次过渡的起点与
+ * 目标目的地；目标页在返回栈里排在起点页之前（或起点页已出栈）说明正在返回，此时共享
+ * 封面不登记跨页飞行，只有点击漫画进入详情的前进过渡才播放。
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -253,14 +250,14 @@ private fun AnimatedContentScope.ProvideSharedElementHost(content: @Composable (
     val navController = LocalMainNavController.current
     val backStack by navController.currentBackStack.collectAsState()
     val navTransition = transition.parentTransition
-    val suspended = sharedCoverSuspended(
+    val returning = sharedCoverReturning(
         order = backStack.map { it.id },
         from = (navTransition?.currentState as? NavBackStackEntry)?.id,
         to = (navTransition?.targetState as? NavBackStackEntry)?.id,
     )
     CompositionLocalProvider(
         LocalSharedElementHost provides this,
-        LocalSharedCoverSuspended provides suspended,
+        LocalSharedCoverReturning provides returning,
         content = content,
     )
 }

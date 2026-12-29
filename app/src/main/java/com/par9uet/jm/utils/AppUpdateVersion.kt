@@ -7,7 +7,7 @@ package com.par9uet.jm.utils
  * 这里的仓库地址必须和 workflow 的发布目标保持一致，否则检查更新会读不到自己的版本。
  */
 const val APP_UPDATE_REPO_OWNER = "G1oow"
-const val APP_UPDATE_REPO_NAME = "JMCOMIC-NEO"
+const val APP_UPDATE_REPO_NAME = "JMcomic-NEO"
 const val APP_UPDATE_REPO_URL = "https://github.com/$APP_UPDATE_REPO_OWNER/$APP_UPDATE_REPO_NAME"
 const val APP_UPDATE_RELEASES_URL = "$APP_UPDATE_REPO_URL/releases"
 const val APP_UPDATE_LATEST_RELEASE_API =

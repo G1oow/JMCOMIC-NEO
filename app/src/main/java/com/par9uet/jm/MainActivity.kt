@@ -43,6 +43,7 @@ class MainActivity : FragmentActivity() {
 
         installFromNotification(intent)
         // Keep task previews and screenshots from exposing the last visible page.
+        // 不用 setRecentsScreenshotEnabled(false) 替代：它只关闭最近任务截图，不阻止截屏 / 录屏。
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
         requestNotificationPermission()
@@ -77,17 +78,10 @@ class MainActivity : FragmentActivity() {
         installApk(this, savedPath)
     }
 
-    override fun onPause() {
-        coverAppWhenLeavingForeground()
-        super.onPause()
-    }
-
-    override fun onUserLeaveHint() {
-        coverAppWhenLeavingForeground()
-        super.onUserLeaveHint()
-    }
-
     override fun onStop() {
+        // 延迟到 onStop 再加黑遮罩：预测性返回回桌面时系统用窗口快照播放过渡动画，
+        // 在 onPause / onUserLeaveHint 立刻盖黑会让动画变成黑屏 / 闪黑；onStop 时窗口已
+        // 离开前台，遮罩仍能挡住最近任务里的实时缩略图。
         coverAppWhenLeavingForeground()
         super.onStop()
     }

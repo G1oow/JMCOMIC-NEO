@@ -191,7 +191,7 @@ chore(build): sign release builds with a project-owned keystore
 
 ## 8. PR 规范
 
-- 仓库只有一个远端 `origin` → `G1oow/JMCOMIC-NEO`，直接在仓库内协作。PR 固定为 `dev` → `main`，不新建任何临时分支。
+- 仓库只有一个远端 `origin` → `G1oow/JMcomic-NEO`，直接在仓库内协作。PR 固定为 `dev` → `main`，不新建任何临时分支。
 - 标题与首个提交一致，正文至少包含：**问题 / 变更点 / 验证方式 / 迁移或兼容影响**。
 - 涉及签名、存储格式、数据库结构、导航路由的改动，必须在正文单独说明兼容性影响。
 - 合并前确认 CI `Release APK` 通过；不要合并带着失败构建的 PR。

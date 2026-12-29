@@ -124,7 +124,7 @@ fun SignInScreen(
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
-    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val userState by userManager.userState.collectAsStateWithLifecycle()
     val userId = userState.data?.id ?: 0

@@ -585,7 +585,7 @@ private fun LocalCachedHeroCard(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         detailState.authorList.distinct().forEach { author ->
                             CopyableComicAuthor(author) {
-                                navController.navigate(comicSearchResultRoute(author, backToOrigin = true))
+                                navController.navigate(comicSearchResultRoute(author))
                             }
                         }
                     }

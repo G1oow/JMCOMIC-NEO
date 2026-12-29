@@ -125,7 +125,9 @@ fun DuressWoodenFishScreen(
         if (localSetting.woodenFishVibrationEnabled) vibrateOnce(context)
     }
 
-    // 胁迫页不能通过系统返回键回到主应用。
+    // 胁迫页不能通过系统返回键回到主应用。这里显式禁用预测性返回：保持普通 BackHandler
+    // （不实现 OnBackAnimationCallback），系统在手势拖动期间不播放返回预览，松手也被吞掉；
+    // 不要换成 PredictiveBackHandler，那会让系统进入预测性返回流程。
     BackHandler(enabled = true) {}
 
     Surface(

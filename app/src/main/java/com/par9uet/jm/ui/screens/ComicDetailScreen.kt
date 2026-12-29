@@ -795,7 +795,7 @@ fun ComicDetailScreen(
     val comicDetailState by comicDetailViewModel.comicDetailState.collectAsStateWithLifecycle()
     val readHistory by readHistoryManager.readHistoryState.collectAsStateWithLifecycle()
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
-    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     var showDownloadChapterDialog by remember { mutableStateOf(false) }
     var selectedChapterIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var chaptersExpanded by rememberSaveable(id) { mutableStateOf(false) }
@@ -825,7 +825,7 @@ fun ComicDetailScreen(
     }
 
     fun searchTag(tag: String) {
-        mainNavController.navigate(comicSearchResultRoute(tag, backToOrigin = true))
+        mainNavController.navigate(comicSearchResultRoute(tag))
     }
 
     fun searchContentTag(tag: String) {

@@ -71,7 +71,7 @@ fun AccountBlockedTagsScreen(
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
-    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle(false)
+    val isLogin by userManager.isLoginState.collectAsStateWithLifecycle()
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val supportsAccountBlockedTags = localSetting.comicApiSource == COMIC_API_SOURCE_BUILTIN ||
         localSetting.comicApiSource == COMIC_API_SOURCE_MIXED

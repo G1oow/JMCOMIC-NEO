@@ -20,18 +20,20 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 /** 当前路由的 AnimatedVisibilityScope，由 AppScreen 在各目的地里提供。 */
 val LocalSharedElementHost = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
-/** 共享封面是否暂停跨页动画：返回（pop）过程中为 true，只有进入详情（push）才播放封面飞行。 */
-val LocalSharedCoverSuspended = compositionLocalOf { false }
+/**
+ * 当前导航过渡是否为返回（pop）：返回期间不登记共享封面，封面留在各自页面内，
+ * 只有前进（push）进详情时才播放跨页飞行。
+ */
+val LocalSharedCoverReturning = compositionLocalOf { false }
 
 /**
- * 返回（pop）过程中暂停共享封面动画：从详情返回列表时封面不跨页飞行，只跟着详情页一起走。
+ * 判断当前导航过渡是否为返回（pop）。
  *
  * [order] 是当前返回栈里的目的地 id；[from] / [to] 是正在进行的导航过渡的起点与目标。
- * 目标页排在起点页之前（或起点页已经出栈）就是返回；进入详情时目标页排在返回栈更靠后，
- * 照常飞封面。共享元素的 bounds 动画是独立定时补间、不随手势进度走，预览态里放任它
- * 播放还会把封面提前挪到列表位置，看起来像封面卡在详情页上。
+ * 目标页排在起点页之前（或起点页已经出栈）就是返回：预测性返回预览期间返回栈尚未出栈，
+ * 返回提交后起点页已出栈，两种情况都返回 true；取消后 from == to 回到 false。
  */
-internal fun sharedCoverSuspended(
+internal fun sharedCoverReturning(
     order: List<String>,
     from: String?,
     to: String?,
@@ -49,11 +51,9 @@ object ComicDetailCoverPreview {
 }
 
 /**
- * 漫画封面的共享元素：列表封面与详情封面用同一个 key，
- * 时长走 AppMotionPolicy.sharedElementMs；系统关闭动画时瞬切。
- *
- * 返回（pop）期间（[LocalSharedCoverSuspended]）不登记共享元素：封面跟着所在页面一起走，
- * 只有前进（push）进详情时才播放跨页飞行。
+ * 漫画封面的共享元素：列表封面与详情封面用同一个 key。
+ * 前进进详情走 sharedElementMs + motionEasing；返回（含预测性返回预览、取消、提交）
+ * 期间不登记共享元素，封面跟着所在页面走，不再从详情页飞回列表。
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -64,7 +64,7 @@ fun Modifier.sharedComicCover(comicId: Int): Modifier {
     val contentState = with(sharedScope) {
         rememberSharedContentState(key = "comicCover-$comicId")
     }
-    if (LocalSharedCoverSuspended.current) return this
+    if (LocalSharedCoverReturning.current) return this
     val boundsTransform = remember(motion.sharedElementMs) {
         BoundsTransform { _, _ ->
             tween(durationMillis = motion.sharedElementMs, easing = motionEasing)

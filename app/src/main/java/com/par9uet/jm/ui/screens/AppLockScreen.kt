@@ -1,5 +1,6 @@
 package com.par9uet.jm.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -142,6 +143,11 @@ fun AppLockScreen(
             selectedMethod = remaining.first()
         }
     }
+
+    // 锁屏是顶层不透明覆盖层：已解锁过一次后底层主界面仍存活，系统返回会落到下层 NavHost
+    // 把它的返回栈 pop 掉（锁屏本身不动）；冷启动直接锁屏时返回还会退出应用。这里统一吞掉返回，
+    // 与胁迫页一致用普通 BackHandler 显式禁用预测性返回预览。
+    BackHandler(enabled = true) {}
 
     Surface(
         modifier = Modifier.fillMaxSize(),

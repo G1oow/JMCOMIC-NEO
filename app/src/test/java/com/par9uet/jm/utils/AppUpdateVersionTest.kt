@@ -93,7 +93,7 @@ class AppUpdateVersionTest {
 
     @Test
     fun wrapsGithubUrlWithMirrorPrefix() {
-        val apkUrl = "https://github.com/G1oow/JMCOMIC-NEO/releases/download/v1.2.21/a.apk"
+        val apkUrl = "https://github.com/G1oow/JMcomic-NEO/releases/download/v1.2.21/a.apk"
         assertEquals(
             "https://wget.la/$apkUrl",
             wrapWithMirror(apkUrl, findAppUpdateMirror(APP_UPDATE_MIRROR_WGET))
@@ -104,7 +104,7 @@ class AppUpdateVersionTest {
 
     @Test
     fun downloadCandidatesTrySelectedMirrorThenBackupsThenDirect() {
-        val apkUrl = "https://github.com/G1oow/JMCOMIC-NEO/releases/download/v1.2.21/a.apk"
+        val apkUrl = "https://github.com/G1oow/JMcomic-NEO/releases/download/v1.2.21/a.apk"
         assertEquals(
             listOf(
                 "https://hk.gh-proxy.org/$apkUrl",
@@ -127,7 +127,7 @@ class AppUpdateVersionTest {
 
     @Test
     fun checkCandidatesSkipMirrorsWithoutApiProxy() {
-        val apiUrl = "https://api.github.com/repos/G1oow/JMCOMIC-NEO/releases/latest"
+        val apiUrl = "https://api.github.com/repos/G1oow/JMcomic-NEO/releases/latest"
         // monlor / ddayh / 053000 不代理 API：跳过它们，其他可用镜像 + 直连兜底
         assertEquals(
             listOf(
@@ -179,7 +179,7 @@ class AppUpdateVersionTest {
 
     @Test
     fun autoModeUsesSpeedRankingThenRemainingMirrorsAndDirect() {
-        val apiUrl = "https://api.github.com/repos/G1oow/JMCOMIC-NEO/releases/latest"
+        val apiUrl = "https://api.github.com/repos/G1oow/JMcomic-NEO/releases/latest"
         val ranked = listOf(
             findAppUpdateMirror(APP_UPDATE_MIRROR_GH_PROXY_COM),
             findAppUpdateMirror(APP_UPDATE_MIRROR_MONLOR),
@@ -197,7 +197,7 @@ class AppUpdateVersionTest {
             appUpdateCheckCandidates(apiUrl, selected = null, ranked = ranked)
         )
         // 下载不按 API 能力过滤，排名项全部生效
-        val apkUrl = "https://github.com/G1oow/JMCOMIC-NEO/releases/download/v1.2.21/a.apk"
+        val apkUrl = "https://github.com/G1oow/JMcomic-NEO/releases/download/v1.2.21/a.apk"
         assertEquals(
             listOf(
                 "https://gh-proxy.com/$apkUrl",
