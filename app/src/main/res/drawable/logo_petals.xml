@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 从 logo_foreground 拆出的 8 瓣饼干形徽章（无 JM 镂空）：开屏加载页只旋转这一层 -->
+    <path
+        android:fillColor="#D0BCFF"
+        android:pathData="M76.263,63.222 A11.68,11.68 0 0 1 63.222,76.263 A11.68,11.68 0 0 1 44.778,76.263 A11.68,11.68 0 0 1 31.737,63.222 A11.68,11.68 0 0 1 31.737,44.778 A11.68,11.68 0 0 1 44.778,31.737 A11.68,11.68 0 0 1 63.222,31.737 A11.68,11.68 0 0 1 76.263,44.778 A11.68,11.68 0 0 1 76.263,63.222 Z" />
+</vector>

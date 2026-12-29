@@ -68,6 +68,10 @@ data class AppMotionPolicy(
     val autoCarouselTurnMs: Int
         get() = if (!enabled) 0 else (enterMs * 2).coerceIn(320, 520)
 
+    /** 开屏加载页 Logo 花瓣层旋转一圈的时长；系统关闭动画时为 0，保持静止。 */
+    val splashSpinMs: Int
+        get() = if (!enabled) 0 else 4000
+
     /**
      * 前进（Push）：只有新页动，旧页原地铺底。
      *
