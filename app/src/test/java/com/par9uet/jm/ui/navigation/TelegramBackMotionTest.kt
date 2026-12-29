@@ -7,78 +7,71 @@ import org.junit.Test
 
 class TelegramBackMotionTest {
     @Test
-    fun dragEaseAmplifiesSmallProgress() {
-        assertEquals(0f, telegramDragEase(0f), 1e-4f)
-        assertEquals(1f, telegramDragEase(1f), 1e-4f)
-        assertEquals(0.5f, telegramDragEase(0.25f), 1e-4f)
+    fun dragUsesTelegramStandardDecelerateAndClampsEndpoints() {
+        assertEquals(0f, telegramDragEase(-0.1f), 1e-4f)
+        assertEquals(0.5f, telegramDragEase(0.125f), 1e-4f)
+        assertEquals(0.84375f, telegramDragEase(0.421875f), 1e-4f)
         assertEquals(1f, telegramDragEase(1.7f), 1e-4f)
-        // 小进度响应快，但不提前饱和
-        assertTrue(telegramDragEase(0.1f) > 0.3f)
     }
 
     @Test
-    fun previewScaleRespondsEarlyAndEndsAtNinetyPercent() {
-        assertEquals(1f, telegramPreviewScale(0f), 1e-4f)
-        assertEquals(0.95f, telegramPreviewScale(0.25f), 1e-4f)
-        assertEquals(0.9f, telegramPreviewScale(1f), 1e-4f)
-        assertEquals(0.9f, telegramPreviewScale(1.4f), 1e-4f)
-        assertTrue(telegramPreviewScale(0.25f) > telegramPreviewScale(0.75f))
+    fun previewScalesAroundThePivotInsteadOfSlidingAcrossTheScreen() {
+        val width = 1080f
+        val travel = 56f
+        val offset = telegramBackOffsetPx(telegramDragEase(0.125f), 0f, width, travel)
+        assertEquals(28f, offset, 1e-3f)
+        assertEquals(0.95f, telegramCardScale(offset, travel), 1e-4f)
+        assertEquals(0f, telegramCardTranslationX(offset, travel), 1e-4f)
+        assertEquals(0.9f, telegramCardScale(travel, travel), 1e-4f)
     }
 
     @Test
-    fun fallbackTranslationFollowsEasedProgressAndCapsAtScreenWidth() {
-        assertEquals(0f, telegramPreviewTranslationX(0f, widthPx = 1080f, travelPx = 735f), 1e-3f)
-        assertEquals(
-            0.5f * 735f,
-            telegramPreviewTranslationX(0.25f, widthPx = 1080f, travelPx = 735f),
-            1e-3f,
-        )
-        assertEquals(735f, telegramPreviewTranslationX(1f, widthPx = 1080f, travelPx = 735f), 1e-3f)
-        // 位移上限不超过屏宽
-        assertEquals(
-            200f,
-            telegramPreviewTranslationX(0.25f, widthPx = 400f, travelPx = 800f),
-            1e-3f,
-        )
-        assertEquals(0f, telegramPreviewTranslationX(0.5f, widthPx = 0f, travelPx = 100f), 1e-3f)
-    }
-
-    @Test
-    fun commitScaleIsContinuousWithPreviewAndEndsAtNinetyPercent() {
-        listOf(0f, 0.3f, 0.6f, 1f).forEach { progress ->
-            assertEquals(
-                telegramPreviewScale(progress),
-                telegramCommitScale(progress, 0f),
-                1e-4f,
-            )
+    fun commitContinuesFromThePreviewOffsetThenClearsTheScreen() {
+        val width = 1080f
+        val travel = 56f
+        for (amount in listOf(0f, 0.5f, 1f)) {
+            var previous = travel * amount
+            for (sample in 0..20) {
+                val slide = TelegramEaseOutQuint.transform(sample / 20f)
+                val offset = telegramBackOffsetPx(amount, slide, width, travel)
+                assertTrue(offset >= previous)
+                if (sample == 0) assertEquals(previous, offset, 1e-4f)
+                previous = offset
+            }
+            assertEquals(width, telegramCardTranslationX(previous, travel), 1e-3f)
         }
-        assertEquals(0.9f, telegramCommitScale(0.4f, 1f), 1e-4f)
-        assertTrue(telegramCommitScale(0.4f, 0.5f) >= telegramCommitScale(0.4f, 1f))
+        assertEquals(1f, telegramCardScale(0f, 0f), 1e-4f)
     }
 
     @Test
-    fun commitTranslationSlidesCardOffFromCurrentOffset() {
-        val width = 1080f
-        assertEquals(300f, telegramCommitTranslationX(300f, 0f, width), 1e-3f)
-        assertEquals(width, telegramCommitTranslationX(300f, 1f, width), 1e-3f)
-        assertTrue(
-            telegramCommitTranslationX(300f, 0.25f, width) <
-                telegramCommitTranslationX(300f, 0.75f, width),
-        )
-        // 起点超过屏宽会被夹回屏宽
-        assertEquals(width, telegramCommitTranslationX(width * 2f, 0f, width), 1e-3f)
+    fun releaseUsesFastDecelerationForTheMoveAndSlowFinalSettle() {
+        val early = TelegramEaseOutQuint.transform(0.25f)
+        val late = TelegramEaseOutQuint.transform(0.75f)
+        assertTrue(early > 0.65f)
+        assertTrue(late > 0.97f)
+        assertTrue(1f - late < early)
     }
 
     @Test
-    fun scrimDimsUnderlayDuringPreviewAndFadesAsCardSlidesAway() {
+    fun cancellingRestoresScaleAndRemovesScrimWithoutSliding() {
         val width = 1080f
-        val previewAlpha = TELEGRAM_BACK_PREVIEW_SCRIM_ALPHA
-        assertEquals(0.8f * (120f / 255f), previewAlpha, 1e-3f)
-        assertEquals(previewAlpha, telegramScrimAlpha(0f, width), 1e-3f)
-        assertEquals(0.5f * (120f / 255f), telegramScrimAlpha(width * 0.5f, width), 1e-3f)
-        assertEquals(0f, telegramScrimAlpha(width, width), 1e-4f)
-        assertTrue(telegramScrimAlpha(width * 0.3f, width) < telegramScrimAlpha(width * 0.1f, width))
-        assertEquals(0f, telegramScrimAlpha(0f, 0f), 1e-4f)
+        val travel = 56f
+        val offset = telegramBackOffsetPx(0f, 0f, width, travel)
+        assertEquals(1f, telegramCardScale(offset, travel), 1e-4f)
+        assertEquals(0f, telegramCardTranslationX(offset, travel), 1e-4f)
+        assertEquals(0f, telegramScrimAlpha(offset, width, travel), 1e-4f)
+    }
+
+    @Test
+    fun underlayScrimFollowsTheSameOffsetAndFadesOnCommit() {
+        val width = 1080f
+        val travel = 56f
+        val start = telegramBackOffsetPx(0.5f, 0f, width, travel)
+        assertEquals(0.8f * (120f / 255f), telegramScrimAlpha(start, width, travel), 1e-3f)
+        assertEquals(0.5f * (120f / 255f), telegramScrimAlpha(width * 0.5f, width, travel), 1e-3f)
+        assertEquals(0f, telegramScrimAlpha(width, width, travel), 1e-4f)
+        assertTrue(telegramScrimAlpha(1f, width, travel) < telegramScrimAlpha(start, width, travel))
+        assertEquals(0f, telegramScrimAlpha(0f, 0f, 0f), 1e-4f)
     }
 
     @Test

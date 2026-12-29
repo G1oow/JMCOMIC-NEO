@@ -57,12 +57,12 @@ data class AppMotionPolicy(
     val sharedElementMs: Int
         get() = if (!enabled) 0 else (enterMs * 1.25f).roundToInt().coerceIn(180, 350)
 
-    /**
-     * 返回（pop）过渡时长：整屏位移与共享元素返回共用同一时长，预测性返回按手势进度
-     * seek 时页面与封面落在同一个 root transition 时长内，不会页面先走完、封面抢跑。
-     */
+    /** 工具栏 / 系统返回键的普通出栈时长。 */
     val popMs: Int
         get() = if (!enabled) 0 else enterMs
+
+    internal val predictiveBackCommitMs: Int get() = if (enabled) 380 else 0
+    internal val predictiveBackCancelMs: Int get() = if (enabled) 320 else 0
 
     /** 页内元素状态变化（区块展开收起、Tab 指示器滑动）：与页内切换同一时长基准。 */
     val expandCollapseMs: Int

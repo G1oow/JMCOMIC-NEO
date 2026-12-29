@@ -10,7 +10,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
@@ -19,14 +19,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -34,9 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -58,9 +54,6 @@ import androidx.navigation.compose.ComposeNavigatorDestinationBuilder
 import androidx.navigation.compose.LocalOwnersProvider
 import com.par9uet.jm.ui.theme.AppMotionPolicy
 import com.par9uet.jm.ui.theme.LocalAppMotion
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.coroutines.coroutineContext
-import kotlin.math.abs
 
 private const val COMPOSABLE_NAVIGATOR_NAME = "composable"
 
@@ -127,102 +120,65 @@ class AppNavGraphBuilder internal constructor(
 }
 
 @Stable
-internal class TelegramBackAnimationState {
+private class TelegramBackAnimationState {
     var phase by mutableStateOf(TelegramBackPhase.Idle)
         private set
     var fromEntryId by mutableStateOf<String?>(null)
         private set
     var toEntryId by mutableStateOf<String?>(null)
         private set
-    var progress by mutableFloatStateOf(0f)
+    var amount by mutableFloatStateOf(0f)
         private set
     var slide by mutableFloatStateOf(0f)
-        private set
-    var commitStartProgress by mutableFloatStateOf(0f)
         private set
     var touchY by mutableFloatStateOf(Float.NaN)
         private set
     var leftEdge by mutableStateOf(true)
         private set
-    private var startTouchX by mutableFloatStateOf(Float.NaN)
 
-    /** 触点位移（px）：优先跟手指 1:1 移动卡片；NaN 表示触点不可用，由进度兜底。 */
-    var dragPx by mutableFloatStateOf(Float.NaN)
-        private set
-
-    /** 只有闲置 / 非闲置需要驱动页面重组；提交与取消阶段切换不触发页面重组。 */
     private val activeState = derivedStateOf { phase != TelegramBackPhase.Idle }
     val active: Boolean get() = activeState.value
 
-    fun startPreview(
-        fromEntryId: String,
-        toEntryId: String,
-        progress: Float,
-        touchX: Float,
-        touchY: Float,
-        leftEdge: Boolean,
-    ) {
+    fun startPreview(fromEntryId: String, toEntryId: String, touchY: Float, leftEdge: Boolean) {
         this.fromEntryId = fromEntryId
         this.toEntryId = toEntryId
-        this.progress = progress.coerceIn(0f, 1f)
         this.touchY = touchY
         this.leftEdge = leftEdge
-        startTouchX = if (touchX.isFinite()) touchX else Float.NaN
-        dragPx = if (touchX.isFinite()) 0f else Float.NaN
         slide = 0f
-        commitStartProgress = 0f
         phase = TelegramBackPhase.Preview
     }
 
-    fun updatePreview(progress: Float, touchX: Float) {
+    fun updatePreview(progress: Float) {
+        amount = telegramDragEase(progress)
+    }
+
+    fun release(commit: Boolean) {
         if (phase != TelegramBackPhase.Preview) return
-        this.progress = progress.coerceIn(0f, 1f)
-        if (startTouchX.isFinite() && touchX.isFinite()) {
-            dragPx = abs(touchX - startTouchX)
+        phase = if (commit) TelegramBackPhase.Committing else TelegramBackPhase.Cancelling
+    }
+
+    suspend fun settle(motion: AppMotionPolicy) {
+        if (phase == TelegramBackPhase.Committing) {
+            Animatable(0f).animateTo(1f, tween(motion.predictiveBackCommitMs, easing = TelegramEaseOutQuint)) {
+                slide = value
+            }
+        } else if (amount > 0f) {
+            Animatable(amount).animateTo(0f, tween(motion.predictiveBackCancelMs, easing = TelegramEaseOutQuint)) {
+                amount = value
+            }
         }
-    }
-
-    fun updateProgress(progress: Float) {
-        this.progress = progress.coerceIn(0f, 1f)
-    }
-
-    fun updateCancel(progress: Float, dragPx: Float) {
-        this.progress = progress.coerceIn(0f, 1f)
-        if (dragPx.isFinite()) this.dragPx = dragPx.coerceAtLeast(0f)
-    }
-
-    fun updateCommit(progress: Float, slide: Float) {
-        this.progress = progress.coerceIn(0f, 1f)
-        this.slide = slide.coerceIn(0f, 1f)
-    }
-
-    fun requestCommit() {
-        if (phase != TelegramBackPhase.Preview) return
-        commitStartProgress = progress
-        slide = 0f
-        phase = TelegramBackPhase.Committing
-    }
-
-    fun requestCancel() {
-        if (phase != TelegramBackPhase.Preview) return
-        phase = TelegramBackPhase.Cancelling
     }
 
     fun finish() {
         phase = TelegramBackPhase.Idle
         fromEntryId = null
         toEntryId = null
-        progress = 0f
+        amount = 0f
         slide = 0f
-        commitStartProgress = 0f
-        touchY = Float.NaN
-        leftEdge = true
-        startTouchX = Float.NaN
-        dragPx = Float.NaN
     }
-}
 
-internal val LocalTelegramBackAnimation = compositionLocalOf<TelegramBackAnimationState?> { null }
+    fun offsetPx(width: Float, travel: Float): Float = telegramBackOffsetPx(amount, slide, width, travel)
+}
 
 /** 记录最近一次栈变化的来源，用来区分前进（压栈）与返回（出栈）过渡。 */
 private class NavDirectionTracker {
@@ -243,11 +199,8 @@ private class NavDirectionTracker {
 }
 
 /**
- * 对齐 navigation-compose 的 NavHost，但预测性返回改走 Telegram 的卡片式过渡：
- * 拖动期间当前页缩成圆角卡片、底层上一页压暗；松手提交时卡片滑出（380ms），取消时回弹（320ms）。
- *
- * 普通压栈 / 出栈仍走 [AppMotionPolicy] 与各路由自定义的过渡；共享封面通过同一个
- * SeekableTransitionState 的 fraction 驱动，因此返回预览、取消与提交都保持跟手。
+ * 自定义 NavHost：系统手势直接驱动短程卡片预览，松手后沿 Telegram 的减速曲线提交或取消。
+ * SeekableTransitionState 只负责让上一页参与布局；普通导航保留各路由原有过渡。
  */
 @Composable
 fun AppNavHost(
@@ -313,60 +266,52 @@ fun AppNavHost(
     PredictiveBackHandler(enabled = currentBackStack.size > 1) { events ->
         val stack = composeNavigator.backStack.value
         if (stack.size <= 1) return@PredictiveBackHandler
-        if (backAnimation.phase != TelegramBackPhase.Idle) {
-            // 上一次返回动画的提交 / 取消补间还没结束，吃掉这次事件
-            events.collect { }
-            return@PredictiveBackHandler
-        }
         val from = stack.last()
         val to = stack[stack.size - 2]
-        if (!motion.enabled) {
-            // 系统关闭动画：不做卡片预览，松手直接按普通返回出栈
-            var completed = false
-            try {
-                events.collect { }
-                completed = true
-            } catch (e: CancellationException) {
-                throw e
+        if (backAnimation.phase == TelegramBackPhase.Committing) {
+            val previousPopApplied = from.id == backAnimation.toEntryId
+            events.collect { }
+            if (previousPopApplied && composeNavigator.backStack.value.lastOrNull() == from) {
+                navController.popBackStack()
             }
-            if (completed) composeNavigator.popBackStack(from, false)
+            return@PredictiveBackHandler
+        }
+        if (!motion.enabled) {
+            events.collect { }
+            if (composeNavigator.backStack.value.lastOrNull() == from) {
+                composeNavigator.popBackStack(from, false)
+            }
             return@PredictiveBackHandler
         }
         var sawEvent = false
         var completed = false
         try {
             events.collect { event ->
-                if (!sawEvent) {
+                if (!sawEvent && event.progress > 0f && composeNavigator.backStack.value.lastOrNull() == from) {
                     sawEvent = true
                     val leftEdge = when (event.swipeEdge) {
                         BackEventCompat.EDGE_LEFT -> true
                         BackEventCompat.EDGE_RIGHT -> false
                         else -> event.touchX < screenWidthPx / 2f
                     }
-                    composeNavigator.prepareForTransition(from)
-                    composeNavigator.prepareForTransition(to)
-                    backAnimation.startPreview(
-                        fromEntryId = from.id,
-                        toEntryId = to.id,
-                        progress = event.progress,
-                        touchX = event.touchX,
-                        touchY = event.touchY,
-                        leftEdge = leftEdge,
-                    )
-                } else {
-                    backAnimation.updatePreview(event.progress, event.touchX)
+                    if (backAnimation.fromEntryId != from.id || backAnimation.toEntryId != to.id) {
+                        composeNavigator.prepareForTransition(from)
+                        composeNavigator.prepareForTransition(to)
+                    }
+                    backAnimation.startPreview(from.id, to.id, event.touchY, leftEdge)
+                }
+                if (sawEvent && backAnimation.fromEntryId == from.id) {
+                    backAnimation.updatePreview(event.progress)
                 }
             }
             completed = true
-        } catch (e: CancellationException) {
-            throw e
         } finally {
-            if (sawEvent) {
-                if (completed) backAnimation.requestCommit() else backAnimation.requestCancel()
+            if (sawEvent && backAnimation.fromEntryId == from.id) {
+                backAnimation.release(completed)
             }
         }
         // 没有拖动进度事件：硬件 / 三键返回键，按普通返回出栈
-        if (completed && !sawEvent) {
+        if (completed && !sawEvent && composeNavigator.backStack.value.lastOrNull() == from) {
             composeNavigator.popBackStack(from, false)
         }
     }
@@ -375,77 +320,34 @@ fun AppNavHost(
         val transitionState = remember { SeekableTransitionState(backStackEntry) }
         val transition = rememberTransition(transitionState, label = "entry")
 
-        // 进入预览时只 seek 一次，让上一页参与布局；拖动期间不再 seek，避免每帧重建过渡
-        LaunchedEffect(backAnimation.phase, backAnimation.toEntryId) {
-            if (backAnimation.phase == TelegramBackPhase.Preview) {
-                val target = backAnimation.toEntryId?.let { id ->
-                    composeNavigator.backStack.value.firstOrNull { it.id == id }
-                } ?: return@LaunchedEffect
+        // The settle animation belongs to the host: cancelling the system flow must not cancel it.
+        LaunchedEffect(backAnimation.phase) {
+            val phase = backAnimation.phase
+            if (phase == TelegramBackPhase.Idle) return@LaunchedEffect
+            val stack = composeNavigator.backStack.value
+            val from = stack.lastOrNull()?.takeIf { it.id == backAnimation.fromEntryId }
+                ?: return@LaunchedEffect
+            val target = stack.getOrNull(stack.lastIndex - 1)?.takeIf { it.id == backAnimation.toEntryId }
+                ?: return@LaunchedEffect
+            if (transitionState.targetState != target) {
                 transitionState.seekTo(TELEGRAM_BACK_PREVIEW_FRACTION, target)
             }
-        }
-
-        // 取消 / 提交补间（在宿主协程里跑，不随预测性返回手势协程被取消）
-        LaunchedEffect(backAnimation.phase) {
-            when (backAnimation.phase) {
-                TelegramBackPhase.Cancelling -> {
-                    val fromId = backAnimation.fromEntryId
-                    val toId = backAnimation.toEntryId
-                    val start = backAnimation.progress.coerceIn(0f, 1f)
-                    val startDrag = backAnimation.dragPx
-                    val targetEntry = toId?.let { id ->
-                        composeNavigator.backStack.value.firstOrNull { it.id == id }
-                    }
-                    // 极快手势可能还没挂上上一页，取消回弹前保证底层页也已参与布局
-                    if (targetEntry != null && transitionState.targetState != targetEntry) {
-                        transitionState.seekTo(TELEGRAM_BACK_PREVIEW_FRACTION, targetEntry)
-                    }
-                    driveTelegramBackAnimation(TELEGRAM_BACK_CANCEL_MS, TelegramEaseOutQuint) { eased ->
-                        backAnimation.updateCancel(
-                            progress = (start * (1f - eased)).coerceIn(0f, 1f),
-                            dragPx = if (startDrag.isFinite()) startDrag * (1f - eased) else Float.NaN,
-                        )
-                    }
-                    if (backAnimation.phase != TelegramBackPhase.Cancelling) return@LaunchedEffect
-                    val fromEntry = fromId?.let { id ->
-                        composeNavigator.backStack.value.firstOrNull { it.id == id }
-                    } ?: backStackEntry
-                    transitionState.snapTo(fromEntry)
-                    backAnimation.finish()
-                }
-                TelegramBackPhase.Committing -> {
-                    val fromId = backAnimation.fromEntryId
-                    val toId = backAnimation.toEntryId
-                    val startProgress = backAnimation.commitStartProgress.coerceIn(0f, 1f)
-                    val stack = composeNavigator.backStack.value
-                    val fromEntry = fromId?.let { id -> stack.firstOrNull { it.id == id } } ?: backStackEntry
-                    val targetEntry = toId?.let { id -> stack.firstOrNull { it.id == id } }
-                    // 极快手势可能还没挂上上一页，提交动画开始前保证底层页已参与布局
-                    if (targetEntry != null && transitionState.targetState != targetEntry) {
-                        transitionState.seekTo(TELEGRAM_BACK_PREVIEW_FRACTION, targetEntry)
-                    }
-                    // 提交一开始就把当前页真正出栈：滑出动画期间再点列表卡片，不会被旧提交一起弹掉
-                    if (targetEntry != null && stack.lastOrNull() === fromEntry) {
-                        composeNavigator.popBackStack(fromEntry, false)
-                    }
-                    driveTelegramBackAnimation(TELEGRAM_BACK_COMMIT_MS, TelegramEaseOutQuint) { eased ->
-                        val progress = startProgress + (1f - startProgress) * eased
-                        backAnimation.updateCommit(progress = progress, slide = eased)
-                    }
-                    if (backAnimation.phase != TelegramBackPhase.Committing) return@LaunchedEffect
-                    if (targetEntry != null) {
-                        transitionState.snapTo(targetEntry)
-                    }
-                    backAnimation.finish()
-                }
-                TelegramBackPhase.Idle, TelegramBackPhase.Preview -> Unit
+            if (phase == TelegramBackPhase.Preview) return@LaunchedEffect
+            if (phase == TelegramBackPhase.Committing) {
+                if (composeNavigator.backStack.value.lastOrNull() != from) return@LaunchedEffect
+                // Pop before settling so a click on the revealed list cannot be popped by this gesture.
+                composeNavigator.popBackStack(from, false)
             }
+            backAnimation.settle(motion)
+            if (backAnimation.phase != phase || backAnimation.fromEntryId != from.id) return@LaunchedEffect
+            transitionState.snapTo(if (phase == TelegramBackPhase.Committing) target else from)
+            backAnimation.finish()
         }
 
         // 普通导航（压栈 / 出栈）走默认的 SeekableTransitionState 补间
         LaunchedEffect(backStackEntry) {
             if (backAnimation.active) {
-                if (backStackEntry.id == backAnimation.toEntryId) {
+                if (backAnimation.phase == TelegramBackPhase.Committing && backStackEntry.id == backAnimation.toEntryId) {
                     // 提交时把当前页出栈到返回目标：仍由返回补间协程收尾
                     return@LaunchedEffect
                 }
@@ -479,87 +381,65 @@ fun AppNavHost(
             }
         }
 
-        CompositionLocalProvider(LocalTelegramBackAnimation provides backAnimation) {
-            transition.AnimatedContent(
-                modifier = modifier,
-                transitionSpec = {
-                    if (initialState in visibleEntries) {
-                        val initialZIndex = zIndices.getOrPut(initialState.id) { 0f }
-                        val targetDestination = registry[targetState.destination.id]
-                        val initialDestination = registry[initialState.destination.id]
-                        val predictive = isTelegramBackTransition(
-                            phase = backAnimation.phase,
-                            fromEntryId = backAnimation.fromEntryId,
-                            toEntryId = backAnimation.toEntryId,
-                            initialEntryId = initialState.id,
-                            targetEntryId = targetState.id,
-                        )
-                        val returning = predictive || directionTracker.lastWasPop
-                        val targetZIndex = when {
-                            targetState.id == initialState.id -> initialZIndex
-                            returning -> initialZIndex - 1f
-                            else -> initialZIndex + 1f
-                        }
-                        zIndices[targetState.id] = targetZIndex
-                        val enter = when {
-                            predictive -> predictiveBackEnter(motion)
-                            returning -> targetDestination?.popEnterTransition?.invoke(this)
-                                ?: popEnterTransition.invoke(this)
-                            else -> targetDestination?.enterTransition?.invoke(this)
-                                ?: enterTransition.invoke(this)
-                        }
-                        val exit = when {
-                            predictive -> predictiveBackExit(motion)
-                            returning -> initialDestination?.popExitTransition?.invoke(this)
-                                ?: popExitTransition.invoke(this)
-                            else -> initialDestination?.exitTransition?.invoke(this)
-                                ?: exitTransition.invoke(this)
-                        }
-                        ContentTransform(enter, exit, targetZIndex)
-                    } else {
-                        ContentTransform(EnterTransition.None, ExitTransition.None)
+        transition.AnimatedContent(
+            modifier = modifier,
+            transitionSpec = {
+                if (initialState in visibleEntries) {
+                    val initialZIndex = zIndices.getOrPut(initialState.id) { 0f }
+                    val targetDestination = registry[targetState.destination.id]
+                    val initialDestination = registry[initialState.destination.id]
+                    val predictive = isTelegramBackTransition(
+                        phase = backAnimation.phase,
+                        fromEntryId = backAnimation.fromEntryId,
+                        toEntryId = backAnimation.toEntryId,
+                        initialEntryId = initialState.id,
+                        targetEntryId = targetState.id,
+                    )
+                    val returning = predictive || directionTracker.lastWasPop
+                    val targetZIndex = when {
+                        targetState.id == initialState.id -> initialZIndex
+                        returning -> initialZIndex - 1f
+                        else -> initialZIndex + 1f
                     }
-                },
-                contentAlignment = Alignment.TopStart,
-                contentKey = { it.id },
-            ) { entry ->
-                val inBackAnimation = backAnimation.active
-                val currentEntry =
-                    if (inBackAnimation) {
-                        entry
-                    } else {
-                        visibleEntries.lastOrNull { visible -> visible == entry }
+                    zIndices[targetState.id] = targetZIndex
+                    val enter = when {
+                        predictive -> predictiveBackEnter(motion)
+                        returning -> targetDestination?.popEnterTransition?.invoke(this)
+                            ?: popEnterTransition.invoke(this)
+                        else -> targetDestination?.enterTransition?.invoke(this)
+                            ?: enterTransition.invoke(this)
                     }
-                currentEntry?.LocalOwnersProvider(saveableStateHolder) {
-                    val destination = registry[currentEntry.destination.id]
-                    Box(modifier = Modifier.fillMaxSize().telegramBackPage(currentEntry.id)) {
-                        if (destination != null) {
-                            destination.content(this@AnimatedContent, currentEntry)
-                        }
+                    val exit = when {
+                        predictive -> predictiveBackExit(motion)
+                        returning -> initialDestination?.popExitTransition?.invoke(this)
+                            ?: popExitTransition.invoke(this)
+                        else -> initialDestination?.exitTransition?.invoke(this)
+                            ?: exitTransition.invoke(this)
+                    }
+                    ContentTransform(enter, exit, targetZIndex)
+                } else {
+                    ContentTransform(EnterTransition.None, ExitTransition.None)
+                }
+            },
+            contentAlignment = Alignment.TopStart,
+            contentKey = { it.id },
+        ) { entry ->
+            val inBackAnimation = backAnimation.active
+            val currentEntry =
+                if (inBackAnimation) {
+                    entry
+                } else {
+                    visibleEntries.lastOrNull { visible -> visible == entry }
+                }
+            currentEntry?.LocalOwnersProvider(saveableStateHolder) {
+                val destination = registry[currentEntry.destination.id]
+                Box(modifier = Modifier.fillMaxSize().telegramBackPage(currentEntry.id, backAnimation)) {
+                    if (destination != null) {
+                        destination.content(this@AnimatedContent, currentEntry)
                     }
                 }
             }
         }
-    }
-}
-
-private suspend fun driveTelegramBackAnimation(
-    durationMs: Int,
-    easing: Easing,
-    onFrame: suspend (eased: Float) -> Unit,
-) {
-    val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    if (durationScale <= 0f) {
-        onFrame(1f)
-        return
-    }
-    val durationNanos = (durationMs * 1_000_000.0 * durationScale).toLong().coerceAtLeast(1L)
-    val startFrame = withFrameNanos { it }
-    while (true) {
-        val frame = withFrameNanos { it }
-        val fraction = ((frame - startFrame).toDouble() / durationNanos).coerceIn(0.0, 1.0).toFloat()
-        onFrame(easing.transform(fraction))
-        if (fraction >= 1f) break
     }
 }
 
@@ -584,66 +464,29 @@ private fun predictiveBackExit(motion: AppMotionPolicy): ExitTransition =
         )
     }
 
-/** 预览位移优先跟手指 1:1（触点位移），触点不可用时退回按进度估算。 */
-private fun TelegramBackAnimationState.previewTranslationPx(
-    progress: Float,
-    widthPx: Float,
-    travelPx: Float,
-): Float {
-    val width = widthPx.coerceAtLeast(0f)
-    return if (dragPx.isFinite()) {
-        dragPx.coerceIn(0f, width)
-    } else {
-        telegramPreviewTranslationX(progress, width, travelPx)
-    }
-}
-
 /**
- * 给目的地页面套上 Telegram 预测性返回的卡片变换：
- * - 当前页：随拖动线性缩成圆角卡片并右移跟手；提交时继续滑出整屏
- * - 上一页：全屏垫底，盖一层遮罩（提交滑出时按露出宽度渐隐）
- *
- * 修饰符始终挂在页面上，所有状态只在 graphicsLayer / draw 阶段读取，
- * 拖动过程中既不重组页面，也不每帧重建层节点。
+ * 卡片与底层遮罩共用位移，进度只在图层和绘制阶段读取，不触发逐帧页面重组。
  */
 @Composable
-private fun Modifier.telegramBackPage(entryId: String): Modifier {
-    val back = LocalTelegramBackAnimation.current
-    val localDensity = LocalDensity.current
+private fun Modifier.telegramBackPage(entryId: String, back: TelegramBackAnimationState): Modifier {
     val cornerRadii = rememberTelegramCornerRadii()
-    val cornerShape = remember(cornerRadii, localDensity) {
-        RoundedCornerShape(
-            topStart = with(localDensity) { cornerRadii.topLeftPx.toDp() },
-            topEnd = with(localDensity) { cornerRadii.topRightPx.toDp() },
-            bottomEnd = with(localDensity) { cornerRadii.bottomRightPx.toDp() },
-            bottomStart = with(localDensity) { cornerRadii.bottomLeftPx.toDp() },
+    val cornerShape = remember(cornerRadii) {
+        AbsoluteRoundedCornerShape(
+            topLeft = cornerRadii.topLeftPx,
+            topRight = cornerRadii.topRightPx,
+            bottomRight = cornerRadii.bottomRightPx,
+            bottomLeft = cornerRadii.bottomLeftPx,
         )
     }
-    if (back == null) return this
     return this
         .graphicsLayer {
             val role = telegramBackRole(back.phase, entryId, back.fromEntryId, back.toEntryId)
             if (role == TelegramBackRole.Card) {
                 val width = size.width
                 val height = size.height
-                val travelPx = TELEGRAM_BACK_DRAG_TRAVEL_DP * this.density
-                val scale: Float
-                val translation: Float
-                if (back.phase == TelegramBackPhase.Committing) {
-                    scale = telegramCommitScale(back.commitStartProgress, back.slide)
-                    translation = telegramCommitTranslationX(
-                        startTranslationPx = back.previewTranslationPx(
-                            progress = back.commitStartProgress,
-                            widthPx = width,
-                            travelPx = travelPx,
-                        ),
-                        slide = back.slide,
-                        widthPx = width,
-                    )
-                } else {
-                    scale = telegramPreviewScale(back.progress)
-                    translation = back.previewTranslationPx(back.progress, width, travelPx)
-                }
+                val travelPx = (TELEGRAM_BACK_DRAG_TRAVEL_DP * density).coerceAtMost(width)
+                val offset = back.offsetPx(width, travelPx)
+                val scale = telegramCardScale(offset, travelPx)
                 val touchY = back.touchY
                     .takeIf { it.isFinite() }
                     ?.coerceIn(0f, height)
@@ -657,10 +500,10 @@ private fun Modifier.telegramBackPage(entryId: String): Modifier {
                 val pivotY = if (height > 0f) (touchY / height).coerceIn(0f, 1f) else 0.5f
                 scaleX = scale
                 scaleY = scale
-                translationX = translation
+                translationX = telegramCardTranslationX(offset, travelPx)
                 transformOrigin = TransformOrigin(pivotX, pivotY)
                 shape = cornerShape
-                clip = true
+                clip = offset > 0f
             } else {
                 scaleX = 1f
                 scaleY = 1f
@@ -672,19 +515,9 @@ private fun Modifier.telegramBackPage(entryId: String): Modifier {
             drawContent()
             val role = telegramBackRole(back.phase, entryId, back.fromEntryId, back.toEntryId)
             if (role == TelegramBackRole.Underlay) {
-                val alpha = if (back.phase == TelegramBackPhase.Committing) {
-                    val startTranslation = back.previewTranslationPx(
-                        progress = back.commitStartProgress,
-                        widthPx = size.width,
-                        travelPx = TELEGRAM_BACK_DRAG_TRAVEL_DP * density,
-                    )
-                    telegramScrimAlpha(
-                        translationX = telegramCommitTranslationX(startTranslation, back.slide, size.width),
-                        widthPx = size.width,
-                    )
-                } else {
-                    TELEGRAM_BACK_PREVIEW_SCRIM_ALPHA
-                }
+                val width = size.width
+                val travelPx = (TELEGRAM_BACK_DRAG_TRAVEL_DP * density).coerceAtMost(width)
+                val alpha = telegramScrimAlpha(back.offsetPx(width, travelPx), width, travelPx)
                 if (alpha > 0f) {
                     drawRect(color = Color.Black, alpha = alpha)
                 }
