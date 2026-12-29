@@ -85,15 +85,36 @@ data class AppMotionPolicy(
     /** 前进时旧页只当垫底：任何位移或淡出都会在另一侧露出底色。 */
     fun pushExit(): ExitTransition = ExitTransition.None
 
-    /** 返回（Pop）时下层页原地铺底，等当前页滑走。 */
-    fun popEnter(): EnterTransition = EnterTransition.None
+    /**
+     * 返回（Pop）：下层页不能原地瞬盖。
+     *
+     * AnimatedContent（NavHost 内部）总是把目标内容、也就是返回目标页，画在其它内容之上，
+     * 与 `targetContentZIndex` 同为 0 时目标页排在最后绘制。若这里返回 None，目标页第一帧
+     * 就以不透明整页压住当前页，[popExit] 的位移一帧都看不到，预测性返回拖动时也没有任何
+     * 跟手预览。改为淡入加极小位移：进度 0 时目标页完全透明，下面垫的当前页全程不透明，
+     * 不会露出 NavHost 底色。
+     */
+    fun popEnter(): EnterTransition = if (!enabled) EnterTransition.None else
+        fadeIn(
+            animationSpec = tween(durationMillis = exitMs, easing = motionStandardEasing)
+        ) + slideInHorizontally(
+            animationSpec = tween(durationMillis = exitMs, easing = motionStandardEasing)
+        ) { width ->
+            -sharedAxisOffsetPx(width, fraction = 6, maxPx = 32)
+        }
 
-    /** 返回（Pop）：当前页向右滑出，下层页原地不动被逐步露出。 */
+    /**
+     * 返回（Pop）：当前页向右滑出，下层页淡入盖上来。
+     *
+     * 预测性返回拖动时 Compose 按手势进度直接 seek 动画，tween 的缓动会作用在手指进度上：
+     * Emphasized Accelerate 起步几乎不动（拖过半屏只走近两成行程），这里改用 Standard 并
+     * 放大行程，页面才跟得上手指。
+     */
     fun popExit(): ExitTransition = if (!enabled) ExitTransition.None else
         slideOutHorizontally(
-            animationSpec = tween(durationMillis = exitMs, easing = motionExitEasing)
+            animationSpec = tween(durationMillis = exitMs, easing = motionStandardEasing)
         ) { width ->
-            sharedAxisOffsetPx(width, fraction = 10, maxPx = 96)
+            sharedAxisOffsetPx(width, fraction = 4, maxPx = 160)
         }
 
     /**
@@ -116,11 +137,15 @@ data class AppMotionPolicy(
             animationSpec = tween(durationMillis = enterMs, easing = motionEasing),
         )
 
-    /** 退出阅读页：阅读页轻微缩小让出下层页，全程不透明，不露底。 */
+    /**
+     * 退出阅读页：阅读页缩小让出下层页，全程不透明，不露底。
+     * 缓动走 Standard、幅度放大到 0.94：这条同时是返回手势的 popExit，Accelerate 加
+     * 0.97 的幅度在拖动过程中几乎看不出变化。
+     */
     fun readerExit(): ExitTransition = if (!enabled) ExitTransition.None else
         scaleOut(
-            targetScale = 0.97f,
-            animationSpec = tween(durationMillis = exitMs, easing = motionExitEasing),
+            targetScale = 0.94f,
+            animationSpec = tween(durationMillis = exitMs, easing = motionStandardEasing),
         )
 
     /** 页码/分段文字切换：带方向感的轻快上下微位移淡入淡出。 */

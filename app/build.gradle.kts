@@ -17,26 +17,12 @@ val versionProps = Properties().apply {
 val versionCodeProp = versionProps.getProperty("VERSION_CODE", "1").toIntOrNull()
 val versionNameProp: String = versionProps.getProperty("VERSION_NAME", "1.1.0")
 
-fun getGitHash() = providers
-    .exec {
-        commandLine("git", "rev-parse", "--short", "HEAD")
-        isIgnoreExitValue = true
-    }
-    .standardOutput
-    .asText
-    .map {
-        it.trim().ifBlank { "unknown" }
-    }
-    .getOrElse("unknown")
-
-
 androidComponents {
     onVariants { variant ->
-        val hash = getGitHash()
         val coexistSuffix = if (variant.name.contains("coexist", ignoreCase = true)) "_coexist" else ""
         variant.outputs.forEach { output ->
             if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                output.outputFileName.set("jm-mobile_v${versionNameProp}_${hash}${coexistSuffix}.apk")
+                output.outputFileName.set("JMcomic-Neo_v${versionNameProp}${coexistSuffix}.apk")
             }
         }
     }

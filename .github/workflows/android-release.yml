@@ -36,6 +36,18 @@ jobs:
           esac
           echo "版本 $version_name (versionCode $version_code)"
 
+      - name: Verify tag matches version
+        if: github.ref_type == 'tag'
+        env:
+          REF_TAG: ${{ github.ref_name }}
+          EXPECTED_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TAG" != "$EXPECTED_TAG" ]; then
+            echo "::error::标签 $REF_TAG 与 version.properties 的 VERSION_NAME 不一致，应为 $EXPECTED_TAG"
+            exit 1
+          fi
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -111,6 +123,11 @@ jobs:
         run: |
           set -euo pipefail
           apk=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          expected_name="JMcomic-Neo_v${VERSION_NAME}.apk"
+          if [ "$(basename "$apk")" != "$expected_name" ]; then
+            echo "::error::安装包文件名 $(basename "$apk") 不符合命名规范，应为 $expected_name"
+            exit 1
+          fi
           echo "使用安装包 $apk"
 
           notes="$RUNNER_TEMP/release-notes.md"
@@ -159,7 +176,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: jm-mobile-release
+          name: JMcomic-Neo_v${{ steps.version.outputs.name }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14

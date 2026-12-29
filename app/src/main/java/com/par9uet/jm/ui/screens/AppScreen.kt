@@ -9,17 +9,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.par9uet.jm.ui.components.LocalSharedCoverSuspended
 import com.par9uet.jm.ui.components.LocalSharedElementHost
 import com.par9uet.jm.ui.components.LocalSharedTransitionScope
+import com.par9uet.jm.ui.components.sharedCoverSuspended
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadScreen
 import com.par9uet.jm.ui.screens.downloadScreen.DownloadComicDetailScreen
 import com.par9uet.jm.ui.screens.readScreen.ComicReadScreen
@@ -236,10 +241,28 @@ fun AppScreen(
     }
 }
 
+/**
+ * 给目的地提供共享元素宿主与「共享封面是否暂停」标记。
+ *
+ * 子 transition 的父级就是 NavHost 的 AnimatedContent transition，状态是这次过渡的起点与
+ * 目标目的地；目标页在返回栈里排在起点页之前就说明正在返回，此时暂停共享封面飞行。
+ */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun AnimatedContentScope.ProvideSharedElementHost(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalSharedElementHost provides this, content = content)
+    val navController = LocalMainNavController.current
+    val backStack by navController.currentBackStack.collectAsState()
+    val navTransition = transition.parentTransition
+    val suspended = sharedCoverSuspended(
+        order = backStack.map { it.id },
+        from = (navTransition?.currentState as? NavBackStackEntry)?.id,
+        to = (navTransition?.targetState as? NavBackStackEntry)?.id,
+    )
+    CompositionLocalProvider(
+        LocalSharedElementHost provides this,
+        LocalSharedCoverSuspended provides suspended,
+        content = content,
+    )
 }
 
 val LocalMainNavController = staticCompositionLocalOf<NavHostController> {
