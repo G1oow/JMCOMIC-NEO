@@ -1,10 +1,12 @@
 package com.par9uet.jm.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,20 +17,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -64,8 +69,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.kizitonwose.calendar.compose.CalendarState
 import com.kizitonwose.calendar.compose.ContentHeightMode
 import com.kizitonwose.calendar.compose.HorizontalCalendar
@@ -82,18 +89,23 @@ import com.par9uet.jm.data.models.SignInHistoryMonth
 import com.par9uet.jm.data.models.SignInHistoryOption
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.UserManager
+import com.par9uet.jm.ui.components.DialogEnterAnimation
 import com.par9uet.jm.ui.models.CommonUIState
 import com.par9uet.jm.ui.viewModel.UserViewModel
+import com.par9uet.jm.utils.FULL_SIGN_REWARD_HINT
 import com.par9uet.jm.utils.checkInSubmissionKey
 import com.par9uet.jm.utils.datePickerMillisToLocalDate
 import com.par9uet.jm.utils.formatMakeupStatus
+import com.par9uet.jm.utils.fullSignRewardSubmissionKey
+import com.par9uet.jm.utils.hasObtainedMonthReward
 import com.par9uet.jm.utils.isMakeupDateAllowed
+import com.par9uet.jm.utils.isMonthFullySigned
 import com.par9uet.jm.utils.localDateToDatePickerMillis
-import org.koin.compose.getKoin
-import kotlinx.coroutines.flow.filter
-import org.koin.compose.viewmodel.koinActivityViewModel
 import java.time.LocalDate
 import kotlin.math.max
+import kotlinx.coroutines.flow.filter
+import org.koin.compose.getKoin
+import org.koin.compose.viewmodel.koinActivityViewModel
 
 private val weekTextMap = mapOf(
     1 to "一",
@@ -142,6 +154,9 @@ fun SignInScreen(
     val signInHistoryOptionsState by userViewModel.signInHistoryOptionsState.collectAsStateWithLifecycle()
     val selectedSignInHistoryYear by userViewModel.selectedSignInHistoryYear.collectAsStateWithLifecycle()
     val signInHistoryMonthsState by userViewModel.signInHistoryMonthsState.collectAsStateWithLifecycle()
+    val claimFullSignRewardState by userViewModel.claimFullSignRewardState.collectAsStateWithLifecycle()
+    val localFullSignRewards by userViewModel.localFullSignRewards.collectAsStateWithLifecycle()
+    var previewRewardMonth by remember { mutableStateOf<SignInHistoryMonth?>(null) }
     var showMakeupDatePicker by remember { mutableStateOf(false) }
     val signMaxDay by remember {
         derivedStateOf {
@@ -163,8 +178,8 @@ fun SignInScreen(
             mainNavController.navigate("login")
         }
     }
-    LaunchedEffect(isLogin, supportsMakeup) {
-        if (isLogin && supportsMakeup) {
+    LaunchedEffect(isLogin) {
+        if (isLogin) {
             userViewModel.getSignInHistoryOptions()
         }
     }
@@ -194,7 +209,7 @@ fun SignInScreen(
             isRefreshing = signDataState.isLoading,
             onRefresh = {
                 if (isLogin) {
-                    userViewModel.getSignInData()
+                    userViewModel.refreshSignInPage()
                 } else {
                     mainNavController.navigate("login")
                 }
@@ -446,22 +461,77 @@ fun SignInScreen(
                                 }
                             }
                         }
+
+                        if (isLogin) {
+                            // 全签奖励：整月全签后可领取，领取后在下方「历年全签礼」查看
+                            val isAllMonthSigned = isMonthFullySigned(
+                                signDataState.data?.dateMap?.values?.map { it.isSign }.orEmpty()
+                            )
+                            val currentYearSelected = selectedSignInHistoryYear?.trim() == today.year.toString()
+                            val obtainedCurrentMonth = currentYearSelected && hasObtainedMonthReward(
+                                months = signInHistoryMonthsState.data.orEmpty(),
+                                year = today.year,
+                                month = today.monthValue,
+                            )
+                            val isFullSignRewardClaimed = obtainedCurrentMonth ||
+                                fullSignRewardSubmissionKey(userId, today.year, today.monthValue) in localFullSignRewards
+                            val canClaimFullSignReward = signDataState.data != null &&
+                                isAllMonthSigned &&
+                                !isFullSignRewardClaimed &&
+                                !claimFullSignRewardState.isLoading &&
+                                !signDataState.isLoading
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                OutlinedButton(
+                                    enabled = canClaimFullSignReward,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp),
+                                    shape = MaterialTheme.shapes.large,
+                                    onClick = { userViewModel.claimFullSignReward() },
+                                ) {
+                                    if (claimFullSignRewardState.isLoading) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("领取中", style = MaterialTheme.typography.labelLarge)
+                                    } else {
+                                        Text(
+                                            text = when {
+                                                isFullSignRewardClaimed -> "本月全签礼已领取"
+                                                isAllMonthSigned -> "全签奖励"
+                                                else -> "全签奖励（整月签到后可领）"
+                                            },
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = FULL_SIGN_REWARD_HINT,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
-                if (supportsMakeup && isLogin) {
-                    item {
-                        SignInHistorySection(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            optionsState = signInHistoryOptionsState,
-                            selectedYear = selectedSignInHistoryYear,
-                            monthsState = signInHistoryMonthsState,
-                            onRetryOptions = { userViewModel.getSignInHistoryOptions() },
-                            onSelectYear = { userViewModel.selectSignInHistoryYear(it) },
-                            onRetryMonths = {
-                                selectedSignInHistoryYear?.let { userViewModel.selectSignInHistoryYear(it) }
-                            },
-                        )
-                    }
+
+                if (isLogin) {
+                    signInRewardHistoryItems(
+                        optionsState = signInHistoryOptionsState,
+                        selectedYear = selectedSignInHistoryYear,
+                        monthsState = signInHistoryMonthsState,
+                        onRetryOptions = { userViewModel.getSignInHistoryOptions() },
+                        onSelectYear = { userViewModel.selectSignInHistoryYear(it) },
+                        onRetryMonths = {
+                            selectedSignInHistoryYear?.let { userViewModel.selectSignInHistoryYear(it) }
+                        },
+                        onPreviewMonth = { previewRewardMonth = it },
+                    )
                 }
             }
         }
@@ -500,6 +570,82 @@ fun SignInScreen(
             }
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+
+    val rewardPreview = previewRewardMonth
+    if (rewardPreview != null && rewardPreview.img != null) {
+        Dialog(
+            onDismissRequest = { previewRewardMonth = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            DialogEnterAnimation {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.88f)
+                        .padding(16.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 6.dp,
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${rewardPreview.year} 年 ${rewardPreview.month} 月全签礼",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            IconButton(onClick = { previewRewardMonth = null }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "关闭全签礼大图",
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SubcomposeAsyncImage(
+                                model = rewardPreview.img,
+                                contentDescription = "${rewardPreview.year} 年 ${rewardPreview.month} 月全签礼大图",
+                                contentScale = ContentScale.Fit,
+                                alignment = Alignment.Center,
+                                modifier = Modifier.fillMaxSize(),
+                                loading = {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
+                                },
+                                error = {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = "图片加载失败，请稍后重试",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -595,48 +741,54 @@ private fun Day(
     }
 }
 
-@Composable
-private fun SignInHistorySection(
-    modifier: Modifier = Modifier,
+private fun LazyListScope.signInRewardHistoryItems(
     optionsState: CommonUIState<List<SignInHistoryOption>>,
     selectedYear: String?,
     monthsState: CommonUIState<List<SignInHistoryMonth>>,
     onRetryOptions: () -> Unit,
     onSelectYear: (String) -> Unit,
     onRetryMonths: () -> Unit,
+    onPreviewMonth: (SignInHistoryMonth) -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    item(key = "sign_in_reward_history_header") {
+        Surface(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(top = 12.dp, bottom = 8.dp),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            Text(
-                text = "签到历史",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            val options = optionsState.data.orEmpty()
-            when {
-                optionsState.isLoading -> HistoryStatusRow("正在加载年份…")
-                optionsState.isError -> HistoryErrorRow(
-                    message = optionsState.errorMsg ?: "签到历史加载失败",
-                    onRetry = onRetryOptions
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "历年全签礼",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                options.isEmpty() -> Text(
-                    text = "暂无可查询的签到历史",
+                Text(
+                    text = "当月全签后可领全签礼，点击月份图片查看大图",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                else -> {
-                    Row(
+                val options = optionsState.data.orEmpty()
+                when {
+                    optionsState.isLoading -> HistoryStatusRow("正在加载年份…")
+                    optionsState.isError -> HistoryErrorRow(
+                        message = optionsState.errorMsg ?: "历年全签礼加载失败",
+                        onRetry = onRetryOptions,
+                    )
+                    options.isEmpty() -> Text(
+                        text = "暂无可查询的历年全签礼",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         options.forEach { option ->
                             FilterChip(
@@ -646,32 +798,75 @@ private fun SignInHistorySection(
                                     Text(
                                         option.title,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
                                     )
-                                }
+                                },
                             )
-                        }
-                    }
-                    val months = monthsState.data.orEmpty()
-                    when {
-                        monthsState.isLoading -> HistoryStatusRow("正在加载月份…")
-                        monthsState.isError -> HistoryErrorRow(
-                            message = monthsState.errorMsg ?: "签到历史加载失败",
-                            onRetry = onRetryMonths
-                        )
-                        months.isEmpty() -> Text(
-                            text = "该年份暂无签到记录",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            months.forEach { month ->
-                                SignInHistoryMonthCard(month)
-                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    val optionsReady = !optionsState.isLoading &&
+        !optionsState.isError &&
+        !optionsState.data.isNullOrEmpty()
+    if (!optionsReady) return
+
+    when {
+        monthsState.isLoading -> item(key = "sign_in_reward_history_months_loading") {
+            Surface(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                HistoryStatusRow("正在加载月份…")
+            }
+        }
+        monthsState.isError -> item(key = "sign_in_reward_history_months_error") {
+            Surface(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                HistoryErrorRow(
+                    message = monthsState.errorMsg ?: "历年全签礼加载失败",
+                    onRetry = onRetryMonths,
+                )
+            }
+        }
+        monthsState.data.isNullOrEmpty() -> item(key = "sign_in_reward_history_months_empty") {
+            Surface(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Text(
+                    text = "该年份暂无全签礼记录",
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        else -> items(
+            items = monthsState.data.orEmpty(),
+            key = { month -> month.id.ifBlank { "${month.year}-${month.month}" } },
+        ) { month ->
+            SignInRewardMonthCard(
+                month = month,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp),
+                onClickImage = { onPreviewMonth(month) },
+            )
         }
     }
 }
@@ -679,19 +874,21 @@ private fun SignInHistorySection(
 @Composable
 private fun HistoryStatusRow(message: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(
             modifier = Modifier.size(20.dp),
-            strokeWidth = 2.dp
+            strokeWidth = 2.dp,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -699,15 +896,17 @@ private fun HistoryStatusRow(message: String) {
 @Composable
 private fun HistoryErrorRow(message: String, onRetry: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = message,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
+            color = MaterialTheme.colorScheme.error,
         )
         TextButton(onClick = onRetry) {
             Text("重试")
@@ -716,31 +915,102 @@ private fun HistoryErrorRow(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun SignInHistoryMonthCard(month: SignInHistoryMonth) {
+private fun RewardImagePlaceholder(text: String, isLoading: Boolean = false) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                strokeWidth = 2.dp,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun SignInRewardMonthCard(
+    month: SignInHistoryMonth,
+    modifier: Modifier = Modifier,
+    onClickImage: () -> Unit,
+) {
     val imageUrl = month.img
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column {
-            if (imageUrl != null) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = "${month.year} 年 ${month.month} 月签到历史图片",
-                    contentScale = ContentScale.Crop,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .let { base ->
+                        if (imageUrl != null) base.clickable(onClick = onClickImage) else base
+                    },
+            ) {
+                if (imageUrl != null) {
+                    SubcomposeAsyncImage(
+                        model = imageUrl,
+                        contentDescription = "${month.year} 年 ${month.month} 月全签礼图片，点击查看大图",
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize(),
+                        loading = { RewardImagePlaceholder("图片加载中…", isLoading = true) },
+                        error = { RewardImagePlaceholder("全签礼图片加载失败，点击查看大图重试") },
+                    )
+                } else {
+                    RewardImagePlaceholder("本月尚未获得全签礼")
+                }
+                Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                )
+                        .align(Alignment.TopStart)
+                        .padding(8.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Text(
+                        text = "${month.month}月",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
-            Text(
-                text = "${month.year} 年 ${month.month} 月",
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${month.year} 年 ${month.month} 月",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (imageUrl != null) {
+                    TextButton(
+                        onClick = onClickImage,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Text("查看大图", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
         }
     }
 }

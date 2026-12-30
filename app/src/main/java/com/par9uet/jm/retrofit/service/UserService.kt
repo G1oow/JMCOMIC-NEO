@@ -4,10 +4,14 @@ import com.par9uet.jm.retrofit.annotation.GInit
 import com.par9uet.jm.retrofit.model.LoginResponse
 import com.par9uet.jm.retrofit.model.ResponseWrapper
 import com.par9uet.jm.retrofit.model.SignInDataResponse
+import com.par9uet.jm.retrofit.model.SignInHistoryFilterResponse
+import com.par9uet.jm.retrofit.model.SignInHistoryOptionsResponse
 import com.par9uet.jm.retrofit.model.SignInResponse
 import com.par9uet.jm.retrofit.model.UserCollectComicListResponse
 import com.par9uet.jm.retrofit.model.UserHistoryComicListResponse
 import com.par9uet.jm.retrofit.model.UserHistoryCommentListResponse
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
@@ -53,4 +57,15 @@ interface UserService {
         @Part("user_id") userId: Int,
         @Part("daily_id") dailyId: Int,
     ): ResponseWrapper<SignInResponse>
+
+    @GET("daily_list")
+    suspend fun getSignInHistoryOptions(
+        @Query("user_id") userId: Int,
+    ): ResponseWrapper<SignInHistoryOptionsResponse>
+
+    @POST("daily_list/filter")
+    @FormUrlEncoded
+    suspend fun filterDailyList(
+        @Field("data") data: String,
+    ): ResponseWrapper<SignInHistoryFilterResponse>
 }

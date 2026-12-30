@@ -1,6 +1,7 @@
 package com.par9uet.jm.repository.impl
 
 import com.par9uet.jm.data.models.CollectComicOrderFilter
+import com.par9uet.jm.retrofit.model.SignInHistoryFilterResponse
 import com.par9uet.jm.data.models.TagBlockItem
 import io.github.jukomu.jmcomic.api.enums.FavoriteOrderBy
 import io.github.jukomu.jmcomic.api.model.JmDailyCheckInMonth
@@ -344,5 +345,29 @@ class UserRepositoryImplTest {
         assertNull(tagBlockSaveValidationError(listOf("NTR", "猎奇")))
         assertEquals("屏蔽标签不能为空", tagBlockSaveValidationError(listOf("NTR", " ")))
         assertEquals("屏蔽标签不能为空", tagBlockSaveValidationError(listOf("")))
+    }
+
+    @Test
+    fun mapsRetrofitSignInHistoryItemsSafely() {
+        val item = SignInHistoryFilterResponse.Item(
+            id = null,
+            year = "2025",
+            month = "03",
+            img = "   ",
+        ).toSignInHistoryMonth()
+
+        assertEquals("", item.id)
+        assertEquals("2025", item.year)
+        assertEquals("03", item.month)
+        assertNull(item.img)
+
+        val withImg = SignInHistoryFilterResponse.Item(
+            id = "12",
+            year = "2025",
+            month = "12",
+            img = " https://cdn.example.com/reward.png ",
+        ).toSignInHistoryMonth()
+        assertEquals("12", withImg.id)
+        assertEquals("https://cdn.example.com/reward.png", withImg.img)
     }
 }

@@ -1,21 +1,18 @@
 package com.par9uet.jm.repository.impl
 
-import com.par9uet.jm.data.models.CollectComicOrderFilter
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_BUILTIN
 import com.par9uet.jm.data.models.COMIC_API_SOURCE_MIXED
+import com.par9uet.jm.data.models.CollectComicOrderFilter
 import com.par9uet.jm.data.models.SignInHistoryMonth
 import com.par9uet.jm.data.models.SignInHistoryOption
 import com.par9uet.jm.data.models.TagBlockItem
 import com.par9uet.jm.data.models.TagBlockState
 import com.par9uet.jm.repository.BaseRepository
 import com.par9uet.jm.repository.UserRepository
-import com.par9uet.jm.utils.CHECK_IN_SUCCESS_MESSAGE
-import com.par9uet.jm.utils.isMakeupDateAllowed
-import com.par9uet.jm.utils.log
-import com.par9uet.jm.utils.logError
 import com.par9uet.jm.retrofit.model.LoginResponse
 import com.par9uet.jm.retrofit.model.NetWorkResult
 import com.par9uet.jm.retrofit.model.SignInDataResponse
+import com.par9uet.jm.retrofit.model.SignInHistoryFilterResponse
 import com.par9uet.jm.retrofit.model.SignInResponse
 import com.par9uet.jm.retrofit.model.UserCollectComicListResponse
 import com.par9uet.jm.retrofit.model.UserHistoryComicListResponse
@@ -24,10 +21,18 @@ import com.par9uet.jm.retrofit.service.UserService
 import com.par9uet.jm.storage.CookieStorage
 import com.par9uet.jm.store.InitManager
 import com.par9uet.jm.store.LocalSettingManager
+import com.par9uet.jm.utils.CHECK_IN_SUCCESS_MESSAGE
+import com.par9uet.jm.utils.dailyFilterBusinessError
+import com.par9uet.jm.utils.isMakeupDateAllowed
+import com.par9uet.jm.utils.isValidFullSignRewardMonth
+import com.par9uet.jm.utils.log
+import com.par9uet.jm.utils.logError
+import com.par9uet.jm.utils.parseFullSignRewardClaimJson
+import com.par9uet.jm.utils.parseFullSignRewardClaimPayload
 import io.github.jukomu.jmcomic.api.enums.ClientType
 import io.github.jukomu.jmcomic.api.enums.FavoriteOrderBy
-import io.github.jukomu.jmcomic.api.model.ForumQuery
 import io.github.jukomu.jmcomic.api.model.FavoriteQuery
+import io.github.jukomu.jmcomic.api.model.ForumQuery
 import io.github.jukomu.jmcomic.api.model.JmAlbumMeta
 import io.github.jukomu.jmcomic.api.model.JmCategoryMeta
 import io.github.jukomu.jmcomic.api.model.JmComment
@@ -42,8 +47,11 @@ import io.github.jukomu.jmcomic.api.model.JmUserInfo
 import io.github.jukomu.jmcomic.core.client.impl.JmApiClient
 import io.github.jukomu.jmcomic.core.config.JmConfiguration
 import io.github.jukomu.jmcomic.core.net.OkHttpBuilder
-import kotlinx.coroutines.CompletableDeferred
+import java.time.Duration
+import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -52,9 +60,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Cookie
-import java.time.Duration
-import java.time.LocalDate
-import java.util.concurrent.ConcurrentHashMap
 
 class UserRepositoryImpl(
     private val service: UserService,
@@ -384,42 +389,102 @@ class UserRepositoryImpl(
     }
 
     override suspend fun getSignInHistoryOptions(userId: Int): NetWorkResult<List<SignInHistoryOption>> {
-        if (!useEmbeddedApi()) {
-            return NetWorkResult.Error("网络API暂不支持签到历史")
-        }
-        return withContext(Dispatchers.IO) {
-            try {
-                val options = withEmbeddedClient { client ->
-                    client.getDailyCheckInOptions(userId.toString())
+        if (useEmbeddedApi()) {
+            return withContext(Dispatchers.IO) {
+                try {
+                    val options = withEmbeddedClient { client ->
+                        client.getDailyCheckInOptions(userId.toString())
+                    }
+                    NetWorkResult.Success(options.map { it.toSignInHistoryOption() })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    NetWorkResult.Error("内置API获取签到历史年份失败：${e.message ?: "未知错误"}")
                 }
-                NetWorkResult.Success(options.map { it.toSignInHistoryOption() })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                NetWorkResult.Error("内置API获取签到历史年份失败：${e.message ?: "未知错误"}")
             }
+        }
+        return when (val result = safeApiCall { service.getSignInHistoryOptions(userId) }) {
+            is NetWorkResult.Success -> {
+                val payload = result.data
+                val error = dailyFilterBusinessError(
+                    status = payload.status,
+                    code = payload.code,
+                    msg = payload.msg,
+                    error = payload.error,
+                    errorMsg = payload.errorMsg,
+                    fallbackMessage = "获取签到历史年份失败",
+                )
+                val list = payload.list
+                when {
+                    error != null -> NetWorkResult.Error(error)
+                    list == null -> NetWorkResult.Error("获取签到历史年份失败：响应缺少列表数据")
+                    else -> NetWorkResult.Success(
+                        list.mapNotNull { option ->
+                            option.title?.takeIf { it.isNotBlank() }?.let(::SignInHistoryOption)
+                        }
+                    )
+                }
+            }
+            is NetWorkResult.Error -> result
         }
     }
 
     override suspend fun filterSignInHistoryMonths(filter: String): NetWorkResult<List<SignInHistoryMonth>> {
         signInHistoryFilterError(filter)?.let { return NetWorkResult.Error(it) }
-        if (!useEmbeddedApi()) {
-            return NetWorkResult.Error("网络API暂不支持签到历史")
-        }
-        return withContext(Dispatchers.IO) {
-            try {
-                val months = withEmbeddedClient { client ->
-                    client.filterDailyCheckInList(filter)
+        if (useEmbeddedApi()) {
+            return withContext(Dispatchers.IO) {
+                try {
+                    val months = withEmbeddedClient { client ->
+                        client.filterDailyCheckInList(filter)
+                    }
+                    NetWorkResult.Success(months.map { it.toSignInHistoryMonth() })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    NetWorkResult.Error("内置API获取签到历史月份失败：${e.message ?: "未知错误"}")
                 }
-                NetWorkResult.Success(months.map { it.toSignInHistoryMonth() })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                NetWorkResult.Error("内置API获取签到历史月份失败：${e.message ?: "未知错误"}")
             }
+        }
+        return when (val result = safeApiCall { service.filterDailyList(filter) }) {
+            is NetWorkResult.Success -> {
+                val payload = result.data
+                val error = dailyFilterBusinessError(
+                    status = payload.status,
+                    code = payload.code,
+                    msg = payload.msg,
+                    error = payload.error,
+                    errorMsg = payload.errorMsg,
+                    fallbackMessage = "获取签到历史月份失败",
+                )
+                val list = payload.list
+                when {
+                    error != null -> NetWorkResult.Error(error)
+                    list == null -> NetWorkResult.Error("获取签到历史月份失败：响应缺少列表数据")
+                    else -> NetWorkResult.Success(list.map { it.toSignInHistoryMonth() })
+                }
+            }
+            is NetWorkResult.Error -> result
         }
     }
 
+    override suspend fun claimFullSignReward(month: Int): NetWorkResult<String> {
+        if (!isValidFullSignRewardMonth(month)) {
+            return NetWorkResult.Error("全签奖励月份无效：$month")
+        }
+        if (useEmbeddedApi()) {
+            return withContext(Dispatchers.IO) {
+                currentCoroutineContext().ensureActive()
+                when (val direct = embeddedClientManager.postDailyListFilterDirect(month.toString())) {
+                    is EmbeddedDirectJsonResult.Success -> parseFullSignRewardClaimJson(direct.decodedJson)
+                    is EmbeddedDirectJsonResult.Failure -> NetWorkResult.Error(direct.reason)
+                }
+            }
+        }
+        return when (val result = safeApiCall { service.filterDailyList(month.toString()) }) {
+            is NetWorkResult.Success -> parseFullSignRewardClaimPayload(result.data)
+            is NetWorkResult.Error -> result
+        }
+    }
     override suspend fun getTagBlockState(): NetWorkResult<TagBlockState> {
         if (!useEmbeddedApi()) {
             return NetWorkResult.Error("网络API暂不支持账号屏蔽标签")
@@ -590,6 +655,14 @@ internal fun JmDailyCheckInMonth.toSignInHistoryMonth(): SignInHistoryMonth =
         year = year,
         month = month,
         img = img?.takeIf { it.isNotBlank() },
+    )
+
+internal fun SignInHistoryFilterResponse.Item.toSignInHistoryMonth(): SignInHistoryMonth =
+    SignInHistoryMonth(
+        id = id.orEmpty(),
+        year = year.orEmpty(),
+        month = month.orEmpty(),
+        img = img?.trim()?.takeIf { it.isNotEmpty() },
     )
 
 internal fun signInHistoryFilterError(filter: String?): String? =
