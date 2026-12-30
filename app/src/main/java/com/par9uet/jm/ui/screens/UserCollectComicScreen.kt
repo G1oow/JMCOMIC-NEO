@@ -73,10 +73,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -95,6 +97,7 @@ import com.par9uet.jm.ui.components.PullRefreshAndLoadMoreGrid
 import com.par9uet.jm.ui.components.rememberComicListGridState
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
 import com.par9uet.jm.ui.components.adaptiveDialogMaxHeight
+import com.par9uet.jm.ui.screens.tabScreen.LocalHomeBarsCollapseState
 import com.par9uet.jm.ui.screens.tabScreen.LocalTabBottomContentPadding
 import com.par9uet.jm.ui.screens.tabScreen.TabHeader
 import com.par9uet.jm.ui.screens.collectScreen.CollectToolbar
@@ -102,6 +105,7 @@ import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.viewModel.UserViewModel
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.UserManager
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
 
@@ -209,6 +213,25 @@ fun UserCollectComicScreen(
 
     val bottomClearance = LocalTabBottomContentPadding.current
 
+    // 只在 Tab 模式下联动悬浮胶囊：独立路由的「我的收藏」盖在 Tab 壳之上，不应收起壳层底栏。
+    // 多选编辑期间冻结胶囊进度，避免唤出的胶囊遮住底部批量操作栏。
+    val homeBarsCollapse = LocalHomeBarsCollapseState.current?.takeIf { !useScaffold }
+    val barsScrollModifier = remember(homeBarsCollapse, collectEditState.editing) {
+        if (homeBarsCollapse == null || collectEditState.editing) {
+            Modifier
+        } else {
+            Modifier.nestedScroll(homeBarsCollapse.nestedScrollConnection)
+        }
+    }
+    LaunchedEffect(comicGridState, homeBarsCollapse, collectEditState.editing) {
+        if (homeBarsCollapse == null || collectEditState.editing) return@LaunchedEffect
+        snapshotFlow {
+            comicGridState.firstVisibleItemIndex == 0 && comicGridState.firstVisibleItemScrollOffset == 0
+        }.distinctUntilChanged().collect { atTop ->
+            if (atTop) homeBarsCollapse.show()
+        }
+    }
+
     // 搜索 / 收藏夹 / 排序 工具条放进网格 header 随内容一起滚动：不再在拖动过程中收缩，
     // 避免网格高度突变把手指的滑动额外放大成“加速度”。
     val gridHeader: @Composable () -> Unit = {
@@ -281,7 +304,7 @@ fun UserCollectComicScreen(
                         ContentPhase.Content -> {
                             PullRefreshAndLoadMoreGrid(
                                 gridState = comicGridState,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().then(barsScrollModifier),
                                 lazyPagingItems = collectComicLazyPagingItems,
                                 key = { it.id },
                                 columns = adaptiveComicGridCells(localSetting.collectGridColumns),

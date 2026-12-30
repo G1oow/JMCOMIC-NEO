@@ -1,7 +1,9 @@
 package com.par9uet.jm.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -68,6 +70,8 @@ fun CategoryTabs(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
     onSort: (() -> Unit)? = null,
+    /** 外部传入连续分页位置（如 Pager 的 currentPage + currentPageOffsetFraction）时，下划线按位置实时插值 */
+    positionProvider: (() -> Float)? = null,
 ) {
     val motion = LocalAppMotion.current
     val density = LocalDensity.current
@@ -85,7 +89,10 @@ fun CategoryTabs(
     var indicatorVisible by remember { mutableStateOf(false) }
     var shownIndex by remember { mutableStateOf(selectedIndex) }
 
+    val currentPositionProvider by rememberUpdatedState(positionProvider)
+
     LaunchedEffect(motion.enabled) {
+        if (currentPositionProvider != null) return@LaunchedEffect
         snapshotFlow {
             val id = currentItems.getOrNull(currentIndex)?.first
             if (id == null) null else tabCenterInRoot[id]
@@ -166,14 +173,37 @@ fun CategoryTabs(
                     }
                 }
             }
-            if (indicatorVisible) {
-                // 只读 Animatable 的图层位移，滑动过程不触发重组
+            if (positionProvider != null || indicatorVisible) {
+                // 只读图层位移与透明度：跟手插值与 Animatable 都不在拖动帧触发重组
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .graphicsLayer {
-                            translationX = indicatorCenter.value - indicatorWidthPx / 2f
-                            translationY = indicatorTopPx
+                            val provider = currentPositionProvider
+                            if (provider != null) {
+                                val last = (currentItems.size - 1).coerceAtLeast(0)
+                                val pos = provider().coerceIn(0f, last.toFloat())
+                                val i0 = pos.toInt().coerceIn(0, last)
+                                val i1 = (i0 + 1).coerceAtMost(last)
+                                val c0 = currentItems.getOrNull(i0)?.let { tabCenterInRoot[it.first] }
+                                val c1 = currentItems.getOrNull(i1)?.let { tabCenterInRoot[it.first] }
+                                val center: Float? = when {
+                                    c0 != null && c1 != null -> c0 + (c1 - c0) * (pos - i0)
+                                    c0 != null -> c0
+                                    else -> c1
+                                }
+                                if (center == null) {
+                                    alpha = 0f
+                                } else {
+                                    alpha = 1f
+                                    translationX = center - containerLeftInRoot - indicatorWidthPx / 2f
+                                    translationY = indicatorTopPx
+                                }
+                            } else {
+                                alpha = 1f
+                                translationX = indicatorCenter.value - indicatorWidthPx / 2f
+                                translationY = indicatorTopPx
+                            }
                         }
                         .width(TAB_INDICATOR_WIDTH_DP.dp)
                         .height(TAB_INDICATOR_HEIGHT_DP.dp)
@@ -214,12 +244,17 @@ private fun CategoryTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val motion = LocalAppMotion.current
     val currentOnClick by rememberUpdatedState(onClick)
-    val textColor = if (selected) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val textColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = if (motion.enabled) {
+            tween(durationMillis = motion.expandCollapseMs, easing = motionStandardEasing)
+        } else {
+            snap()
+        },
+        label = "categoryTabTextColor",
+    )
     Box(
         modifier = modifier
             .height(TAB_HEIGHT_DP.dp)
