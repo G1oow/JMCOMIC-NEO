@@ -35,8 +35,26 @@ class AppUpdateStorage(
         secureStorage.set(KEY_MIRROR_ID, normalized)
     }
 
+    fun getPendingInstallPermissionPath(): String =
+        secureStorage.get<String>(KEY_PENDING_INSTALL_PATH, String::class.java).orEmpty()
+
+    fun getPendingInstallPermissionAt(): Long =
+        secureStorage.get<String>(KEY_PENDING_INSTALL_AT, String::class.java)?.toLongOrNull() ?: 0L
+
+    fun setPendingInstallPermission(path: String, requestedAtMs: Long) {
+        secureStorage.set(KEY_PENDING_INSTALL_PATH, path)
+        secureStorage.set(KEY_PENDING_INSTALL_AT, requestedAtMs.toString())
+    }
+
+    fun clearPendingInstallPermission() {
+        secureStorage.remove(KEY_PENDING_INSTALL_PATH)
+        secureStorage.remove(KEY_PENDING_INSTALL_AT)
+    }
+
     private companion object {
         const val KEY_MIRROR_ID = "app_update_mirror_id"
         const val KEY_SKIPPED_VERSION = "app_update_skipped_version"
+        const val KEY_PENDING_INSTALL_PATH = "app_update_pending_install_path"
+        const val KEY_PENDING_INSTALL_AT = "app_update_pending_install_at"
     }
 }

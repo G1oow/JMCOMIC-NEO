@@ -407,14 +407,12 @@ fun CheckUpdateScreen(
         downloadState.savedPath.isNotEmpty() &&
         File(downloadState.savedPath).exists()
 
-    // 下载完成后自动拉起安装器；同一个安装包只拉起一次，避免重组时反复弹安装界面。
-    var autoInstallPath by remember { mutableStateOf("") }
-    LaunchedEffect(downloadState.status, downloadState.savedPath) {
-        if (downloadState.status != AppUpdateDownloadStatus.Completed) return@LaunchedEffect
-        val path = downloadState.savedPath
-        if (path.isBlank() || path == autoInstallPath || !File(path).exists()) return@LaunchedEffect
-        autoInstallPath = path
-        installApk(context, path)
+    // 自动安装统一由 MainActivity + AppUpdateInstallCoordinator 按 downloadId 去重触发；
+    // 完成后收起下载进度弹窗，取消安装返回时停留在本页并展示「安装更新」按钮供手动重试。
+    LaunchedEffect(downloadState.status, downloadState.downloadId) {
+        if (downloadState.status == AppUpdateDownloadStatus.Completed) {
+            showDownloadDialog = false
+        }
     }
 
     CommonScaffold(title = "检查更新") {
@@ -1142,7 +1140,7 @@ private fun UpdateDownloadDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(
-                        onClick = onCancel,
+                        onClick = { if (isDone) onDismiss() else onCancel() },
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Text(if (isDone) "关闭" else "取消")
