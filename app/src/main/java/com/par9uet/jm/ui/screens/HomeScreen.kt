@@ -6,8 +6,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,10 +53,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -127,7 +129,6 @@ import com.par9uet.jm.ui.theme.AppSizes
 import com.par9uet.jm.ui.theme.AppSpacing
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionStandardEasing
-import com.par9uet.jm.ui.theme.revealComicPage
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
 import com.par9uet.jm.ui.viewModel.UserViewModel
@@ -139,6 +140,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
 import kotlin.math.abs
@@ -379,31 +381,73 @@ private fun HomeContent(
         localSetting.comicApiSource,
         localSetting.api,
     ) { mutableStateOf(false) }
-    val selectedTabIndex = categories.indexOfFirst { it.id == selectedCategoryId }
-        .coerceAtLeast(0)
+    val initialTabIndex = remember { categories.indexOfFirst { it.id == selectedCategoryId }.coerceAtLeast(0) }
+    val categoryPagerState = rememberPagerState(
+        initialPage = initialTabIndex,
+        pageCount = { categories.size },
+    )
+    val selectedTabIndex = categoryPagerState.currentPage
+        .coerceIn(0, (categories.size - 1).coerceAtLeast(0))
     val currentPageData = categories.getOrNull(selectedTabIndex)
-    val gridState = rememberLazyGridState()
+    val motion = LocalAppMotion.current
+    val scope = rememberCoroutineScope()
     val homeBarsCollapse = LocalHomeBarsCollapseState.current
     val barsScrollModifier = remember(homeBarsCollapse) {
         if (homeBarsCollapse == null) Modifier else Modifier.nestedScroll(homeBarsCollapse.nestedScrollConnection)
     }
-    LaunchedEffect(gridState, homeBarsCollapse) {
+    // 各分类独立记忆列表滚动位置；横滑时顶栏偏移在两页间按进度插值，不随 currentPage 翻转跳变
+    val categoryGridStates = remember { mutableStateMapOf<String, LazyGridState>() }
+    val fallbackGridState = rememberLazyGridState()
+    val currentGridState by remember(categories) {
+        derivedStateOf {
+            val id = categories.getOrNull(categoryPagerState.currentPage)?.id
+            id?.let { categoryGridStates[it] } ?: fallbackGridState
+        }
+    }
+
+    // 落页变化时同步选中分类 id（供 rememberSaveable 恢复与排序后对齐）
+    LaunchedEffect(categoryPagerState, categories) {
+        snapshotFlow { categoryPagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                val id = categories.getOrNull(page)?.id
+                if (id != null && id != selectedCategoryId) {
+                    selectedCategoryId = id
+                }
+            }
+    }
+    LaunchedEffect(categoryPagerState, categories, selectedCategoryId) {
+        if (categories.isEmpty() || categoryPagerState.isScrollInProgress) return@LaunchedEffect
+        val targetIndex = categories.indexOfFirst { it.id == selectedCategoryId }
+        if (targetIndex >= 0 && targetIndex != categoryPagerState.currentPage) {
+            categoryPagerState.scrollToPage(targetIndex)
+        }
+    }
+    LaunchedEffect(currentGridState, homeBarsCollapse) {
         val collapseState = homeBarsCollapse ?: return@LaunchedEffect
-        // 滚回列表顶部时把栏位展开。进入 / 切回首页不按滚动位置直接收起，
-        // 否则从其他 Tab 回来时底栏会瞬间消失；离开首页时收起进度已由 TabScreen 复位
+        // 滚回当前分类列表顶部时把底栏展开；切 Tab 回来时的展开复位由 TabScreen 负责
         snapshotFlow {
-            gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+            currentGridState.firstVisibleItemIndex == 0 && currentGridState.firstVisibleItemScrollOffset == 0
         }.distinctUntilChanged().collect { atTop ->
             if (atTop) collapseState.show()
         }
     }
-    // 最近一次切分类的方向，交给列表揭示动画做同方向的微位移
-    var tabSwitchDirection by remember { mutableStateOf(0) }
-    val onTabClick: (index: Int) -> Unit = {
-        val targetIndex = it.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
-        if (targetIndex != selectedTabIndex) {
-            tabSwitchDirection = if (targetIndex > selectedTabIndex) 1 else -1
-            selectedCategoryId = categories.getOrNull(targetIndex)?.id
+    val onTabClick: (index: Int) -> Unit = { index ->
+        val targetIndex = index.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
+        if (categories.isNotEmpty() && targetIndex != categoryPagerState.currentPage) {
+            scope.launch {
+                if (motion.enabled) {
+                    categoryPagerState.animateScrollToPage(
+                        page = targetIndex,
+                        animationSpec = tween(
+                            durationMillis = motion.pageTurnMs,
+                            easing = motionStandardEasing,
+                        ),
+                    )
+                } else {
+                    categoryPagerState.scrollToPage(targetIndex)
+                }
+            }
         }
     }
 
@@ -412,7 +456,7 @@ private fun HomeContent(
             categories = homeComicState.list,
             order = localSetting.homeCategoryOrder,
             onSave = { order ->
-                selectedCategoryId = currentPageData?.id
+                selectedCategoryId = currentPageData?.id ?: selectedCategoryId
                 localSettingManager.updateHomeCategoryOrder(order)
                 showCategorySort = false
             },
@@ -422,55 +466,24 @@ private fun HomeContent(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
-        val allExcludedTags = localSetting.blockedTagList
-        val comicList = remember(currentPageData, allExcludedTags) {
-            (currentPageData?.list ?: listOf()).filterBlockedTags(allExcludedTags)
-        }
         val chipsScrollState = rememberScrollState()
-        val visibleComics = remember(comicList, blockedTagFilterState, allExcludedTags) {
-            if (allExcludedTags.isEmpty()) {
-                comicList
-            } else {
-                comicList.filter { comic -> comic.id in blockedTagFilterState.allowedIds }
-            }
-        }
-        val resolvingBlocked = allExcludedTags.isNotEmpty() && comicList.any { comic ->
-            comic.id !in blockedTagFilterState.allowedIds && comic.id !in blockedTagFilterState.blockedIds
-        }
-        LaunchedEffect(comicList.map { it.id }, allExcludedTags) {
-            comicViewModel.resolveBlockedTags(comicList)
-        }
-        val categoryId = currentPageData?.id
-        val loadingMore = categoryId != null && homeComicState.loadingMoreCategoryId == categoryId
-        val loadMoreErrorMsg = if (categoryId != null && homeComicState.loadMoreErrorCategoryId == categoryId) {
-            homeComicState.loadMoreErrorMsg?.ifBlank { "加载更多失败" } ?: "加载更多失败"
-        } else {
-            null
-        }
-        val hasMorePages = currentPageData?.nextPage != null
-        LaunchedEffect(categoryId, homeComicState.loadingMoreCategoryId) {
-            val activeCategoryId = categoryId ?: return@LaunchedEffect
-            snapshotFlow {
-                val info = gridState.layoutInfo
-                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-                lastVisible to info.totalItemsCount
-            }.distinctUntilChanged().collect { (lastVisible, totalCount) ->
-                if (lastVisible >= 0 && totalCount > 0 && lastVisible >= totalCount - HOME_LOAD_MORE_DISTANCE) {
-                    comicViewModel.loadMoreHomeComic(activeCategoryId)
-                }
-            }
-        }
         val bottomClearance = LocalTabBottomContentPadding.current
-        val featuredPool = visibleComics.take(HOME_FEATURED_POOL_SIZE)
-        val remainingComics = visibleComics.drop(featuredPool.size)
-        val firstPosters = remainingComics.take(HOME_FEATURED_AFTER)
-        val restPosters = remainingComics.drop(HOME_FEATURED_AFTER)
         val weekComics: List<Comic> = if (weekDataState.isError) {
             emptyList()
         } else {
             weekPagingItems.itemSnapshotList.filterNotNull().take(HOME_WEEK_RAIL_LIMIT)
         }
         val pageBackground = MaterialTheme.colorScheme.background
+        val categoryPositionProvider: (() -> Float)? = remember(motion.enabled, categoryPagerState, categories.size) {
+            if (!motion.enabled) {
+                null
+            } else {
+                {
+                    val maxPos = (categories.size - 1).coerceAtLeast(0).toFloat()
+                    (categoryPagerState.currentPage + categoryPagerState.currentPageOffsetFraction).coerceIn(0f, maxPos)
+                }
+            }
+        }
 
         PullToRefreshBox(
             modifier = Modifier.fillMaxSize(),
@@ -481,187 +494,33 @@ private fun HomeContent(
             }
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                LazyVerticalGrid(
-                    // 顶栏不再占列表的布局：列表始终铺满并把顶栏高度加到顶部 contentPadding，
-                    // 收起时只把顶栏移出视口，视口尺寸不变，滚动不会多出一段「加速度」
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .revealComicPage(
-                            contentKey = selectedTabIndex to currentPageData?.id,
-                            ready = visibleComics.isNotEmpty(),
-                            direction = tabSwitchDirection,
-                        )
-                        .then(barsScrollModifier)
-                        .pointerInput(selectedTabIndex, categories.map { it.id }) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val chipsScrollAtDown = chipsScrollState.value
-                                var totalX = 0f
-                                var totalY = 0f
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                    if (change == null) break
-                                    if (!change.isConsumed) {
-                                        totalX += change.position.x - change.previousPosition.x
-                                        totalY += change.position.y - change.previousPosition.y
-                                    }
-                                } while (event.changes.any { it.pressed })
-
-                                val chipsScrolled = abs(chipsScrollState.value - chipsScrollAtDown) >= 2
-                                if (!chipsScrolled &&
-                                    abs(totalX) > 72.dp.toPx() &&
-                                    abs(totalX) > abs(totalY) * 1.2f
-                                ) {
-                                    if (totalX < 0) {
-                                        onTabClick(selectedTabIndex + 1)
-                                    } else {
-                                        onTabClick(selectedTabIndex - 1)
-                                    }
-                                }
-                            }
-                        },
-                    state = gridState,
-                    columns = adaptiveComicGridCells(localSetting.homeGridColumns),
-                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(
-                        start = AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        top = HOME_TITLE_BLOCK_HEIGHT + HOME_SEARCH_ROW_HEIGHT +
-                            AppSizes.MinTouchTarget + 10.dp,
-                        bottom = AppSpacing.lg + bottomClearance,
+                HorizontalPager(
+                    state = categoryPagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    key = { index -> categories.getOrNull(index)?.id ?: index },
+                ) { pageIndex ->
+                    val pageCategory = categories.getOrNull(pageIndex) ?: return@HorizontalPager
+                    val pageCategoryId = pageCategory.id
+                    val pageGridState = remember(pageCategoryId) {
+                        categoryGridStates[pageCategoryId] ?: LazyGridState()
+                    }
+                    SideEffect { if (categoryGridStates[pageCategoryId] !== pageGridState) categoryGridStates[pageCategoryId] = pageGridState }
+                    HomeCategoryPage(
+                        category = pageCategory,
+                        pageIndex = pageIndex,
+                        categoryPagerState = categoryPagerState,
+                        gridState = pageGridState,
+                        weekComics = weekComics,
+                        bottomClearance = bottomClearance,
+                        barsScrollModifier = barsScrollModifier,
+                        imgHost = remoteSetting.imgHost,
                     )
-                ) {
-                    if (featuredPool.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            key(categoryId, featuredPool.size) {
-                                FeaturedHeroCarousel(
-                                    comics = featuredPool,
-                                    imageLoader = imageLoader,
-                                    imgHost = remoteSetting.imgHost,
-                                    coverCacheDurationHours = localSetting.coverCacheDurationHours,
-                                    onComicClick = { comic ->
-                                        ComicDetailCoverPreview.comic = comic
-                                        comicDetailViewModel.reset(comic.id)
-                                        mainNavController.navigate("comicDetail/${comic.id}")
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        SectionHeader(
-                            title = "正在热更",
-                            actionLabel = "每周推荐",
-                            onAction = onRecommend,
-                        )
-                    }
-                    items(items = firstPosters, key = { it.id }) {
-                        ComicCard(it)
-                    }
-                    if (weekComics.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                SectionHeader(
-                                    title = "本周推荐",
-                                    actionLabel = "查看全部",
-                                    onAction = onRecommend,
-                                )
-                                LazyRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    lazyRowItems(weekComics, key = { it.id }) { comic ->
-                                        ComicCard(
-                                            comic = comic,
-                                            modifier = Modifier.width(116.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    items(items = restPosters, key = { it.id }) {
-                        ComicCard(it)
-                    }
-                    if (comicList.isNotEmpty() && visibleComics.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            if (resolvingBlocked || loadingMore) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 48.dp, horizontal = 24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(28.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Text(
-                                        text = if (resolvingBlocked) "正在筛选屏蔽标签…" else "正在加载更多…",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            } else {
-                                EmptyState(
-                                    icon = Icons.Rounded.FilterAlt,
-                                    title = "当前分类的漫画已被全部过滤",
-                                    description = "可在 设置 中调整过滤条件",
-                                    actionLabel = "去设置看看",
-                                    onAction = { mainNavController.navigate("appLocalSetting") },
-                                )
-                            }
-                        }
-                    }
-                    if (comicList.isEmpty() && !homeComicState.isLoading) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            val isError = homeComicState.isError && homeComicState.list.isEmpty()
-                            when {
-                                isError -> ErrorState(
-                                    message = homeComicState.errorMsg?.ifBlank { "首页加载失败，请重试" }
-                                        ?: "首页加载失败，请重试",
-                                    onRetry = { comicViewModel.getHomeComic(forceRefresh = true) },
-                                )
-
-                                allExcludedTags.isNotEmpty() -> EmptyState(
-                                    icon = Icons.Rounded.FilterAlt,
-                                    title = "当前分类暂无漫画",
-                                    description = "内容可能被屏蔽标签全部过滤，可到设置里调整过滤条件。",
-                                    actionLabel = "去设置看看",
-                                    onAction = { mainNavController.navigate("appLocalSetting") },
-                                )
-
-                                else -> EmptyState(
-                                    icon = Icons.Rounded.Search,
-                                    title = "暂无漫画",
-                                    description = "稍后再来看看吧",
-                                )
-                            }
-                        }
-                    }
-                    if (comicList.isNotEmpty() && (loadingMore || loadMoreErrorMsg != null)) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            LoadMore(
-                                isLoading = loadingMore,
-                                hasMore = hasMorePages,
-                                errorMessage = loadMoreErrorMsg,
-                                onRetry = {
-                                    categoryId?.let { comicViewModel.loadMoreHomeComic(it, force = true) }
-                                },
-                            )
-                        }
-                    } else if (visibleComics.isNotEmpty() && !hasMorePages && !homeComicState.isLoading) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            LoadMore(isLoading = false, hasMore = false)
-                        }
-                    }
                 }
                 HomeBarsOverlay(
-                    gridState = gridState,
+                    pagerState = categoryPagerState,
+                    gridStateAt = { index ->
+                        categories.getOrNull(index)?.id?.let { id -> categoryGridStates[id] }
+                    },
                     screenWidth = screenWidth,
                     categories = categories.map { it.id to it.title },
                     selectedIndex = selectedTabIndex,
@@ -677,39 +536,250 @@ private fun HomeContent(
                     onDownload = onDownload,
                     onSearch = onSearch,
                     onExtract = onExtract,
+                    positionProvider = categoryPositionProvider,
                 )
             }
-            val density = LocalDensity.current
-            val tabBarVisible = bottomClearance > 0.dp
-            // 底边避让按「胶囊展开」算静态值，收起的落差用收起进度在绘制期补，按钮跟着胶囊一起上下移动
-            val scrollToTopBaseClearance = if (tabBarVisible) {
-                with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + TabCapsuleClearance
-            } else {
-                0.dp
-            }
-            val tabBarLiftPx = with(density) { TabCapsuleClearance.toPx() }
-            ScrollToTopButton(
-                gridState = gridState,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    // 用摆放期偏移而不是 graphicsLayer：不建独立图层，FAB 的阴影不会在滑动时被重栅格化成方块
-                    .offset {
-                        val lift = if (tabBarVisible) {
-                            (tabBarLiftPx * (homeBarsCollapse?.progress ?: 0f)).roundToInt()
-                        } else {
-                            0
-                        }
-                        IntOffset(0, lift)
+        }
+        val density = LocalDensity.current
+        val tabBarVisible = bottomClearance > 0.dp
+        // 底边避让按「胶囊展开」算静态值，收起的落差用收起进度在绘制期补，按钮跟着胶囊一起上下移动
+        val scrollToTopBaseClearance = if (tabBarVisible) {
+            with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + TabCapsuleClearance
+        } else {
+            0.dp
+        }
+        val tabBarLiftPx = with(density) { TabCapsuleClearance.toPx() }
+        ScrollToTopButton(
+            gridState = currentGridState,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                // 用摆放期偏移而不是 graphicsLayer：不建独立图层，FAB 的阴影不会在滑动时被重栅格化成方块
+                .offset {
+                    val lift = if (tabBarVisible) {
+                        (tabBarLiftPx * (homeBarsCollapse?.progress ?: 0f)).roundToInt()
+                    } else {
+                        0
                     }
-                    .padding(
-                        start = 16.dp,
-                        // 组件内部已为阴影预留了一圈余量，这里扣掉，按钮离屏幕边缘的视觉距离保持不变
-                        end = 16.dp - ScrollToTopButtonShadowRoom,
-                        top = 16.dp,
-                        bottom = 16.dp - ScrollToTopButtonShadowRoom + scrollToTopBaseClearance,
-                    ),
-                scrollingBackward = { homeBarsCollapse?.scrollingBackward ?: true },
+                    IntOffset(0, lift)
+                }
+                .padding(
+                    start = 16.dp,
+                    // 组件内部已为阴影预留了一圈余量，这里扣掉，按钮离屏幕边缘的视觉距离保持不变
+                    end = 16.dp - ScrollToTopButtonShadowRoom,
+                    top = 16.dp,
+                    bottom = 16.dp - ScrollToTopButtonShadowRoom + scrollToTopBaseClearance,
+                ),
+            scrollingBackward = { homeBarsCollapse?.scrollingBackward ?: true },
+        )
+    }
+}
+
+@Composable
+private fun HomeCategoryPage(
+    category: HomeComicSwiperItem,
+    pageIndex: Int,
+    categoryPagerState: PagerState,
+    gridState: LazyGridState,
+    weekComics: List<Comic>,
+    bottomClearance: Dp,
+    barsScrollModifier: Modifier,
+    imgHost: String,
+    comicViewModel: ComicViewModel = koinActivityViewModel(),
+    comicDetailViewModel: ComicDetailViewModel = koinActivityViewModel(),
+    localSettingManager: LocalSettingManager = getKoin().get(),
+) {
+    val mainNavController = LocalMainNavController.current
+    val imageLoader: ImageLoader = getKoin().get()
+    val homeComicState by comicViewModel.homeComicState.collectAsStateWithLifecycle()
+    val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsStateWithLifecycle()
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val allExcludedTags = localSetting.blockedTagList
+    val categoryId = category.id
+    val comicList = remember(category, allExcludedTags) {
+        category.list.filterBlockedTags(allExcludedTags)
+    }
+    val visibleComics = remember(comicList, blockedTagFilterState, allExcludedTags) {
+        if (allExcludedTags.isEmpty()) {
+            comicList
+        } else {
+            comicList.filter { comic -> comic.id in blockedTagFilterState.allowedIds }
+        }
+    }
+    val resolvingBlocked = allExcludedTags.isNotEmpty() && comicList.any { comic ->
+        comic.id !in blockedTagFilterState.allowedIds && comic.id !in blockedTagFilterState.blockedIds
+    }
+    LaunchedEffect(comicList.map { it.id }, allExcludedTags) {
+        comicViewModel.resolveBlockedTags(comicList)
+    }
+    val loadingMore = homeComicState.loadingMoreCategoryId == categoryId
+    val loadMoreErrorMsg = if (homeComicState.loadMoreErrorCategoryId == categoryId) {
+        homeComicState.loadMoreErrorMsg?.ifBlank { "加载更多失败" } ?: "加载更多失败"
+    } else {
+        null
+    }
+    val hasMorePages = category.nextPage != null
+    // 只给当前可见页触发追加分页，避免预组合的相邻页被连带加载
+    val isCurrentPage = categoryPagerState.currentPage == pageIndex
+    LaunchedEffect(categoryId, isCurrentPage, homeComicState.loadingMoreCategoryId) {
+        if (!isCurrentPage) return@LaunchedEffect
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible to info.totalItemsCount
+        }.distinctUntilChanged().collect { (lastVisible, totalCount) ->
+            if (lastVisible >= 0 && totalCount > 0 && lastVisible >= totalCount - HOME_LOAD_MORE_DISTANCE) {
+                comicViewModel.loadMoreHomeComic(categoryId)
+            }
+        }
+    }
+    val featuredPool = visibleComics.take(HOME_FEATURED_POOL_SIZE)
+    val remainingComics = visibleComics.drop(featuredPool.size)
+    val firstPosters = remainingComics.take(HOME_FEATURED_AFTER)
+    val restPosters = remainingComics.drop(HOME_FEATURED_AFTER)
+
+    // 顶栏不再占列表的布局：列表始终铺满并把顶栏高度加到顶部 contentPadding，
+    // 收起时只把顶栏移出视口，视口尺寸不变，滚动不会多出一段「加速度」
+    LazyVerticalGrid(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .then(barsScrollModifier),
+        state = gridState,
+        columns = adaptiveComicGridCells(localSetting.homeGridColumns),
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(
+            start = AppSpacing.lg,
+            end = AppSpacing.lg,
+            top = HOME_TITLE_BLOCK_HEIGHT + HOME_SEARCH_ROW_HEIGHT +
+                AppSizes.MinTouchTarget + 10.dp,
+            bottom = AppSpacing.lg + bottomClearance,
+        )
+    ) {
+        if (featuredPool.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                key(categoryId, featuredPool.size) {
+                    FeaturedHeroCarousel(
+                        comics = featuredPool,
+                        imageLoader = imageLoader,
+                        imgHost = imgHost,
+                        coverCacheDurationHours = localSetting.coverCacheDurationHours,
+                        onComicClick = { comic ->
+                            ComicDetailCoverPreview.comic = comic
+                            comicDetailViewModel.reset(comic.id)
+                            mainNavController.navigate("comicDetail/${comic.id}")
+                        },
+                    )
+                }
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            SectionHeader(
+                title = "正在热更",
+                actionLabel = "每周推荐",
+                onAction = { mainNavController.navigate("comicRecommend") },
             )
+        }
+        items(items = firstPosters, key = { it.id }) {
+            ComicCard(it)
+        }
+        if (weekComics.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionHeader(
+                        title = "本周推荐",
+                        actionLabel = "查看全部",
+                        onAction = { mainNavController.navigate("comicRecommend") },
+                    )
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        lazyRowItems(weekComics, key = { it.id }) { comic ->
+                            ComicCard(
+                                comic = comic,
+                                modifier = Modifier.width(116.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        items(items = restPosters, key = { it.id }) {
+            ComicCard(it)
+        }
+        if (comicList.isNotEmpty() && visibleComics.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                if (resolvingBlocked || loadingMore) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp, horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = if (resolvingBlocked) "正在筛选屏蔽标签…" else "正在加载更多…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    EmptyState(
+                        icon = Icons.Rounded.FilterAlt,
+                        title = "当前分类的漫画已被全部过滤",
+                        description = "可在 设置 中调整过滤条件",
+                        actionLabel = "去设置看看",
+                        onAction = { mainNavController.navigate("appLocalSetting") },
+                    )
+                }
+            }
+        }
+        if (comicList.isEmpty() && !homeComicState.isLoading) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                val isError = homeComicState.isError && homeComicState.list.isEmpty()
+                when {
+                    isError -> ErrorState(
+                        message = homeComicState.errorMsg?.ifBlank { "首页加载失败，请重试" }
+                            ?: "首页加载失败，请重试",
+                        onRetry = { comicViewModel.getHomeComic(forceRefresh = true) },
+                    )
+
+                    allExcludedTags.isNotEmpty() -> EmptyState(
+                        icon = Icons.Rounded.FilterAlt,
+                        title = "当前分类暂无漫画",
+                        description = "内容可能被屏蔽标签全部过滤，可到设置里调整过滤条件。",
+                        actionLabel = "去设置看看",
+                        onAction = { mainNavController.navigate("appLocalSetting") },
+                    )
+
+                    else -> EmptyState(
+                        icon = Icons.Rounded.Search,
+                        title = "暂无漫画",
+                        description = "稍后再来看看吧",
+                    )
+                }
+            }
+        }
+        if (comicList.isNotEmpty() && (loadingMore || loadMoreErrorMsg != null)) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LoadMore(
+                    isLoading = loadingMore,
+                    hasMore = hasMorePages,
+                    errorMessage = loadMoreErrorMsg,
+                    onRetry = {
+                        comicViewModel.loadMoreHomeComic(categoryId, force = true)
+                    },
+                )
+            }
+        } else if (visibleComics.isNotEmpty() && !hasMorePages && !homeComicState.isLoading) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LoadMore(isLoading = false, hasMore = false)
+            }
         }
     }
 }
@@ -757,7 +827,8 @@ internal class HomeHeaderScrollGeometry(
  */
 @Composable
 private fun HomeBarsOverlay(
-    gridState: LazyGridState,
+    pagerState: PagerState,
+    gridStateAt: (Int) -> LazyGridState?,
     screenWidth: Dp,
     categories: List<Pair<String, String>>,
     selectedIndex: Int,
@@ -769,6 +840,7 @@ private fun HomeBarsOverlay(
     onDownload: () -> Unit,
     onSearch: () -> Unit,
     onExtract: () -> Unit,
+    positionProvider: (() -> Float)?,
 ) {
     val density = LocalDensity.current
     val geometry = remember(density) {
@@ -779,6 +851,20 @@ private fun HomeBarsOverlay(
                 collapseOverscanPx = HOME_SEARCH_COLLAPSE_OVERSCAN.toPx(),
             )
         }
+        }
+
+    // 横滑在两页之间时按分页进度对两页的顶栏滚出偏移加权，避免 currentPage 翻转时顶栏跳变
+    fun currentScrollOffsetPx(): Float {
+        val count = categories.size
+        if (count == 0) return 0f
+        val pos = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+            .coerceIn(0f, (count - 1).toFloat())
+        val firstIndex = pos.toInt().coerceIn(0, count - 1)
+        val secondIndex = (firstIndex + 1).coerceAtMost(count - 1)
+        val fraction = (pos - firstIndex).coerceIn(0f, 1f)
+        val first = gridStateAt(firstIndex)?.let { headerScrollOffsetPx(it, geometry.travelPx) } ?: 0f
+        val second = gridStateAt(secondIndex)?.let { headerScrollOffsetPx(it, geometry.travelPx) } ?: first
+        return (first + (second - first) * fraction).coerceIn(0f, geometry.travelPx)
     }
     // 覆盖层裁剪在状态栏下方：栏位滑出时直接被裁掉，不会在状态栏那一条里露出来
     Box(
@@ -795,7 +881,7 @@ private fun HomeBarsOverlay(
                 .height(HOME_TITLE_BLOCK_HEIGHT + HOME_TITLE_BLOCK_BACKGROUND_OVERSCAN)
                 .graphicsLayer {
                     translationY = -geometry.titleTranslationPx(
-                        headerScrollOffsetPx(gridState, geometry.travelPx)
+                        currentScrollOffsetPx()
                     ).roundToInt().toFloat()
                 }
                 .background(background),
@@ -814,7 +900,7 @@ private fun HomeBarsOverlay(
                 .padding(top = HOME_TITLE_BLOCK_HEIGHT)
                 .graphicsLayer {
                     // 位移取整像素：小数像素会让背景与搜索框边框出现抗锯齿接缝，透出下层列表
-                    val scroll = geometry.barTranslationPx(headerScrollOffsetPx(gridState, geometry.travelPx))
+                    val scroll = geometry.barTranslationPx(currentScrollOffsetPx())
                     translationY = -scroll.roundToInt().toFloat()
                 }
                 .background(background),
@@ -826,7 +912,7 @@ private fun HomeBarsOverlay(
                     .graphicsLayer {
                         // 行程走完后多滑出一段：搜索框底边框彻底越过裁剪线，不在分类行上缘留残线
                         val overscan = geometry.searchOverscanPx(
-                            headerScrollOffsetPx(gridState, geometry.travelPx)
+                            currentScrollOffsetPx()
                         )
                         translationY = -overscan.roundToInt().toFloat()
                     }
@@ -861,6 +947,7 @@ private fun HomeBarsOverlay(
                 screenWidth = screenWidth,
                 background = background,
                 onSort = onSort,
+                positionProvider = positionProvider,
             )
         }
     }
@@ -875,6 +962,7 @@ private fun HomeCategoryHeaderRow(
     screenWidth: Dp,
     background: Color,
     onSort: (() -> Unit)?,
+    positionProvider: (() -> Float)?,
 ) {
     Box(
         modifier = Modifier
@@ -896,6 +984,7 @@ private fun HomeCategoryHeaderRow(
                 onSelect = onSelect,
                 scrollState = scrollState,
                 onSort = onSort,
+                positionProvider = positionProvider,
             )
         }
     }
