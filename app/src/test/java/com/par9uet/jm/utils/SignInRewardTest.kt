@@ -110,4 +110,75 @@ class SignInRewardTest {
         assertTrue(parseFullSignRewardClaimJson("not json") is NetWorkResult.Error)
         assertTrue(parseFullSignRewardClaimJson("[1,2]") is NetWorkResult.Error)
     }
+
+    @Test
+    fun buildsRewardCalendarWithTwelveMonthsAndKeepsServerEntries() {
+        val months = listOf(
+            SignInHistoryMonth(id = "12", year = "2026", month = "12", img = "https://cdn.example/12.png"),
+            SignInHistoryMonth(id = "3", year = "2026", month = "03", img = "https://cdn.example/3.png"),
+        )
+
+        val calendar = buildRewardCalendarMonths("2026", months)
+
+        assertEquals(REWARD_CALENDAR_MONTH_COUNT, calendar.size)
+        assertEquals((1..12).toList(), calendar.map { it.month.trim().toInt() })
+        assertEquals("03", calendar[2].month)
+        assertEquals("https://cdn.example/3.png", calendar[2].img)
+        assertEquals("https://cdn.example/12.png", calendar[11].img)
+        assertNull(calendar[0].img)
+        assertEquals("", calendar[0].id)
+        assertEquals("2026", calendar[0].year)
+    }
+
+    @Test
+    fun ignoresInvalidRewardMonthsAndFillsAllTwelveSlots() {
+        val months = listOf(
+            SignInHistoryMonth(id = "a", year = "2026", month = "0", img = "https://cdn.example/0.png"),
+            SignInHistoryMonth(id = "b", year = "2026", month = "13", img = "https://cdn.example/13.png"),
+            SignInHistoryMonth(id = "c", year = "2026", month = "abc", img = "https://cdn.example/x.png"),
+            SignInHistoryMonth(id = "d", year = "2026", month = "7", img = "https://cdn.example/7.png"),
+        )
+
+        val calendar = buildRewardCalendarMonths("2026", months)
+
+        assertEquals(REWARD_CALENDAR_MONTH_COUNT, calendar.size)
+        assertEquals("https://cdn.example/7.png", calendar[6].img)
+        assertEquals(1, obtainedRewardMonthCount(calendar))
+    }
+
+    @Test
+    fun buildsPlaceholderCalendarWhenServerReturnsNoMonths() {
+        val calendar = buildRewardCalendarMonths("2025", emptyList())
+
+        assertEquals(REWARD_CALENDAR_MONTH_COUNT, calendar.size)
+        assertTrue(calendar.all { it.id.isEmpty() && it.img == null && it.year == "2025" })
+        assertEquals(0, obtainedRewardMonthCount(calendar))
+    }
+
+    @Test
+    fun countsObtainedRewardsOnlyWhenImageIsNotBlank() {
+        val months = listOf(
+            SignInHistoryMonth(id = "1", year = "2026", month = "1", img = "https://cdn.example/1.png"),
+            SignInHistoryMonth(id = "2", year = "2026", month = "2", img = " "),
+            SignInHistoryMonth(id = "3", year = "2026", month = "3", img = null),
+        )
+
+        assertEquals(1, obtainedRewardMonthCount(months))
+        assertEquals(0, obtainedRewardMonthCount(emptyList()))
+    }
+
+    @Test
+    fun matchesCurrentMonthUsingParsedYearAndMonth() {
+        val current = SignInHistoryMonth(id = "1", year = " 2026 ", month = "04", img = "https://cdn.example/4.png")
+        val otherYear = SignInHistoryMonth(id = "2", year = "2025", month = "4", img = "https://cdn.example/4.png")
+        val placeholder = SignInHistoryMonth(id = "", year = "2026", month = "4", img = null)
+        val invalid = SignInHistoryMonth(id = "3", year = "全部", month = "4", img = null)
+
+        assertTrue(isRewardMonthCurrent(current, currentYear = 2026, currentMonth = 4))
+        assertFalse(isRewardMonthCurrent(otherYear, currentYear = 2026, currentMonth = 4))
+        assertTrue(isRewardMonthCurrent(placeholder, currentYear = 2026, currentMonth = 4))
+        assertFalse(isRewardMonthCurrent(invalid, currentYear = 2026, currentMonth = 4))
+        assertFalse(isRewardMonthCurrent(current, currentYear = 2026, currentMonth = 5))
+    }
+
 }

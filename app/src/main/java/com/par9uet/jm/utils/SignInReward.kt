@@ -89,3 +89,34 @@ internal fun parseFullSignRewardClaimJson(
     } ?: return NetWorkResult.Error("全签奖励返回结果格式异常，请刷新确认是否已领取")
     return parseFullSignRewardClaimPayload(payload)
 }
+
+internal const val REWARD_CALENDAR_MONTH_COUNT = 12
+
+internal fun buildRewardCalendarMonths(
+    yearTitle: String?,
+    months: List<SignInHistoryMonth>,
+): List<SignInHistoryMonth> {
+    val byMonth = months.mapNotNull { item ->
+        item.month.trim().toIntOrNull()
+            ?.takeIf { it in 1..REWARD_CALENDAR_MONTH_COUNT }
+            ?.let { month -> month to item }
+    }.toMap()
+    return (1..REWARD_CALENDAR_MONTH_COUNT).map { month ->
+        byMonth[month] ?: SignInHistoryMonth(
+            id = "",
+            year = yearTitle.orEmpty(),
+            month = month.toString(),
+            img = null,
+        )
+    }
+}
+
+internal fun obtainedRewardMonthCount(months: List<SignInHistoryMonth>): Int =
+    months.count { !it.img.isNullOrBlank() }
+
+internal fun isRewardMonthCurrent(
+    month: SignInHistoryMonth,
+    currentYear: Int,
+    currentMonth: Int,
+): Boolean = month.year.trim().toIntOrNull() == currentYear &&
+    month.month.trim().toIntOrNull() == currentMonth
