@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -422,6 +423,11 @@ fun UserScreen(
                     icon = Icons.Default.Settings,
                     label = "设置",
                     onClick = { mainNavController.navigate("appLocalSetting") }
+                )
+                MenuItem(
+                    icon = Icons.Default.Info,
+                    label = "关于",
+                    onClick = { mainNavController.navigate("about") }
                 )
                 ExpandableContent(visible = isLogin) {
                     MenuItem(
