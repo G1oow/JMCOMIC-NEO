@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>方案 D · 年历图表 - 历年全签礼重构预览</title>
+<style>
+/* ============ 预览页外壳（不属于 APP） ============ */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#0D0F13;color:#E8E9ED;font-family:system-ui,-apple-system,'PingFang SC','HarmonyOS Sans SC','Segoe UI','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit}
+.page{max-width:1180px;margin:0 auto;padding:24px 20px 64px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pill-link,.tag{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid #2A2E36;color:#A9AFBA;text-decoration:none}
+.tag{color:#E8B25C;border-color:#3A3222}
+.hero-head{margin-top:22px}
+.eyebrow{font-size:11px;letter-spacing:.18em;color:#8FA8FF}
+.hero-head h1{margin:6px 0 8px;font-size:30px;letter-spacing:.01em}
+.hero-head p{margin:0;max-width:780px;color:#A9AFBA;font-size:14px}
+.switch{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.switch a{font-size:13px;padding:8px 14px;border-radius:999px;border:1px solid #2A2E36;color:#C7CCD6;text-decoration:none}
+.switch a.on{background:#E8E9ED;color:#14161A;border-color:#E8E9ED;font-weight:600}
+.stage{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:36px;align-items:start;margin-top:28px}
+@media (max-width:920px){.stage{grid-template-columns:1fr}}
+.phone{width:406px;height:860px;padding:8px;border-radius:56px;background:linear-gradient(180deg,#2C2F36,#131519);box-shadow:0 0 0 1px #3A3E46,0 34px 70px rgba(0,0,0,.55);margin:0 auto}
+.phone-cap{font-size:12px;color:#7E8590;text-align:center;margin:14px auto 0;max-width:390px}
+.panel{display:grid;gap:14px}
+.panel-card{background:#14171C;border:1px solid #232831;border-radius:18px;padding:16px 18px}
+.panel-card h2{margin:0 0 10px;font-size:13px;letter-spacing:.08em;color:#8FA8FF;font-weight:600}
+.state-row{display:flex;flex-wrap:wrap;gap:8px}
+.state-row button{font-size:12px;padding:7px 12px;border-radius:999px;border:1px solid #2A303A;color:#C7CCD6}
+.state-row button.on{background:#E9EAEE;color:#14161A;border-color:#E9EAEE;font-weight:600}
+#notes h3{margin:0 0 6px;font-size:15px;color:#F1F2F5}
+#notes p{margin:10px 0 4px;font-size:12px;letter-spacing:.04em;color:#8FA8FF}
+#notes p:first-of-type{margin-top:6px}
+#notes ul{margin:0;padding-left:18px;font-size:13px;color:#A9AFBA}
+#notes li{margin:4px 0}
+.hint{font-size:12px;color:#7E8590;margin:10px 0 0}
+footer.page-foot{margin-top:40px;font-size:12px;color:#6F7681;border-top:1px solid #232831;padding-top:16px}
+
+/* ============ 手机壳内的 APP ============ */
+.screen{
+  --bg:#F7F7F8;--surface:#FFFFFF;--s-low:#F8F9FA;--s-cont:#F0F1F4;--s-high:#EAECEF;--s-highest:#E3E5E9;
+  --ink:#111317;--ink2:#4A4F57;--ink3:#6A717C;
+  --primary:#2563EB;--on-primary:#FFFFFF;--primary-cont:#DCE7FF;--on-primary-cont:#0B2A66;
+  --secondary-cont:#E2E7EE;--on-secondary-cont:#161C24;
+  --tertiary:#0E7490;--tertiary-cont:#CDECF5;
+  --outline:#7A808A;--outline-var:#E1E3E8;
+  --error:#B3261E;--error-cont:#F9DEDC;--success:#1B7F4B;--success-cont:#DDF3E6;
+  position:relative;width:390px;height:844px;border-radius:48px;overflow:hidden;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;text-align:left
+}
+.screen.dark{
+  --bg:#101214;--surface:#16181B;--s-low:#191B1E;--s-cont:#1E2125;--s-high:#26292E;--s-highest:#30343A;
+  --ink:#E8EAED;--ink2:#B0B6BE;--ink3:#8F96A0;
+  --primary:#A8C7FA;--on-primary:#08305F;--primary-cont:#1E3A66;--on-primary-cont:#D8E6FF;
+  --secondary-cont:#333D49;--on-secondary-cont:#DDE4EC;
+  --tertiary:#7FD3E0;--tertiary-cont:#0B4B57;
+  --outline:#8B929C;--outline-var:#33373D;
+  --error:#F2B8B5;--error-cont:#8C1D18;--success:#7ED6A6;--success-cont:#1B3A2A
+}
+.screen button{text-align:inherit}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.statusbar{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 30px;font-size:13px;font-weight:600}
+.sbi{display:flex;gap:5px}
+.sbi i{width:14px;height:10px;border-radius:2px;background:var(--ink);opacity:.7;display:block}
+.appbar{height:56px;display:flex;align-items:center;gap:2px;padding:0 8px}
+.appbar h1{margin:0;font-size:20px;font-weight:700}
+.iconbtn{width:44px;height:44px;display:grid;place-items:center;border-radius:999px;color:var(--ink);flex:none}
+.content{position:absolute;top:92px;left:0;right:0;bottom:0;overflow-y:auto;padding-bottom:32px;scrollbar-width:none}
+.content::-webkit-scrollbar{display:none}
+
+/* 签到页上半部分（保持现状，作为上下文） */
+.cal-wrap{padding:0 16px}
+.month-title{text-align:center;font-size:16px;font-weight:700;margin:2px 0 10px}
+.weekhead{display:grid;grid-template-columns:repeat(7,1fr);background:var(--primary-cont);color:var(--on-primary-cont);border-radius:16px;padding:8px 0;margin-bottom:2px;font-size:12px;font-weight:500;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.day{aspect-ratio:1;border-radius:10px;background:var(--s-cont);display:grid;place-items:center;position:relative;font-size:13px;color:var(--ink)}
+.day.out{color:var(--ink3);opacity:.55}
+.day.today{background:var(--primary-cont);color:var(--on-primary-cont)}
+.day.signed::before{content:"";position:absolute;left:0;top:0;width:50%;height:50%;background:var(--secondary-cont);clip-path:polygon(0 0,100% 0,0 100%);border-top-left-radius:10px}
+.day .tick{position:absolute;left:3px;top:3px;width:10px;height:10px;stroke:var(--primary);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.streak{display:flex;justify-content:center;margin:12px 0 6px}
+.pill{background:var(--secondary-cont);color:var(--on-secondary-cont);border-radius:20px;padding:8px 16px;font-size:13px;font-weight:600}
+.dots{display:flex;justify-content:space-evenly;padding:8px 24px 4px}
+.dotcol{display:flex;flex-direction:column;align-items:center;gap:4px}
+.dotcol em{font-style:normal;font-size:11px;color:var(--ink2)}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--s-highest);display:grid;place-items:center}
+.dot.on{background:var(--primary)}
+.dot svg{width:10px;height:10px;stroke:var(--on-primary);stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.info-card{margin:8px 16px 0;background:var(--s-cont);border-radius:16px;padding:12px;font-size:13px;color:var(--ink2);display:grid;gap:4px}
+.btnrow{display:flex;gap:12px;padding:12px 16px 0}
+.btn{flex:1;height:52px;border-radius:20px;font-size:13px;font-weight:600;display:grid;place-items:center}
+.btn-outline{border:1px solid var(--outline);color:var(--primary)}
+.btn-filled{background:var(--primary);color:var(--on-primary)}
+.claim{padding:12px 16px 0;display:grid;gap:4px}
+.claim-btn{height:48px;border-radius:20px;border:1px solid var(--outline);display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--ink3)}
+.claim-hint{font-size:12px;color:var(--ink3)}
+
+/* ============ 方案 D：年历图表 ============ */
+.rw-d{padding:16px 0 0}
+.rw-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:0 16px 8px}
+.rw-head h2{margin:0;font-size:17px;font-weight:700;line-height:24px}
+.rw-head .sub{margin:2px 0 0;font-size:12px;color:var(--ink3)}
+.seg{display:flex;background:var(--s-cont);border-radius:999px;padding:3px;gap:2px;flex:none}
+.seg button{font-size:12px;font-weight:600;color:var(--ink2);padding:0 10px;height:28px;border-radius:999px;min-width:46px;text-align:center !important}
+.seg button.on{background:var(--surface);color:var(--primary);box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.sumrow{display:flex;justify-content:space-between;align-items:center;padding:0 16px 10px;font-size:11px;color:var(--ink3)}
+.sumrow b{font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
+
+/* 4x3 紧凑年历 */
+.ygrid{display:grid;padding:0 16px 4px}
+.ygrid.compact{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px}
+.ygrid.wall{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.mcell{display:block;text-align:left;min-width:0}
+.mimg{position:relative;width:100%;border-radius:12px;overflow:hidden;background:var(--s-highest);aspect-ratio:3/4}
+.wall .mimg{border-radius:16px}
+.mimg.empty{border:1.5px dashed var(--outline-var);background:var(--s-low);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--ink3);font-size:10px}
+.wall .mimg.empty{font-size:12px;gap:6px}
+.mimg .fail{position:absolute;inset:0;display:grid;place-items:center;padding:6px;text-align:center;font-size:10px;color:var(--ink3);line-height:1.3}
+.mcap{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 1px 0}
+.mcap b{font-size:12px;font-weight:700}
+.wall .mcap b{font-size:14px}
+.mcap span{font-size:10px;color:var(--ink3);white-space:nowrap}
+.wall .mcap span{font-size:11px}
+.mcap .ok{color:var(--success);font-weight:600}
+.mcell.off{cursor:default}
+.mcell.cur .mimg{outline:2px solid var(--primary);outline-offset:-2px}
+.curtag{display:inline-block;margin-left:4px;font-size:9px;padding:1px 4px;border-radius:999px;background:var(--primary-cont);color:var(--on-primary-cont);font-weight:600;vertical-align:1px}
+.art{position:absolute;inset:0;background-size:cover;background-position:center}
+.art-1{background:radial-gradient(120% 80% at 18% 12%,#FFE3BC 0%,rgba(255,227,188,0) 55%),radial-gradient(90% 70% at 88% 26%,#FF9A8B 0%,rgba(255,154,139,0) 60%),linear-gradient(160deg,#2E4A7D 0%,#5B7DB1 48%,#F2C7A0 100%)}
+.art-2{background:radial-gradient(110% 80% at 80% 10%,#BDF4E4 0%,rgba(189,244,228,0) 55%),radial-gradient(80% 70% at 10% 80%,#1E7A8C 0%,rgba(30,122,140,0) 60%),linear-gradient(150deg,#0F3B4C 0%,#2A8FA3 55%,#A7E3D2 100%)}
+.art-3{background:radial-gradient(110% 80% at 22% 20%,#FFD9E4 0%,rgba(255,217,228,0) 55%),radial-gradient(90% 70% at 85% 78%,#E0607E 0%,rgba(224,96,126,0) 60%),linear-gradient(155deg,#5A2740 0%,#B34A68 52%,#F4C3CE 100%)}
+.art-4{background:radial-gradient(120% 80% at 80% 16%,#D5D2FF 0%,rgba(213,210,255,0) 55%),radial-gradient(90% 70% at 16% 84%,#4B56B8 0%,rgba(75,86,184,0) 60%),linear-gradient(160deg,#1D2350 0%,#3D4A9E 52%,#C6C7F2 100%)}
+.art-5{background:radial-gradient(110% 80% at 18% 16%,#D9F2C4 0%,rgba(217,242,196,0) 55%),radial-gradient(90% 70% at 86% 80%,#3F8F5B 0%,rgba(63,143,91,0) 60%),linear-gradient(155deg,#1F4630 0%,#4E9463 52%,#D2EBC0 100%)}
+.art-6{background:radial-gradient(120% 80% at 82% 14%,#FFE0C2 0%,rgba(255,224,194,0) 55%),radial-gradient(90% 70% at 14% 82%,#E2683F 0%,rgba(226,104,63,0) 60%),linear-gradient(160deg,#5B2A1B 0%,#C2573A 52%,#FBD3B4 100%)}
+.emptybox{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 16px;padding:24px 16px;border-radius:16px;background:var(--s-cont);color:var(--ink3);font-size:13px;text-align:center}
+.emptybox .ic{width:28px;height:28px}
+.err{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 16px;padding:12px;border-radius:16px;background:var(--error-cont);color:var(--error);font-size:13px}
+.err .retry{color:var(--primary);font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;flex:none}
+.sk{position:relative;overflow:hidden;background:var(--s-cont)}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(127,127,127,.22),transparent);transform:translateX(-100%);animation:sh 1.3s infinite}
+@keyframes sh{to{transform:translateX(100%)}}
+.skline{height:10px;width:60%;border-radius:5px;margin-top:6px;display:block}
+@media (prefers-reduced-motion: reduce){.sk::after{animation:none}}
+
+/* 全屏大图预览 */
+.preview{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.62)}
+.preview.on{display:flex}
+.preview-card{width:100%;height:88%;background:var(--surface);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.preview-head{display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 16px}
+.preview-head b{font-size:17px}
+.preview-img{flex:1;position:relative;background:var(--s-highest);display:grid;place-items:center;color:var(--ink3);font-size:13px}
+.pv-art{position:relative;width:82%;aspect-ratio:4/5;border-radius:16px;overflow:hidden}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+</style>
+</head>
+<body>
+<div class='page'>
+  <div class='topline'>
+    <span class='eyebrow' style='margin-top:0'>签到页 · 历年全签礼重构</span>
+    <span class='tag'>模拟数据 · 静态原型 · 与业务代码隔离</span>
+  </div>
+  <div class='hero-head'>
+    <h1>方案 D · 年历图表</h1>
+    <p>把 12 个月排成一张年历：4×3 紧凑年历（默认）与 3×4 年历墙两种密度可切。年份分段胶囊切换，每个月份格显示全签礼图片或「未达成」虚线占位，当月有主色描边与「本月」标记。</p>
+  </div>
+  <div class='switch'>
+    <a href='index.html'>全部对比</a>
+    <a href='a.html'>A 横向胶片带</a>
+    <a href='b.html'>B 图鉴网格</a>
+    <a href='c.html'>C 年表手账</a>
+    <a class='on' href='d.html'>D 年历图表</a>
+  </div>
+  <div class='stage'>
+    <div>
+      <div class='phone'><div class='screen' id='screen'>
+        <div class='statusbar'><span>21:24</span><span class='sbi'><i></i><i></i><i></i></span></div>
+        <div class='appbar'>
+          <span class='iconbtn' aria-hidden='true'><svg class='ic' viewBox='0 0 24 24'><path d='M15 5l-7 7 7 7'/></svg></span>
+          <h1>每日签到</h1>
+        </div>
+        <div class='content' id='content'>
+          <div class='cal-wrap'>
+            <div class='month-title'>2026年12月【冬日签到】</div>
+            <div class='weekhead'><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+            <div class='cal' id='cal'></div>
+          </div>
+          <div class='streak'><span class='pill'>已连续签到 29 天</span></div>
+          <div class='dots' id='dots'></div>
+          <div class='info-card'>
+            <span>连续签到3天：额外 10 金币 + 20 经验</span>
+            <span>连续签到7天：额外 30 金币 + 40 经验</span>
+            <span>补签额度：1/3 · 当前可补签</span>
+          </div>
+          <div class='btnrow'>
+            <span class='btn btn-outline'>补签</span>
+            <span class='btn btn-filled'>签到</span>
+          </div>
+          <div class='claim'>
+            <span class='claim-btn'>全签奖励（整月签到后可领）</span>
+            <span class='claim-hint'>＊整月签到，可额外获得全签礼</span>
+          </div>
+          <section class='rw-d' id='rewards'>
+            <div class='rw-head'>
+              <div>
+                <h2>历年全签礼</h2>
+                <p class='sub'>当月全签后可领全签礼，点击月份查看大图</p>
+              </div>
+              <div class='seg' id='yearSeg' role='tablist' aria-label='选择年份'></div>
+            </div>
+            <div class='sumrow' id='sumRow'></div>
+            <div id='rwBody'></div>
+          </section>
+        </div>
+        <div class='preview' id='preview' role='dialog' aria-modal='true' aria-label='全签礼大图'>
+          <div class='preview-card'>
+            <div class='preview-head'>
+              <b id='pvTitle'></b>
+              <button class='iconbtn' id='pvClose' aria-label='关闭大图'><svg class='ic' viewBox='0 0 24 24'><path d='M6 6l12 12M18 6L6 18'/></svg></button>
+            </div>
+            <div class='preview-img' id='pvImg'></div>
+          </div>
+        </div>
+      </div></div>
+      <p class='phone-cap'>手机壳内为签到页滚动到「历年全签礼」后的位置；上方日历、按钮与全签奖励保持现状。示意插图为 CSS 渐变占位，正式版加载服务端 img。</p>
+    </div>
+    <div class='panel'>
+      <div class='panel-card'>
+        <h2>布局变体</h2>
+        <div class='state-row' id='variantRow'>
+          <button data-variant='compact' class='on'>4×3 紧凑年历</button>
+          <button data-variant='wall'>3×4 年历墙</button>
+        </div>
+        <p class='hint'>点年份胶囊切年份；点已获得月份格看全屏大图；未达成月份不可点。</p>
+      </div>
+      <div class='panel-card'>
+        <h2>状态与主题</h2>
+        <div class='state-row' id='stateRow'>
+          <button data-state='default' class='on'>默认</button>
+          <button data-state='loading'>加载中</button>
+          <button data-state='empty'>空数据</button>
+          <button data-state='error'>加载失败</button>
+          <button data-state='imgfail'>图片失败</button>
+          <button id='themeBtn'>深色</button>
+        </div>
+      </div>
+      <div class='panel-card' id='notes'>
+        <h3>方案 D · 年历图表</h3>
+        <p>结构</p>
+        <ul>
+          <li>标题与年份分段同排；下一行左侧「已获得 6 / 12」，右侧当前年份。</li>
+          <li>4×3 紧凑年历：12 个月一屏排完，卡片 3:4 图片 + 月份与状态说明。</li>
+          <li>3×4 年历墙：同样 12 格，卡片更大，接近挂历的年视图。</li>
+          <li>当月（12 月）有主色描边与「本月」标记；未达成月份虚线占位 + 礼物图标。</li>
+        </ul>
+        <p>优点与取舍</p>
+        <ul>
+          <li>优点：真正像一张年历图表，一屏看完全年 12 个月，收集进度和月份位置一一对应；切年份只是换一张年历。</li>
+          <li>取舍：4×3 单格较小（约 82dp 宽），图片细节不如 A / B；需要大图时点击预览。</li>
+        </ul>
+        <p>实现要点（Compose）</p>
+        <ul>
+          <li>网格用 4 列（或 3 列）行分组：每行 Row 放 4 个等宽格，格子内 SubcomposeAsyncImage 3:4 + 说明行；比嵌套 LazyVerticalGrid 简单。</li>
+          <li>当月高亮用 MaterialTheme.colorScheme.primary 描边 + primaryContainer「本月」小标签。</li>
+          <li>骨架态渲染同尺寸 12 个占位格，避免加载前后跳动。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <footer class='page-foot'>JMCOMIC-NEO · 签到页历年全签礼重构预览 · 方案 D · 数据为模拟</footer>
+</div>
+<script>
+(function(){
+  var screen=document.getElementById('screen');
+  var DATA={
+    '2026':[1,2,3,5,6,9],
+    '2025':[1,2,3,4,5,6,7,8,9,11,12],
+    '2024':[3,4,5,6,7,8]
+  };
+  var YEARS=['2026','2025','2024'];
+  var state='default';
+  var variant='compact';
+  var year='2026';
+  var previewMonth=null;
+
+  function buildCal(){
+    var cal=document.getElementById('cal');
+    var cells=[{d:30,out:true}];
+    for(var i=1;i<=31;i++)cells.push({d:i,out:false});
+    cells.push({d:1,out:true});cells.push({d:2,out:true});cells.push({d:3,out:true});
+    var html='';
+    for(var k=0;k<cells.length;k++){
+      var c=cells[k];
+      var cls='day'+(c.out?' out':'');
+      if(!c.out&&c.d===30)cls+=' today';
+      if(!c.out&&c.d<=29)cls+=' signed';
+      var tick=(!c.out&&c.d<=29)?'<svg class="tick" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>':'';
+      html+='<span class="'+cls+'">'+tick+c.d+'</span>';
+    }
+    cal.innerHTML=html;
+  }
+  function buildDots(){
+    var el=document.getElementById('dots');
+    var html='';
+    for(var i=1;i<=7;i++){
+      html+='<span class="dotcol"><span class="dot on"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></span><em>'+i+'</em></span>';
+    }
+    el.innerHTML=html;
+  }
+  function artClass(m){return 'art art-'+(((m-1)%6)+1);}
+  function giftSvg(sz){return '<svg class="ic" viewBox="0 0 24 24" style="width:'+sz+'px;height:'+sz+'px"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3-5-1s2.5 1 5 1c2.5 0 5 1 5-1s-3.5-2-5 1z"/></svg>';}
+  function skTile(){
+    return '<div class="mcell"><div class="mimg sk"></div><span class="sk skline"></span></div>';
+  }
+  function render(){
+    var seg=document.getElementById('yearSeg');
+    var sh='';
+    for(var i=0;i<YEARS.length;i++){
+      var y=YEARS[i];
+      sh+='<button role="tab" aria-selected="'+(y===year)+'" class="'+(y===year?'on':'')+'" data-y="'+y+'">'+y+'</button>';
+    }
+    seg.innerHTML=sh;
+
+    var obtained=DATA[year];
+    var sum=document.getElementById('sumRow');
+    if(state==='default'||state==='imgfail'){
+      sum.innerHTML='<span>已获得 <b>'+obtained.length+'</b> / 12</span><span>'+year+' 年</span>';
+    }else{
+      sum.innerHTML='<span>已获得 <b>-</b> / 12</span><span>'+year+' 年</span>';
+    }
+
+    var body=document.getElementById('rwBody');
+    if(state==='loading'){
+      var sk='';
+      var count=(variant==='compact')?12:12;
+      for(var s=0;s<count;s++)sk+=skTile();
+      body.innerHTML='<div class="ygrid '+variant+'">'+sk+'</div>';
+      return;
+    }
+    if(state==='error'){
+      body.innerHTML='<div class="err"><span>历年全签礼加载失败</span><button class="retry" id="retryBtn">重试</button></div>';
+      return;
+    }
+    if(state==='empty'){
+      body.innerHTML='<div class="emptybox">'+giftSvg(28)+'<span>该年份暂无全签礼记录</span></div>';
+      return;
+    }
+    var html='<div class="ygrid '+variant+'">';
+    for(var m=1;m<=12;m++){
+      var ok=obtained.indexOf(m)>=0;
+      var isCur=(year==='2026'&&m===12);
+      var curTag=isCur?'<span class="curtag">本月</span>':'';
+      if(ok){
+        html+='<button class="mcell'+(isCur?' cur':'')+'" data-m="'+m+'" aria-label="'+year+' 年 '+m+' 月全签礼，点击查看大图">'
+          +'<div class="mimg">'+(state==='imgfail'?'<div class="fail">图片加载失败，点击重试</div>':'<div class="'+artClass(m)+'"></div>')+'</div>'
+          +'<div class="mcap"><b>'+m+'月'+curTag+'</b><span class="ok">已获得</span></div></button>';
+      }else{
+        html+='<div class="mcell off'+(isCur?' cur':'')+'" aria-label="'+year+' 年 '+m+' 月，尚未达成">'
+          +'<div class="mimg empty">'+giftSvg(variant==='wall'?22:16)+'<span>未达成</span></div>'
+          +'<div class="mcap"><b>'+m+'月'+curTag+'</b><span>未达成</span></div></div>';
+      }
+    }
+    html+='</div>';
+    body.innerHTML=html;
+  }
+  function openPreview(m){
+    previewMonth=m;
+    document.getElementById('pvTitle').textContent=year+' 年 '+m+' 月全签礼';
+    var img=document.getElementById('pvImg');
+    if(state==='imgfail'){
+      img.innerHTML='<span>图片加载失败，请稍后重试</span>';
+    }else{
+      img.innerHTML='<div class="pv-art"><div class="'+artClass(m)+'"></div></div>';
+    }
+    document.getElementById('preview').classList.add('on');
+  }
+  function closePreview(){
+    previewMonth=null;
+    document.getElementById('preview').classList.remove('on');
+  }
+  document.getElementById('yearSeg').addEventListener('click',function(e){
+    var b=e.target.closest('button');
+    if(!b)return;
+    year=b.dataset.y;
+    render();
+  });
+  document.getElementById('rwBody').addEventListener('click',function(e){
+    var retry=e.target.closest('#retryBtn');
+    if(retry){
+      state='default';
+      var btns=document.querySelectorAll('#stateRow button[data-state]');
+      for(var i=0;i<btns.length;i++)btns[i].classList.toggle('on',btns[i].dataset.state==='default');
+      render();
+      return;
+    }
+    var card=e.target.closest('.mcell[data-m]');
+    if(card)openPreview(parseInt(card.dataset.m,10));
+  });
+  document.getElementById('variantRow').addEventListener('click',function(e){
+    var b=e.target.closest('button');
+    if(!b||!b.dataset.variant)return;
+    variant=b.dataset.variant;
+    var btns=this.querySelectorAll('button');
+    for(var i=0;i<btns.length;i++)btns[i].classList.toggle('on',btns[i]===b);
+    render();
+  });
+  document.getElementById('stateRow').addEventListener('click',function(e){
+    var b=e.target.closest('button');
+    if(!b)return;
+    if(b.id==='themeBtn'){
+      screen.classList.toggle('dark');
+      b.textContent=screen.classList.contains('dark')?'浅色':'深色';
+      return;
+    }
+    if(!b.dataset.state)return;
+    state=b.dataset.state;
+    var btns=this.querySelectorAll('button[data-state]');
+    for(var i=0;i<btns.length;i++)btns[i].classList.toggle('on',btns[i]===b);
+    render();
+  });
+  document.getElementById('pvClose').addEventListener('click',closePreview);
+  document.getElementById('preview').addEventListener('click',function(e){if(e.target===this)closePreview();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closePreview();});
+
+  buildCal();
+  buildDots();
+  render();
+  requestAnimationFrame(function(){
+    var c=document.getElementById('content');
+    var r=document.getElementById('rewards');
+    c.scrollTop=r.offsetTop-72;
+  });
+})();
+</script>
+</body>
+</html>
