@@ -1,6 +1,7 @@
 package com.par9uet.jm.ui.screens
 
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -66,6 +67,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -161,7 +165,6 @@ private const val HOME_FEATURED_PAGE_FADE_STEP = 0.30f
 private const val HOME_FEATURED_LOOP_PAGES = Int.MAX_VALUE
 private const val HOME_FEATURED_DOT_SIZE_DP = 6
 private const val HOME_FEATURED_DOT_ACTIVE_WIDTH_DP = 14
-private const val HOME_FEATURED_DOT_STEP_DP = 10
 private const val HOME_FEATURED_INDICATOR_END_DP = 14
 
 private val HOME_FEATURED_CARD_HEIGHT = 200.dp
@@ -173,6 +176,19 @@ internal fun featuredPageScale(relative: Float): Float =
 /** 分页偏移对应的透明度：滑出的卡轻微淡出，滑入的卡从半透明淡入。 */
 internal fun featuredPageAlpha(relative: Float): Float =
     1f - HOME_FEATURED_PAGE_FADE_STEP * abs(relative).coerceIn(0f, 1f)
+
+/**
+ * 轮播指示器第 [index] 个圆点的激活程度（0f 未选中 ~ 1f 选中）。
+ * 按连续分页位置（currentPage + currentPageOffsetFraction）在环形页轴上取最短距离插值，
+ * 自动轮换与手动拖动共用同一进度，跨首尾循环衔接处也连续不跳变。
+ */
+internal fun featuredDotActiveFraction(index: Int, position: Float, pageCount: Int): Float {
+    if (pageCount <= 1) return 1f
+    val raw = (position - index) % pageCount
+    val wrapped = if (raw < 0f) raw + pageCount else raw
+    val distance = minOf(wrapped, pageCount - wrapped)
+    return (1f - distance).coerceIn(0f, 1f)
+}
 
 /** 标题行区块（4dp 上间距 + 56dp 标题行 + 14dp 与搜索栏的间距）；只在列表最顶上出现。 */
 private val HOME_TITLE_BLOCK_HEIGHT = 74.dp
@@ -1036,24 +1052,39 @@ private fun FeaturedRotationIndicator(
     pageCount: Int,
     modifier: Modifier = Modifier,
 ) {
-    val current = pagerState.currentPage % pageCount
-    Row(
-        modifier = modifier.clearAndSetSemantics {},
-        horizontalArrangement = Arrangement.spacedBy(
-            (HOME_FEATURED_DOT_STEP_DP - HOME_FEATURED_DOT_SIZE_DP).dp
-        ),
-        verticalAlignment = Alignment.CenterVertically,
+    val motionEnabled = LocalAppMotion.current.enabled
+    // 每个圆点占固定宽度槽位，槽内胶囊宽度随进度伸缩：不推动兄弟圆点重排，指示器右缘固定
+    val slotWidth = HOME_FEATURED_DOT_ACTIVE_WIDTH_DP.dp
+    val dotHeight = HOME_FEATURED_DOT_SIZE_DP.dp
+    Canvas(
+        modifier = modifier
+            .size(width = slotWidth * pageCount, height = dotHeight)
+            .clearAndSetSemantics {},
     ) {
+        val slotPx = slotWidth.toPx()
+        val dotHeightPx = dotHeight.toPx()
+        val minWidthPx = HOME_FEATURED_DOT_SIZE_DP.dp.toPx()
+        val maxWidthPx = HOME_FEATURED_DOT_ACTIVE_WIDTH_DP.dp.toPx()
+        val cornerRadius = CornerRadius(dotHeightPx / 2f, dotHeightPx / 2f)
+        val settledPage = pagerState.currentPage
+        val position = if (motionEnabled) {
+            pagerState.currentPage + pagerState.currentPageOffsetFraction
+        } else {
+            settledPage.toFloat()
+        }
         repeat(pageCount) { index ->
-            val active = index == current
-            Box(
-                modifier = Modifier
-                    .size(
-                        width = (if (active) HOME_FEATURED_DOT_ACTIVE_WIDTH_DP else HOME_FEATURED_DOT_SIZE_DP).dp,
-                        height = HOME_FEATURED_DOT_SIZE_DP.dp,
-                    )
-                    .clip(CircleShape)
-                    .background(if (active) Color.White else Color.White.copy(alpha = 0.45f)),
+            val fraction = if (motionEnabled) {
+                featuredDotActiveFraction(index, position, pageCount)
+            } else {
+                if (index == settledPage % pageCount) 1f else 0f
+            }
+            val dotWidth = minWidthPx + (maxWidthPx - minWidthPx) * fraction
+            val centerX = slotPx * index + slotPx / 2f
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.45f + 0.55f * fraction),
+                topLeft = Offset(centerX - dotWidth / 2f, 0f),
+                size = Size(dotWidth, dotHeightPx),
+                cornerRadius = cornerRadius,
             )
         }
     }
@@ -1090,9 +1121,9 @@ private fun FeaturedHeroCard(
     } else {
         "本周精选：${comic.name}"
     }
-    // 指示器固定在右下角，作者行让出对应宽度；标题在上方不受影响
+    // 指示器固定在右下角，作者行让出槽位总宽 + 右边距；标题在上方不受影响
     val authorEndPadding = if (pageCount > 1) {
-        (HOME_FEATURED_DOT_ACTIVE_WIDTH_DP + (pageCount - 1) * HOME_FEATURED_DOT_STEP_DP + 6).dp
+        (pageCount * HOME_FEATURED_DOT_ACTIVE_WIDTH_DP + 8).dp
     } else {
         0.dp
     }
