@@ -192,6 +192,17 @@ internal fun featuredDotActiveFraction(index: Int, position: Float, pageCount: I
     return (1f - distance).coerceIn(0f, 1f)
 }
 
+/**
+ * 将无限循环 Pager 的页码与偏移换算为连续环形位置（范围约 [-0.5, pageCount)）。
+ * 必须先对 Int 页码取模再转 Float：虚拟循环起始页可达 Int.MAX_VALUE/2（约 10 亿），
+ * 直接转 Float 精度间隔大于 1，小数偏移会被舍入丢失导致所有圆点取模同值、激活度恒为 0。
+ */
+internal fun featuredIndicatorPosition(currentPage: Int, offsetFraction: Float, pageCount: Int): Float {
+    if (pageCount <= 0) return 0f
+    val base = ((currentPage % pageCount) + pageCount) % pageCount
+    return base.toFloat() + offsetFraction
+}
+
 /** 标题行区块（4dp 上间距 + 56dp 标题行 + 14dp 与搜索栏的间距）；只在列表最顶上出现。 */
 private val HOME_TITLE_BLOCK_HEIGHT = 74.dp
 
@@ -1155,18 +1166,13 @@ private fun FeaturedRotationIndicator(
         val minWidthPx = HOME_FEATURED_DOT_SIZE_DP.dp.toPx()
         val maxWidthPx = HOME_FEATURED_DOT_ACTIVE_WIDTH_DP.dp.toPx()
         val cornerRadius = CornerRadius(dotHeightPx / 2f, dotHeightPx / 2f)
-        val settledPage = pagerState.currentPage
-        val position = if (motionEnabled) {
-            pagerState.currentPage + pagerState.currentPageOffsetFraction
-        } else {
-            settledPage.toFloat()
-        }
+        val position = featuredIndicatorPosition(
+            currentPage = pagerState.currentPage,
+            offsetFraction = if (motionEnabled) pagerState.currentPageOffsetFraction else 0f,
+            pageCount = pageCount,
+        )
         repeat(pageCount) { index ->
-            val fraction = if (motionEnabled) {
-                featuredDotActiveFraction(index, position, pageCount)
-            } else {
-                if (index == settledPage % pageCount) 1f else 0f
-            }
+            val fraction = featuredDotActiveFraction(index, position, pageCount)
             val dotWidth = minWidthPx + (maxWidthPx - minWidthPx) * fraction
             val centerX = slotPx * index + slotPx / 2f
             drawRoundRect(
