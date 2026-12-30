@@ -78,9 +78,9 @@ fun TabScreen(
     }
     val pageBackground = MaterialTheme.colorScheme.background
 
-    // 切走 Tab 时把收起进度复位，回到首页时底栏先完整显示，之后随滚动再收起
+    // 切 Tab 时把收起进度复位，回到首页或收藏时底栏先完整显示，之后随滚动再收起
     LaunchedEffect(currentRoute) {
-        if (currentRoute != "home") homeBarsCollapse.show()
+        homeBarsCollapse.show()
     }
 
     CompositionLocalProvider(
@@ -93,8 +93,8 @@ fun TabScreen(
         ) {
             val useNavigationRail = maxWidth >= 700.dp
             val showBottomBar = !useNavigationRail
-            // 底栏收起只在首页启用，其他 Tab 与宽屏侧栏保持完整形态
-            val barsCollapseActive = currentRoute == "home" && !useNavigationRail
+            // 底栏收起在首页与收藏页启用，其他 Tab 与宽屏侧栏保持完整形态
+            val barsCollapseActive = (currentRoute == "home" || currentRoute == "collect") && !useNavigationRail
             // 收起进度在布局阶段读取，这里只在「是否已收到底」翻转时重组
             val barsCollapsed = barsCollapseActive && homeBarsCollapse.collapsed
             // 内容底部避让：胶囊收起后只留系统导航栏 inset，其余时候按胶囊遮挡高度避让，
