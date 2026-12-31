@@ -224,6 +224,7 @@ class ComicViewModel(
         filters = combine(_searchComicFilterState, localSettingManager.localSettingState) { filter, setting ->
             filter.copy(
                 excludedTags = setting.blockedTagList,
+                blockedComicIds = setting.blockedComicList.map { it.id },
                 apiSource = "${setting.comicApiSource}|${setting.api}",
             ).normalizedForApiSource(setting.comicApiSource)
         },
@@ -296,9 +297,21 @@ class ComicViewModel(
         filters = combine(
             _comicRankingFilterState.filterNotNull(),
             localSettingManager.localSettingState,
-        ) { filter, setting -> Triple(filter, setting.blockedTagList.distinct(), setting.comicApiSource) },
-    ) { (filter, blockedTags, _) ->
-        ComicRankingPagingSource(comicRepository, filter, blockedTags)
+        ) { filter, setting ->
+            RankingPagerKey(
+                filter = filter,
+                blockedTags = setting.blockedTagList.distinct(),
+                blockedComicIds = setting.blockedComicList.map { it.id },
+                source = setting.comicApiSource,
+            )
+        },
+    ) { key ->
+        ComicRankingPagingSource(
+            comicRepository = comicRepository,
+            filter = key.filter,
+            blockedTags = key.blockedTags,
+            blockedComicIds = key.blockedComicIds,
+        )
     }.cachedIn(viewModelScope)
 
     fun setComicRankingFilter(
@@ -359,19 +372,21 @@ class ComicViewModel(
 
     val weekComicPager = comicPagingFlow(
         filters = combine(_weekFilterState, localSettingManager.localSettingState) { filter, setting ->
-            Triple(
-                filter,
-                setting.blockedTagList.distinct(),
-                "${setting.comicApiSource}|${setting.api}",
+            WeekPagerKey(
+                filter = filter,
+                blockedTagList = setting.blockedTagList.distinct(),
+                blockedComicIds = setting.blockedComicList.map { it.id },
+                source = "${setting.comicApiSource}|${setting.api}",
             )
         },
-    ) { (filter, blockedTags, source) ->
+    ) { key ->
         WeekComicPagingSource(
             comicRepository = comicRepository,
-            filter = filter,
-            blockedTagList = blockedTags,
+            filter = key.filter,
+            blockedTagList = key.blockedTagList,
             tagFilter = comicTagFilter,
-            tagSource = source,
+            tagSource = key.source,
+            blockedComicIds = key.blockedComicIds,
         )
     }.cachedIn(viewModelScope)
 
@@ -391,3 +406,17 @@ class ComicViewModel(
         }
     }
 }
+
+private data class RankingPagerKey(
+    val filter: ComicRankingFilter,
+    val blockedTags: List<String>,
+    val blockedComicIds: List<Int>,
+    val source: String,
+)
+
+private data class WeekPagerKey(
+    val filter: WeekFilter,
+    val blockedTagList: List<String>,
+    val blockedComicIds: List<Int>,
+    val source: String,
+)

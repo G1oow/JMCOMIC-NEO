@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.store.LocalSettingManager
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.filterBlockedTags
 import org.koin.compose.getKoin
 
@@ -51,8 +52,9 @@ fun ComicLazyGrid(
     localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
-    val visibleList = remember(list, localSetting.blockedTagList) {
+    val visibleList = remember(list, localSetting.blockedTagList, localSetting.blockedComicList) {
         list.filterBlockedTags(localSetting.blockedTagList)
+            .filterBlockedComics(localSetting.blockedComicList.map { it.id })
     }
     val shouldLoadMore =
         remember(

@@ -5,6 +5,7 @@ import com.par9uet.jm.repository.ComicRepository
 import com.par9uet.jm.repository.ComicTagFilter
 import com.par9uet.jm.retrofit.model.NetWorkResult
 import com.par9uet.jm.retrofit.model.WeekRecommendComicResponse
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.filterBlockedTags
 
 data class WeekFilter(
@@ -18,10 +19,11 @@ class WeekComicPagingSource(
     private val blockedTagList: List<String> = listOf(),
     private val tagFilter: ComicTagFilter? = null,
     private val tagSource: String = "default",
+    private val blockedComicIds: List<Int> = listOf(),
 ) : ComicRemotePagingSource() {
     private val seenComicIds = mutableSetOf<Int>()
     private var uniqueRemoteCount = 0
-    override val hasLocalFilters: Boolean get() = blockedTagList.isNotEmpty()
+    override val hasLocalFilters: Boolean get() = blockedTagList.isNotEmpty() || blockedComicIds.isNotEmpty()
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Comic> {
         val currentPage = (params.key ?: 1).coerceAtLeast(1)
@@ -45,7 +47,7 @@ class WeekComicPagingSource(
                 val freshComics = serverComics.filter { comic ->
                     comic.id !in seenComicIds && pageIds.add(comic.id)
                 }
-                val candidates = freshComics.filterBlockedTags(blockedTagList)
+                val candidates = freshComics.filterBlockedTags(blockedTagList).filterBlockedComics(blockedComicIds)
                 val list = if (blockedTagList.size > 1 && candidates.isNotEmpty()) {
                     (tagFilter ?: ComicTagFilter(comicRepository::getComicDetail))
                         .filter(candidates, blockedTagList, tagSource)

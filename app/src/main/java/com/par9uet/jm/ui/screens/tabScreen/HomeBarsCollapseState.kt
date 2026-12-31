@@ -3,6 +3,7 @@ package com.par9uet.jm.ui.screens.tabScreen
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -10,7 +11,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -25,6 +28,7 @@ import com.par9uet.jm.ui.theme.motionEasing
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /**
@@ -41,9 +45,10 @@ class HomeBarsCollapseState internal constructor(
     private val dragDistancePx: Float,
     private val settleVelocityPx: Float,
     private val directionTogglePx: Float,
+    initialProgress: Float = 0f,
 ) {
     /** 布局 / 绘制阶段读取，进度变化不触发重组。 */
-    var progress by mutableFloatStateOf(0f)
+    var progress by mutableFloatStateOf(initialProgress.coerceIn(0f, 1f))
         private set
 
     /** 是否已完全收起（吸顶行图标、内容底部避让用），只在跨过终点时触发重组。 */
@@ -145,7 +150,9 @@ fun rememberHomeBarsCollapseState(navigationBarInset: Dp = 0.dp): HomeBarsCollap
     val density = LocalDensity.current
     val motion = LocalAppMotion.current
     val scope = rememberCoroutineScope()
-    return remember(density, motion, scope, navigationBarInset) {
+    // TabScreen 盖在详情/阅读器之下退出组合后，返回时按离开前的进度还原底栏；内层切 Tab 的展开仍由 TabScreen 负责
+    var savedProgress by rememberSaveable { mutableFloatStateOf(0f) }
+    val state = remember(density, motion, scope, navigationBarInset) {
         HomeBarsCollapseState(
             scope = scope,
             motion = motion,
@@ -153,8 +160,13 @@ fun rememberHomeBarsCollapseState(navigationBarInset: Dp = 0.dp): HomeBarsCollap
             dragDistancePx = with(density) { capsuleTravel(navigationBarInset).toPx() },
             settleVelocityPx = with(density) { HOME_BARS_SETTLE_VELOCITY.toPx() },
             directionTogglePx = with(density) { HOME_BARS_DIRECTION_TOGGLE.toPx() },
+            initialProgress = savedProgress,
         )
     }
+    LaunchedEffect(state) {
+        snapshotFlow { state.progress }.collect { savedProgress = it }
+    }
+    return state
 }
 
 /** 由 TabScreen 提供；独立使用 HomeScreen 时为 null，不启用滚动联动。 */

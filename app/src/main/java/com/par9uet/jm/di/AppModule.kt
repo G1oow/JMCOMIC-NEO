@@ -15,6 +15,7 @@ import com.par9uet.jm.storage.UserStorage
 import com.par9uet.jm.storage.AppUpdateStorage
 import com.par9uet.jm.store.AiDataCleanupTask
 import com.par9uet.jm.store.AppUpdateDownloadManager
+import com.par9uet.jm.store.AppUpdateInstallCoordinator
 import com.par9uet.jm.store.AppUpdateManager
 import com.par9uet.jm.store.DownloadToastAggregator
 import com.par9uet.jm.store.HistorySearchManager
@@ -74,6 +75,7 @@ val appModule = module {
     single { ToastManager() }
     single { InitManager() }
     single { AppUpdateDownloadManager(get(), get(), get(), get(), get(), get()) }
+    single { AppUpdateInstallCoordinator(get(), get(), get(), get()) }
     single { AppUpdateManager(get(), get(), get(), get(), get()) }
 
     single<Gson> { GsonBuilder().setStrictness(Strictness.LENIENT).serializeNulls().create() }

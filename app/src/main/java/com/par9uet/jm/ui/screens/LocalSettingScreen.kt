@@ -329,10 +329,11 @@ fun LocalSettingScreen(
                     SettingsRow(
                         icon = Icons.Rounded.Block,
                         title = "屏蔽标签",
-                        value = if (localSetting.blockedTagList.isEmpty()) {
-                            "未设置"
-                        } else {
-                            "已屏蔽 ${localSetting.blockedTagList.size} 个标签"
+                        value = when {
+                            localSetting.blockedTagList.isEmpty() && localSetting.blockedComicList.isEmpty() -> "未设置"
+                            localSetting.blockedComicList.isEmpty() -> "已屏蔽 ${localSetting.blockedTagList.size} 个标签"
+                            localSetting.blockedTagList.isEmpty() -> "已屏蔽 ${localSetting.blockedComicList.size} 部漫画"
+                            else -> "标签 ${localSetting.blockedTagList.size} · 漫画 ${localSetting.blockedComicList.size}"
                         },
                     ) {
                         mainNavController.navigate("blockedTags")
@@ -543,12 +544,6 @@ fun LocalSettingScreen(
             }
             item(key = "settings_section_general") {
                 SettingsSection(title = "通用") {
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.EventAvailable,
-                        title = "\u81ea\u52a8\u7b7e\u5230",
-                        value = localSetting.autoSignInEnabled,
-                        onCheckedChange = { localSettingManager.updateAutoSignInEnabled(it) }
-                    )
                     SettingsRow(Icons.Rounded.BugReport, "\u67e5\u770b\u65e5\u5fd7", "\u8c03\u8bd5\u548c\u9519\u8bef\u4fe1\u606f") {
                         mainNavController.navigate("logViewer")
                     }

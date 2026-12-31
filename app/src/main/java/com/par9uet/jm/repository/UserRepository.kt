@@ -49,6 +49,8 @@ interface UserRepository {
 
     suspend fun filterSignInHistoryMonths(filter: String): NetWorkResult<List<SignInHistoryMonth>>
 
+    suspend fun claimFullSignReward(month: Int): NetWorkResult<String>
+
     suspend fun getTagBlockState(): NetWorkResult<TagBlockState>
 
     suspend fun saveBlockedTags(tags: List<String>): NetWorkResult<Unit>

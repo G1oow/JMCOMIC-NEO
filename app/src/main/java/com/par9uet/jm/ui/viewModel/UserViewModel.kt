@@ -35,7 +35,10 @@ import com.par9uet.jm.ui.pagingSource.HistoryCommentPagingSource
 import com.par9uet.jm.utils.CHECK_IN_SUCCESS_MESSAGE
 import com.par9uet.jm.utils.MAKEUP_CHECK_IN_SUCCESS_MESSAGE
 import com.par9uet.jm.utils.checkInSubmissionKey
+import com.par9uet.jm.utils.defaultSignInHistoryYear
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.filterBlockedTags
+import com.par9uet.jm.utils.fullSignRewardSubmissionKey
 import com.par9uet.jm.utils.isMakeupDateAllowed
 import com.par9uet.jm.utils.log
 import com.par9uet.jm.utils.logError
@@ -82,6 +85,7 @@ data class HistoryEditState(
 private data class CollectPagerKey(
     val order: CollectComicOrderFilter,
     val blockedTagList: List<String>,
+    val blockedComicIds: List<Int>,
     val filter: CollectComicLocalFilter,
     val folderId: Int,
     val preloadVersion: Int,
@@ -206,7 +210,7 @@ class UserViewModel(
             _selectedFolderId,
             _favoritePreloadVersion,
         ) { order, localSetting, filter, folderId, preloadVersion ->
-            CollectPagerKey(order, localSetting.blockedTagList, filter, folderId, preloadVersion, localSetting.comicApiSource)
+            CollectPagerKey(order, localSetting.blockedTagList, localSetting.blockedComicList.map { it.id }, filter, folderId, preloadVersion, localSetting.comicApiSource)
         }.combine(userManager.userState.map { it.data?.id ?: 0 }.distinctUntilChanged()) { key, id ->
             key.copy(userId = id)
         },
@@ -234,6 +238,7 @@ class UserViewModel(
             warmPage = if (key.userId > 0 && key.order == CollectComicOrderFilter.COLLECT_TIME && key.folderId == 0) {
                 favoriteSession(key.userId, key.apiSource)::page
             } else null,
+            blockedComicIds = key.blockedComicIds,
         )
     }.cachedIn(viewModelScope)
 
@@ -458,6 +463,7 @@ class UserViewModel(
         collectFilterStatsRequested = true
         collectTagCountJob?.cancel()
         val blockedTagList = localSettingManager.localSettingState.value.blockedTagList
+        val blockedComicIds = localSettingManager.localSettingState.value.blockedComicList.map { it.id }
         val order = _collectComicOrder.value
         val folderId = _selectedFolderId.value
         val shouldEnrichTags = localSettingManager.localSettingState.value.comicApiSource != COMIC_API_SOURCE_NETWORK
@@ -466,6 +472,7 @@ class UserViewModel(
             folderId,
             localSettingManager.localSettingState.value.comicApiSource,
             blockedTagList.joinToString("\u0001"),
+            blockedComicIds.joinToString(","),
         ).joinToString("|")
         if (collectTagCountKey == requestKey) return
         collectTagCountKey = ""
@@ -479,7 +486,7 @@ class UserViewModel(
             val roleCounts = mutableMapOf<String, Int>()
             val typeCounts = mutableMapOf<String, Int>()
             fun consume(page: UserCollectComicListResponse) {
-                page.toComicList().filterBlockedTags(blockedTagList).forEach { comic ->
+                page.toComicList().filterBlockedTags(blockedTagList).filterBlockedComics(blockedComicIds).forEach { comic ->
                     comic.tagList.forEach { tag -> tagCounts[tag] = (tagCounts[tag] ?: 0) + 1 }
                     comic.authorList.forEach { author -> authorCounts[author] = (authorCounts[author] ?: 0) + 1 }
                     comic.roleList.forEach { role -> roleCounts[role] = (roleCounts[role] ?: 0) + 1 }
@@ -577,9 +584,20 @@ class UserViewModel(
         filters = combine(
             localSettingManager.localSettingState,
             _historyRefreshVersion,
-        ) { localSetting, refresh -> Triple(localSetting.blockedTagList, localSetting.comicApiSource, refresh) },
-    ) { (blockedTags, _, _) ->
-        HistoryComicPagingSource(userRepository, blockedTags)
+        ) { localSetting, refresh ->
+            HistoryPagerKey(
+                blockedTags = localSetting.blockedTagList,
+                blockedComicIds = localSetting.blockedComicList.map { it.id },
+                apiSource = localSetting.comicApiSource,
+                refresh = refresh,
+            )
+        },
+    ) { key ->
+        HistoryComicPagingSource(
+            userRepository = userRepository,
+            blockedTagList = key.blockedTags,
+            blockedComicIds = key.blockedComicIds,
+        )
     }.cachedIn(viewModelScope)
 
     private val _historyEditState = MutableStateFlow(HistoryEditState())
@@ -849,11 +867,26 @@ class UserViewModel(
     private val _signInHistoryMonthsState = MutableStateFlow(CommonUIState<List<SignInHistoryMonth>>())
     val signInHistoryMonthsState = _signInHistoryMonthsState.asStateFlow()
 
+    private val _claimFullSignRewardState = MutableStateFlow(CommonUIState<String>())
+    val claimFullSignRewardState = _claimFullSignRewardState.asStateFlow()
+
+    private val _localFullSignRewards = MutableStateFlow<Set<String>>(emptySet())
+    val localFullSignRewards = _localFullSignRewards.asStateFlow()
+
+    private var signInHistoryOptionsJob: Job? = null
     private var signInHistoryMonthsJob: Job? = null
+
+    fun refreshSignInPage() {
+        if ((userManager.userState.value.data?.id ?: 0) <= 0) return
+        getSignInData()
+        getSignInHistoryOptions()
+    }
 
     fun getSignInHistoryOptions() {
         val userId = userManager.userState.value.data?.id ?: 0
+        signInHistoryMonthsJob?.cancel()
         if (userId <= 0) {
+            signInHistoryOptionsJob?.cancel()
             _signInHistoryOptionsState.value = CommonUIState(
                 isError = true,
                 errorMsg = "请先登录",
@@ -862,7 +895,8 @@ class UserViewModel(
             _signInHistoryMonthsState.value = CommonUIState()
             return
         }
-        viewModelScope.launch {
+        signInHistoryOptionsJob?.cancel()
+        signInHistoryOptionsJob = viewModelScope.launch {
             _signInHistoryOptionsState.update {
                 it.copy(
                     isLoading = true,
@@ -870,6 +904,9 @@ class UserViewModel(
                     errorMsg = null,
                     data = null,
                 )
+            }
+            _signInHistoryMonthsState.update {
+                it.copy(isLoading = false, isError = false, errorMsg = null, data = null)
             }
             when (val result = userRepository.getSignInHistoryOptions(userId)) {
                 is NetWorkResult.Error -> {
@@ -896,7 +933,7 @@ class UserViewModel(
                     }
                     val selected = _selectedSignInHistoryYear.value
                         ?.takeIf { title -> options.any { it.title == title } }
-                        ?: options.firstOrNull()?.title
+                        ?: defaultSignInHistoryYear(options.map { it.title }, LocalDate.now().year)
                     if (selected == null) {
                         _selectedSignInHistoryYear.value = null
                         _signInHistoryMonthsState.value = CommonUIState(data = emptyList())
@@ -909,8 +946,43 @@ class UserViewModel(
     }
 
     fun selectSignInHistoryYear(yearTitle: String) {
+        if (yearTitle.isBlank()) return
         _selectedSignInHistoryYear.value = yearTitle
         loadSignInHistoryMonths(yearTitle)
+    }
+
+    fun claimFullSignReward() {
+        val userId = userManager.userState.value.data?.id ?: 0
+        if (userId <= 0) {
+            toastManager.showAsync("请先登录")
+            return
+        }
+        if (_claimFullSignRewardState.value.isLoading) return
+        val today = LocalDate.now()
+        viewModelScope.launch {
+            _claimFullSignRewardState.update {
+                it.copy(isLoading = true, isError = false, errorMsg = null, data = null)
+            }
+            when (val result = userRepository.claimFullSignReward(today.monthValue)) {
+                is NetWorkResult.Success -> {
+                    _localFullSignRewards.update {
+                        it + fullSignRewardSubmissionKey(userId, today.year, today.monthValue)
+                    }
+                    toastManager.showAsync(result.data)
+                    _claimFullSignRewardState.update {
+                        it.copy(isLoading = false, isError = false, errorMsg = null, data = result.data)
+                    }
+                    getSignInData()
+                }
+
+                is NetWorkResult.Error -> {
+                    toastManager.showAsync(result.message)
+                    _claimFullSignRewardState.update {
+                        it.copy(isLoading = false, isError = true, errorMsg = result.message)
+                    }
+                }
+            }
+        }
     }
 
     private fun loadSignInHistoryMonths(yearTitle: String) {
@@ -949,3 +1021,10 @@ class UserViewModel(
         }
     }
 }
+
+private data class HistoryPagerKey(
+    val blockedTags: List<String>,
+    val blockedComicIds: List<Int>,
+    val apiSource: String,
+    val refresh: Int,
+)

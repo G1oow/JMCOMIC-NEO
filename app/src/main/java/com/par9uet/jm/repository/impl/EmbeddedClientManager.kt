@@ -14,14 +14,16 @@ import io.github.jukomu.jmcomic.core.config.JmConfiguration
 import io.github.jukomu.jmcomic.core.constant.JmConstants
 import io.github.jukomu.jmcomic.core.net.OkHttpBuilder
 import io.github.jukomu.jmcomic.core.net.provider.JmDomainManager
+import java.net.SocketTimeoutException
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 import okhttp3.ConnectionPool
 import okhttp3.Cookie
 import okhttp3.Dispatcher
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.time.Duration
-import java.util.concurrent.TimeUnit
 
 /**
  * 共享内置 API 客户端管理器。
@@ -251,6 +253,65 @@ class EmbeddedClientManager(
         }
         return EmbeddedChapterParseResult.Failure(lastFailure)
     }
+
+    /**
+     * 直接请求内置 API `POST /daily_list/filter` 领取全签奖励（data 传月份数字）并返回解密后的明文 JSON。
+     * SDK 的 filterDailyCheckInList 固定按 list 解析列表，无法用于领奖回执，因此单独直连。
+     * 写请求遇到超时立即失败返回，不跨线路重投；响应已到达时不因业务失败换线重试。
+     */
+    fun postDailyListFilterDirect(data: String): EmbeddedDirectJsonResult {
+        val jmClient = getClient()
+        val httpClient = directApiHttpClient
+            ?: return EmbeddedDirectJsonResult.Failure("内置客户端尚未初始化")
+        val dm = managedDomainManager
+        val candidates = getEmbeddedDomains()
+        if (candidates.isEmpty()) {
+            return EmbeddedDirectJsonResult.Failure("没有可用的内置 API 线路")
+        }
+        val cookieHeader = formatCookieHeader(
+            selectChapterRequestCookies(jmClient.getCookies(), cookieStorage.get())
+        )
+
+        var lastFailure = "未能连接内置 API 领取全签奖励"
+        for (domain in candidates) {
+            val timestamp = (System.currentTimeMillis() / 1000L).toString()
+            val (token, tokenParam) = embeddedApiToken(timestamp, "POST")
+            val url = HttpUrl.Builder()
+                .scheme("https")
+                .host(domain)
+                .addPathSegment("daily_list")
+                .addPathSegment("filter")
+                .build()
+            val requestBuilder = Request.Builder()
+                .url(url)
+                .post(FormBody.Builder().add("data", data).build())
+                .header(JmConstants.APP_HEADER_TOKEN, token)
+                .header(JmConstants.APP_HEADER_TOKEN_PARAM, tokenParam)
+                .header("User-Agent", EMBEDDED_USER_AGENT)
+            if (cookieHeader.isNotEmpty()) {
+                requestBuilder.header("Cookie", cookieHeader)
+            }
+            try {
+                httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        dm?.reportFailure(domain)
+                        lastFailure = "线路 $domain 返回 HTTP ${response.code}"
+                        return@use
+                    }
+                    val body = response.body?.string().orEmpty()
+                    dm?.reportSuccess(domain)
+                    return parseEmbeddedDirectDataResponse(body, timestamp)
+                }
+            } catch (error: SocketTimeoutException) {
+                return EmbeddedDirectJsonResult.Failure("领取请求超时，请先刷新「历年全签礼」确认是否已到账，避免重复提交")
+            } catch (error: Exception) {
+                dm?.reportFailure(domain)
+                lastFailure = "线路 $domain 连接失败：${error.message ?: "网络异常"}"
+            }
+        }
+        return EmbeddedDirectJsonResult.Failure(lastFailure)
+    }
+
     private fun createClient(): JmApiClient {
         val legacyAndroid = Build.VERSION.SDK_INT <= Build.VERSION_CODES.M
         val cachedDomain = if (legacyAndroid) null else fastDomainStorage.get()

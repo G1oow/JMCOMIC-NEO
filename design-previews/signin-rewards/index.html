@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>三版对比 - 历年全签礼重构预览</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#0D0F13;color:#E9EAEE;font-family:system-ui,-apple-system,'PingFang SC','HarmonyOS Sans SC','Segoe UI','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.55}
+a{color:inherit}
+.page{max-width:1180px;margin:0 auto;padding:28px 20px 72px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tag{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid #3A3222;color:#E8B25C}
+.eyebrow{font-size:11px;letter-spacing:.18em;color:#8FA8FF;margin-top:24px}
+h1{margin:8px 0 10px;font-size:32px;line-height:1.2;letter-spacing:.01em}
+.lead{margin:0;max-width:840px;color:#A9AFBA;font-size:14.5px}
+.meta{margin:14px 0 0;font-size:12.5px;color:#7E8590}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:28px}
+@media (max-width:980px){.grid{grid-template-columns:1fr}}
+.card{display:flex;flex-direction:column;background:#14171C;border:1px solid #232831;border-radius:22px;padding:18px;text-decoration:none;transition:border-color .18s ease,transform .18s ease}
+.card:hover{border-color:#3C4454;transform:translateY(-2px)}
+.card:focus-visible{outline:2px solid #8FA8FF;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.card{transition:none}.card:hover{transform:none}}
+.card .kicker{font-size:11px;letter-spacing:.16em;color:#8FA8FF}
+.card h2{margin:4px 0 6px;font-size:21px;letter-spacing:.01em}
+.card p{margin:0;font-size:13px;color:#A9AFBA}
+.mockwrap{margin:14px 0;display:flex;justify-content:center;background:#0E1116;border:1px solid #1E232B;border-radius:18px;padding:16px 8px}
+.mock{width:150px;height:236px;border-radius:22px;padding:12px 10px;display:flex;flex-direction:column;gap:7px;overflow:hidden;background:#F7F7F8;color:#111317}
+.mbar{height:5px;border-radius:3px;background:currentColor;opacity:.14}
+.mbar.w45{width:45%}
+.mrow{display:flex;gap:6px}
+.mseg{margin-left:auto;display:flex;gap:2px;background:#F0F1F4;border-radius:999px;padding:2px}
+.mseg i{display:block;width:16px;height:7px;border-radius:999px;background:#D5DAE2}
+.mseg i.on{background:#FFFFFF;box-shadow:0 0 0 1px #2563EB}
+.mtile{border-radius:8px;aspect-ratio:4/5;flex:1}
+.mtile.t1{background:linear-gradient(150deg,#2E4A7D,#F2C7A0)}
+.mtile.t2{background:linear-gradient(150deg,#0F3B4C,#A7E3D2)}
+.mtile.t3{background:linear-gradient(150deg,#5A2740,#F4C3CE)}
+.mtile.dash{border:1.5px dashed #CBD2DB;background:#F8F9FA}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mgrid .mtile{aspect-ratio:3/4}
+.myear{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.myear .mtile{aspect-ratio:3/4;border-radius:4px}
+.mtabs{display:flex;gap:8px;align-items:center;border-bottom:1px solid #E1E3E8;padding-bottom:5px}
+.mtabs i{display:block;width:16px;height:6px;border-radius:3px;background:#C7CDD6}
+.mtabs i.on{background:#2563EB}
+.mtabs b{margin-left:auto;width:26px;height:6px;border-radius:3px;background:#E3E5E9}
+.mgroup{border:1px solid #E1E3E8;border-radius:10px;padding:7px 8px;display:flex;align-items:center;gap:6px;background:#FFFFFF}
+.mgroup i.yr{display:block;width:24px;height:8px;border-radius:3px;background:#111317;opacity:.75}
+.mgroup i.cnt{margin-left:auto;display:block;width:26px;height:6px;border-radius:3px;background:#C7CDD6}
+.mgroup .mthumb{width:14px;height:14px;border-radius:4px;background:linear-gradient(150deg,#2E4A7D,#F2C7A0);flex:none}
+.mgroup .mthumb.dash{border:1px dashed #CBD2DB;background:#F8F9FA}
+.mgroup .mlines{flex:1;display:flex;flex-direction:column;gap:3px}
+.mgroup .mlines i{display:block;height:4px;border-radius:2px;background:#111317;opacity:.18}
+.mgroup .mlines i.short{width:60%}
+.tagline{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.tagline span{font-size:11.5px;padding:4px 9px;border-radius:999px;background:#1B1F26;border:1px solid #2A303A;color:#B9C0CC}
+.card .open{margin-top:14px;font-size:13px;font-weight:700;color:#8FA8FF}
+h3.secttl{margin:38px 0 12px;font-size:18px}
+.tablewrap{overflow-x:auto;border:1px solid #232831;border-radius:18px;background:#14171C}
+table{border-collapse:collapse;width:100%;min-width:1020px;font-size:13px}
+th,td{text-align:left;padding:12px 14px;vertical-align:top;border-bottom:1px solid #20252D}
+tr:last-child td{border-bottom:0}
+th{font-size:12px;letter-spacing:.06em;color:#8FA8FF;font-weight:600;background:#161A21}
+td:first-child{color:#7E8590;white-space:nowrap}
+td strong{color:#F1F2F5}
+.callout{margin-top:22px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.callout{grid-template-columns:1fr}}
+.box{background:#14171C;border:1px solid #232831;border-radius:18px;padding:18px 20px}
+.box.rec{border-color:#38455F;background:linear-gradient(180deg,#171C26,#14171C)}
+.box h4{margin:0 0 8px;font-size:15px}
+.box p,.box li{font-size:13px;color:#A9AFBA}
+.box p{margin:0 0 8px}
+.box ul{margin:0;padding-left:18px}
+.box li{margin:5px 0}
+.box b{color:#F1F2F5}
+footer{margin-top:36px;font-size:12px;color:#6F7681;border-top:1px solid #232831;padding-top:16px}
+</style>
+</head>
+<body>
+<div class='page'>
+  <div class='topline'>
+    <span class='eyebrow' style='margin-top:0'>签到页 · 历年全签礼重构</span>
+    <span class='tag'>模拟数据 · 静态原型 · 与正式业务代码隔离</span>
+  </div>
+  <h1>历年全签礼 · 四个重构方向</h1>
+  <p class='lead'>同一份数据（年份 2024 / 2025 / 2026，各月 img 有或无）分别按四种布局重构：<b>A 横向胶片带</b>、<b>B 图鉴网格</b>、<b>C 年表手账</b>、<b>D 年历图表（用户指定方向）</b>。每个方向都是独立 HTML，内含手机壳、状态切换（默认 / 加载中 / 空 / 加载失败 / 图片失败 / 深色）、年份切换与全屏大图预览。选定后按该方案改 <code>SignInScreen.kt</code>。</p>
+  <p class='meta'>平台：Android 原生（Kotlin + Jetpack Compose + Material 3）· 颜色取当前默认调色板「默认蓝」浅 / 深色值 · 手机壳 390 × 844</p>
+
+  <div class='grid'>
+    <a class='card' href='a.html'>
+      <span class='kicker'>方案 A</span>
+      <h2>横向胶片带</h2>
+      <p>标题与年份分段同排，月份单行横向滑动，4:5 竖图 + 月份与状态说明。纵向占用最小，图片占比最大。</p>
+      <div class='mockwrap'>
+        <div class='mock' aria-hidden='true'>
+          <div class='mrow'><span class='mbar w45'></span><span class='mseg'><i></i><i></i><i class='on'></i></span></div>
+          <span class='mbar' style='width:62%;opacity:.1'></span>
+          <div class='mrow' style='margin-top:4px'>
+            <span class='mtile t1'></span>
+            <span class='mtile t2'></span>
+            <span class='mtile t3'></span>
+          </div>
+          <div class='mrow'><span class='mbar' style='width:18%'></span><span class='mbar' style='width:18%'></span><span class='mbar' style='width:18%'></span></div>
+          <div class='mrow' style='margin-top:4px'>
+            <span class='mtile dash'></span>
+            <span class='mtile t2'></span>
+            <span class='mtile dash'></span>
+          </div>
+        </div>
+      </div>
+      <div class='tagline'><span>纵向占用最小</span><span>图片主角</span><span>分段胶囊</span></div>
+      <span class='open'>查看方案 A</span>
+    </a>
+
+    <a class='card' href='b.html'>
+      <span class='kicker'>方案 B</span>
+      <h2>图鉴网格</h2>
+      <p>年份文字 Tab + 下划线，右侧「已获得 x / 12」；2 列 3:4 图鉴网格铺开全年，收集感最强。</p>
+      <div class='mockwrap'>
+        <div class='mock' aria-hidden='true'>
+          <span class='mbar w45'></span>
+          <span class='mbar' style='width:62%;opacity:.1'></span>
+          <div class='mtabs'><i class='on'></i><i></i><i></i><b></b></div>
+          <div class='mgrid' style='margin-top:4px'>
+            <span class='mtile t1'></span>
+            <span class='mtile t2'></span>
+            <span class='mtile t3'></span>
+            <span class='mtile dash'></span>
+          </div>
+        </div>
+      </div>
+      <div class='tagline'><span>一眼看全年</span><span>收集进度</span><span>下划线 Tab</span></div>
+      <span class='open'>查看方案 B</span>
+    </a>
+
+    <a class='card' href='c.html'>
+      <span class='kicker'>方案 C</span>
+      <h2>年表手账</h2>
+      <p>按年折叠的手账卡片，展开后为行式月份列表：缩略图 + 月份 + 状态说明。信息密度最高。</p>
+      <div class='mockwrap'>
+        <div class='mock' aria-hidden='true'>
+          <span class='mbar w45'></span>
+          <span class='mbar' style='width:62%;opacity:.1'></span>
+          <div class='mgroup' style='margin-top:4px'><i class='yr'></i><i class='cnt'></i></div>
+          <div class='mgroup'><span class='mthumb'></span><span class='mlines'><i></i><i class='short'></i></span></div>
+          <div class='mgroup'><span class='mthumb dash'></span><span class='mlines'><i></i><i class='short'></i></span></div>
+          <div class='mgroup'><span class='mthumb'></span><span class='mlines'><i></i><i class='short'></i></span></div>
+        </div>
+      </div>
+      <div class='tagline'><span>手账档案感</span><span>行式列表</span><span>折叠年组</span></div>
+      <span class='open'>查看方案 C</span>
+    </a>
+
+    <a class='card' href='d.html'>
+      <span class='kicker'>方案 D · 用户指定方向</span>
+      <h2>年历图表</h2>
+      <p>12 个月排成一张年历：4×3 紧凑年历（默认）或 3×4 年历墙。一屏看完全年，当月有描边与「本月」标记。</p>
+      <div class='mockwrap'>
+        <div class='mock' aria-hidden='true'>
+          <div class='mrow'><span class='mbar w45'></span><span class='mseg'><i></i><i></i><i class='on'></i></span></div>
+          <span class='mbar' style='width:62%;opacity:.1'></span>
+          <div class='myear' style='margin-top:4px'>
+            <span class='mtile t1'></span><span class='mtile t2'></span><span class='mtile t3'></span><span class='mtile dash'></span>
+            <span class='mtile t2'></span><span class='mtile t1'></span><span class='mtile dash'></span><span class='mtile t3'></span>
+            <span class='mtile dash'></span><span class='mtile dash'></span><span class='mtile dash'></span><span class='mtile dash'></span>
+          </div>
+        </div>
+      </div>
+      <div class='tagline'><span>年历图表</span><span>一屏全年</span><span>4×3 / 3×4</span></div>
+      <span class='open'>查看方案 D</span>
+    </a>
+  </div>
+
+  <h3 class='secttl'>四版对比</h3>
+  <div class='tablewrap'>
+    <table>
+      <tr><th>维度</th><th>A 横向胶片带</th><th>B 图鉴网格</th><th>C 年表手账</th><th>D 年历图表</th></tr>
+      <tr><td>年份切换</td><td>右上分段胶囊</td><td>文字 Tab + 下划线</td><td>折叠年组（手风琴）</td><td>右上分段胶囊</td></tr>
+      <tr><td>月份布局</td><td>单行横滑，scroll-snap</td><td>2 列网格，3:4</td><td>行式列表，68dp 行高</td><td>4×3 或 3×4 年历网格</td></tr>
+      <tr><td>一屏可见月份</td><td><strong>约 2 张</strong>（可横滑）</td><td><strong>约 4 张</strong>（滚动看全年）</td><td><strong>约 5 行</strong>（展开年）</td><td><strong>12 个月全见</strong>（4×3）</td></tr>
+      <tr><td>图片尺寸</td><td>150 × 188（最大）</td><td>约 173 × 230</td><td>52 × 52 缩略</td><td>约 82 × 109（4×3）/ 约 112 × 149（3×4）</td></tr>
+      <tr><td>纵向占用</td><td>最小</td><td>较大</td><td>展开后最大，折叠时最小</td><td>中等（一屏年历）</td></tr>
+      <tr><td>状态说明</td><td>已获得 / 未达成</td><td>已获得 / 未达成 + 统计</td><td>整句说明 + 统计</td><td>已获得 / 未达成 + 统计 + 本月标记</td></tr>
+      <tr><td>未达成占位</td><td>虚线卡片 + 礼物图标</td><td>虚线卡片 + 礼物图标</td><td>虚线缩略 + 礼物图标</td><td>虚线月份格 + 礼物图标</td></tr>
+      <tr><td>适合偏好</td><td>看图为主、快速翻阅</td><td>收集进度、一眼看全</td><td>档案感、信息完整</td><td>年历图表、一眼全年</td></tr>
+      <tr><td>Compose 成本</td><td>低（LazyRow + 分段控件）</td><td>中（行分组 2 列网格 + Tab）</td><td>中（ExpandableContent + 行）</td><td>低（行分组 4/3 列网格）</td></tr>
+    </table>
+  </div>
+
+  <div class='callout'>
+    <div class='box'>
+      <h4>四版共用的规则</h4>
+      <ul>
+        <li>颜色全部取当前 Material 3 默认调色板（<code>Color.kt</code>）浅 / 深色 token，不新增硬编码色值。</li>
+        <li>圆角沿用项目形状：卡片 16dp（medium）、缩略图 10dp（small）、Chip / 胶囊 999。</li>
+        <li>未达成月份不可点，已获得月份点击弹全屏大图（复用现有 <code>DialogEnterAnimation</code> + <code>SubcomposeAsyncImage</code>）。</li>
+        <li>四种状态齐全：加载中（骨架）、空、加载失败（可重试）、图片失败（卡片内提示）。</li>
+        <li>系统关闭动画时不做过渡；触控目标不小于 48dp；文本与背景对比度满足 WCAG AA。</li>
+      </ul>
+    </div>
+    <div class='box rec'>
+      <h4>当前方向</h4>
+      <p><b>用户已指定方向：方案 D 年历图表</b>（像日历那样图表的形式）。12 个月排成一张年历，一屏看完全年。</p>
+      <p>D 提供两个密度变体：<b>4×3 紧凑年历</b>（默认，一屏排完 12 个月）与 <b>3×4 年历墙</b>（卡片更大，接近挂历年视图）。</p>
+      <p>确认变体后按该方案改 <code>SignInScreen.kt</code> 并跑编译与单测；A / B / C 保留作对比。</p>
+    </div>
+  </div>
+
+  <footer>JMCOMIC-NEO · 签到页历年全签礼重构预览 · 数据为模拟，示意插图为 CSS 渐变占位</footer>
+</div>
+</body>
+</html>

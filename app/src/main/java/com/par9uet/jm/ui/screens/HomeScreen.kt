@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,14 +98,17 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil.ImageLoader
 import com.par9uet.jm.cache.comicCoverCacheKey
+import com.par9uet.jm.data.models.BlockedComic
 import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.data.models.HomeComicSwiperItem
 import com.par9uet.jm.network.ComicCoverUrlResolver
 import com.par9uet.jm.store.LocalSettingManager
+import com.par9uet.jm.store.ToastManager
 import com.par9uet.jm.store.RemoteSettingManager
 import com.par9uet.jm.store.UserManager
 import com.par9uet.jm.ui.components.AppSearchField
 import com.par9uet.jm.ui.components.CategoryTabs
+import com.par9uet.jm.ui.components.ComicActionSheet
 import com.par9uet.jm.ui.components.Comic as ComicCard
 import com.par9uet.jm.ui.components.ComicGridSkeleton
 import com.par9uet.jm.ui.components.ComicDetailCoverPreview
@@ -132,6 +136,7 @@ import com.par9uet.jm.ui.theme.motionStandardEasing
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
 import com.par9uet.jm.ui.viewModel.UserViewModel
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.filterBlockedTags
 import com.par9uet.jm.utils.formatWanCount
 import com.par9uet.jm.utils.orderHomeCategories
@@ -352,6 +357,8 @@ private fun HomeContent(
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val remoteSetting by remoteSettingManager.remoteSettingState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val toastManager: ToastManager = getKoin().get()
+    var actionComic by remember { mutableStateOf<Comic?>(null) }
     val imageLoader: ImageLoader = getKoin().get()
     val weekPagingItems = comicViewModel.weekComicPager.collectAsLazyPagingItems()
     val onSearch = { mainNavController.navigate("comicSearch") }
@@ -436,6 +443,8 @@ private fun HomeContent(
     }
     LaunchedEffect(currentGridState, homeBarsCollapse) {
         val collapseState = homeBarsCollapse ?: return@LaunchedEffect
+        // 当前分类的恢复列表尚未注册进 map 时不动底栏，避免 fallback 的顶部状态覆盖恢复出的收起进度
+        if (categories.isNotEmpty() && currentGridState === fallbackGridState) return@LaunchedEffect
         // 滚回当前分类列表顶部时把底栏展开；切 Tab 回来时的展开复位由 TabScreen 负责
         snapshotFlow {
             currentGridState.firstVisibleItemIndex == 0 && currentGridState.firstVisibleItemScrollOffset == 0
@@ -512,8 +521,9 @@ private fun HomeContent(
                 ) { pageIndex ->
                     val pageCategory = categories.getOrNull(pageIndex) ?: return@HorizontalPager
                     val pageCategoryId = pageCategory.id
-                    val pageGridState = remember(pageCategoryId) {
-                        categoryGridStates[pageCategoryId] ?: LazyGridState()
+                    // rememberSaveable 随外层 NavBackStackEntry 与 Pager item key 持久化，覆盖详情/阅读器往返与横滑离屏销毁
+                    val pageGridState = rememberSaveable(pageCategoryId, saver = LazyGridState.Saver) {
+                        LazyGridState()
                     }
                     SideEffect { if (categoryGridStates[pageCategoryId] !== pageGridState) categoryGridStates[pageCategoryId] = pageGridState }
                     HomeCategoryPage(
@@ -525,6 +535,7 @@ private fun HomeContent(
                         bottomClearance = bottomClearance,
                         barsScrollModifier = barsScrollModifier,
                         imgHost = remoteSetting.imgHost,
+                        onComicLongClick = { comic -> actionComic = comic },
                     )
                 }
                 HomeBarsOverlay(
@@ -582,6 +593,37 @@ private fun HomeContent(
                 ),
             scrollingBackward = { homeBarsCollapse?.scrollingBackward ?: true },
         )
+
+        val sheetComic = actionComic
+        if (sheetComic != null) {
+            val quickCollectState by comicDetailViewModel.quickCollectState.collectAsStateWithLifecycle()
+            val isCollected = quickCollectState.collectedOverrides[sheetComic.id] ?: sheetComic.isCollect
+            ComicActionSheet(
+                comic = sheetComic,
+                isCollected = isCollected,
+                collectLoading = sheetComic.id in quickCollectState.loadingIds,
+                onCollect = {
+                    if (!isLogin) {
+                        actionComic = null
+                        mainNavController.navigate("login")
+                    } else {
+                        comicDetailViewModel.toggleQuickCollect(sheetComic.id, isCollected)
+                    }
+                },
+                onBlock = {
+                    localSettingManager.addBlockedComic(
+                        BlockedComic(
+                            id = sheetComic.id,
+                            name = sheetComic.name,
+                            coverUrl = sheetComic.coverUrl,
+                        )
+                    )
+                    actionComic = null
+                    toastManager.showAsync("已屏蔽该漫画，可在「屏蔽标签 - 屏蔽漫画」中取消屏蔽")
+                },
+                onDismiss = { actionComic = null },
+            )
+        }
     }
 }
 
@@ -595,6 +637,7 @@ private fun HomeCategoryPage(
     bottomClearance: Dp,
     barsScrollModifier: Modifier,
     imgHost: String,
+    onComicLongClick: (Comic) -> Unit,
     comicViewModel: ComicViewModel = koinActivityViewModel(),
     comicDetailViewModel: ComicDetailViewModel = koinActivityViewModel(),
     localSettingManager: LocalSettingManager = getKoin().get(),
@@ -605,9 +648,10 @@ private fun HomeCategoryPage(
     val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsStateWithLifecycle()
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val allExcludedTags = localSetting.blockedTagList
+    val blockedComicIds = localSetting.blockedComicList.map { it.id }
     val categoryId = category.id
-    val comicList = remember(category, allExcludedTags) {
-        category.list.filterBlockedTags(allExcludedTags)
+    val comicList = remember(category, allExcludedTags, blockedComicIds) {
+        category.list.filterBlockedTags(allExcludedTags).filterBlockedComics(blockedComicIds)
     }
     val visibleComics = remember(comicList, blockedTagFilterState, allExcludedTags) {
         if (allExcludedTags.isEmpty()) {
@@ -680,6 +724,7 @@ private fun HomeCategoryPage(
                             comicDetailViewModel.reset(comic.id)
                             mainNavController.navigate("comicDetail/${comic.id}")
                         },
+                        onComicLongClick = onComicLongClick,
                     )
                 }
             }
@@ -692,7 +737,7 @@ private fun HomeCategoryPage(
             )
         }
         items(items = firstPosters, key = { it.id }) {
-            ComicCard(it)
+            ComicCard(it, onLongClick = { onComicLongClick(it) })
         }
         if (weekComics.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -710,6 +755,7 @@ private fun HomeCategoryPage(
                             ComicCard(
                                 comic = comic,
                                 modifier = Modifier.width(116.dp),
+                                onLongClick = { onComicLongClick(comic) },
                             )
                         }
                     }
@@ -717,7 +763,7 @@ private fun HomeCategoryPage(
             }
         }
         items(items = restPosters, key = { it.id }) {
-            ComicCard(it)
+            ComicCard(it, onLongClick = { onComicLongClick(it) })
         }
         if (comicList.isNotEmpty() && visibleComics.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -760,10 +806,10 @@ private fun HomeCategoryPage(
                         onRetry = { comicViewModel.getHomeComic(forceRefresh = true) },
                     )
 
-                    allExcludedTags.isNotEmpty() -> EmptyState(
+                    allExcludedTags.isNotEmpty() || blockedComicIds.isNotEmpty() -> EmptyState(
                         icon = Icons.Rounded.FilterAlt,
                         title = "当前分类暂无漫画",
-                        description = "内容可能被屏蔽标签全部过滤，可到设置里调整过滤条件。",
+                        description = "内容可能被屏蔽标签或屏蔽漫画全部过滤，可到设置里调整过滤条件。",
                         actionLabel = "去设置看看",
                         onAction = { mainNavController.navigate("appLocalSetting") },
                     )
@@ -1044,6 +1090,7 @@ private fun FeaturedHeroCarousel(
     imgHost: String,
     coverCacheDurationHours: Int,
     onComicClick: (Comic) -> Unit,
+    onComicLongClick: (Comic) -> Unit,
 ) {
     if (comics.isEmpty()) return
     val motion = LocalAppMotion.current
@@ -1121,6 +1168,7 @@ private fun FeaturedHeroCarousel(
                 imgHost = imgHost,
                 coverCacheDurationHours = coverCacheDurationHours,
                 onClick = { onComicClick(comic) },
+                onLongClick = { onComicLongClick(comic) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(HOME_FEATURED_CARD_HEIGHT)
@@ -1185,6 +1233,7 @@ private fun FeaturedRotationIndicator(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FeaturedHeroCard(
     comic: Comic,
@@ -1194,6 +1243,7 @@ private fun FeaturedHeroCard(
     imgHost: String,
     coverCacheDurationHours: Int,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val coverUrls = remember(comic.id, comic.coverUrl, imgHost) {
@@ -1226,7 +1276,7 @@ private fun FeaturedHeroCard(
         modifier = modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "漫画操作")
             .semantics(mergeDescendants = true) {
                 contentDescription = descriptionText
             },

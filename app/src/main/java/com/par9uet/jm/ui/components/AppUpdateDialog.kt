@@ -63,7 +63,11 @@ fun AppUpdateDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            // 关闭弹窗视为转入后台：下载继续但不强制弹安装器，改为完成通知或页面内手动安装。
+            if (downloading) downloadManager.sendToBackground()
+            onDismiss()
+        },
         icon = {
             Icon(
                 imageVector = Icons.Rounded.CloudDownload,
@@ -119,7 +123,11 @@ fun AppUpdateDialog(
         },
         confirmButton = {
             when {
-                downloadedFile != null -> Button(onClick = { installApk(context, downloadedFile) }) {
+                downloadedFile != null -> Button(
+                    onClick = {
+                        if (installApk(context, downloadedFile)) onDismiss()
+                    },
+                ) {
                     Text("立即安装")
                 }
 

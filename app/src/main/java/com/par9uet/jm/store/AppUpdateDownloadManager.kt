@@ -29,6 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 enum class AppUpdateDownloadStatus {
@@ -50,7 +51,8 @@ data class AppUpdateDownloadState(
     val speedBytesPerSecond: Long = 0L,
     val background: Boolean = false,
     val errorMessage: String = "",
-    val savedPath: String = ""
+    val savedPath: String = "",
+    val downloadId: Long = 0L,
 ) {
     val progress: Float
         get() = if (totalBytes > 0L) downloadedBytes.toFloat() / totalBytes else 0f
@@ -72,6 +74,7 @@ class AppUpdateDownloadManager(
     private var paused = false
     private var canceled = false
     private var activeRequest: AppUpdateDownloadRequest? = null
+    private val downloadIdCounter = AtomicLong(0L)
 
     private val _state = MutableStateFlow(AppUpdateDownloadState())
     val state = _state.asStateFlow()
@@ -89,7 +92,9 @@ class AppUpdateDownloadManager(
             status = AppUpdateDownloadStatus.Downloading,
             version = request.version,
             fileName = request.fileName,
-            downloadUrl = request.downloadUrl
+            downloadUrl = request.downloadUrl,
+            background = false,
+            downloadId = downloadIdCounter.incrementAndGet(),
         )
         job = scope.launch {
             download(request)

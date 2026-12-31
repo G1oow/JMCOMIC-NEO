@@ -21,7 +21,6 @@ const val COMIC_CACHE_NOTIFICATION_ID_BASE = 20_000
 const val APP_UPDATE_NOTIFICATION_ID = 10_001
 const val APP_UPDATE_PENDING_INTENT_REQUEST_CODE = 10_101
 const val EXTRA_NAVIGATE_ROUTE = "navigate_route"
-const val NAVIGATE_ROUTE_CHECK_UPDATE = "checkUpdate"
 
 fun ensureAppNotificationChannels(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -47,8 +46,8 @@ fun ensureAppNotificationChannels(context: Context) {
 }
 
 /**
- * 下载完成通知：点击后打开 MainActivity 并携带 [EXTRA_NAVIGATE_ROUTE] = checkUpdate，
- * 由 AppScreen 读取后导航到检查更新页面。
+ * 下载完成通知：点击后直接拉起 MainActivity 并携带 [EXTRA_UPDATE_SAVED_PATH] 进入安装流程，
+ * 不再叠加路由跳转检查更新页，避免取消安装后又触发页面自动安装逻辑。
  */
 @SuppressLint("MissingPermission")
 fun showUpdateDownloadedNotification(
@@ -58,8 +57,9 @@ fun showUpdateDownloadedNotification(
 ) {
     if (!canPostNotification(context)) return
     val intent = Intent(context, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        putExtra(EXTRA_NAVIGATE_ROUTE, NAVIGATE_ROUTE_CHECK_UPDATE)
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
         putExtra(EXTRA_UPDATE_SAVED_PATH, savedPath)
     }
     val pendingIntent = PendingIntent.getActivity(
