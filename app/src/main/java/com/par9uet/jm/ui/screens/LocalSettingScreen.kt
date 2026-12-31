@@ -543,12 +543,6 @@ fun LocalSettingScreen(
             }
             item(key = "settings_section_general") {
                 SettingsSection(title = "通用") {
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.EventAvailable,
-                        title = "\u81ea\u52a8\u7b7e\u5230",
-                        value = localSetting.autoSignInEnabled,
-                        onCheckedChange = { localSettingManager.updateAutoSignInEnabled(it) }
-                    )
                     SettingsRow(Icons.Rounded.BugReport, "\u67e5\u770b\u65e5\u5fd7", "\u8c03\u8bd5\u548c\u9519\u8bef\u4fe1\u606f") {
                         mainNavController.navigate("logViewer")
                     }
