@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,6 +64,7 @@ fun BlockedTagsScreen(
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val mainNavController = LocalMainNavController.current
     val blockedTags = localSetting.blockedTagList
+    val blockedComics = localSetting.blockedComicList
     var tagInput by rememberSaveable { mutableStateOf("") }
     var showClearConfirm by rememberSaveable { mutableStateOf(false) }
 
@@ -157,6 +159,56 @@ fun BlockedTagsScreen(
                         Icon(
                             Icons.Rounded.ChevronRight,
                             contentDescription = "打开 JM 账号屏蔽标签",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { mainNavController.navigate("blockedComics") },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.VisibilityOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "屏蔽漫画",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (blockedComics.isEmpty()) {
+                                    "尚未屏蔽漫画。可在首页长按漫画卡片选择「屏蔽漫画」，屏蔽后在全应用列表中隐藏。"
+                                } else {
+                                    "已屏蔽 ${blockedComics.size} 部漫画，点击查看全部或取消屏蔽。"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "打开屏蔽漫画列表",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

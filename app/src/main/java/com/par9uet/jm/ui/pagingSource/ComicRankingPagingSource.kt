@@ -7,14 +7,16 @@ import com.par9uet.jm.network.TIMED_WEB_PAGE_SIZE
 import com.par9uet.jm.repository.ComicRepository
 import com.par9uet.jm.retrofit.model.ComicListResponse
 import com.par9uet.jm.retrofit.model.NetWorkResult
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.filterBlockedTags
 
 class ComicRankingPagingSource(
     private val comicRepository: ComicRepository,
     private val filter: ComicRankingFilter,
     private val blockedTags: List<String>,
+    private val blockedComicIds: List<Int> = emptyList(),
 ) : ComicRemotePagingSource() {
-    override val hasLocalFilters: Boolean get() = blockedTags.isNotEmpty()
+    override val hasLocalFilters: Boolean get() = blockedTags.isNotEmpty() || blockedComicIds.isNotEmpty()
     override val remotePageSize: Int
         get() = if ((filter.category ?: ComicRankCategory.fromTagLabel(filter.tagName))
                 ?.supportsCategoryRanking == true) 80 else TIMED_WEB_PAGE_SIZE
@@ -29,7 +31,7 @@ class ComicRankingPagingSource(
             is NetWorkResult.Success<ComicListResponse> -> {
                 val response = result.data
                 val remoteItems = response.content
-                val comics = response.toComicList().filterBlockedTags(blockedTags)
+                val comics = response.toComicList().filterBlockedTags(blockedTags).filterBlockedComics(blockedComicIds)
                 remotePage(
                     page = page,
                     data = comics,

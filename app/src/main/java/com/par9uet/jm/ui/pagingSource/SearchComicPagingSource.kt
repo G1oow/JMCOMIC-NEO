@@ -9,6 +9,7 @@ import com.par9uet.jm.repository.ComicRepository
 import com.par9uet.jm.repository.ComicTagFilter
 import com.par9uet.jm.retrofit.model.ComicListResponse
 import com.par9uet.jm.retrofit.model.NetWorkResult
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.filterBlockedTags
 import com.par9uet.jm.utils.normalizeSearchExcludedTags
 import com.par9uet.jm.utils.parseSearchSyntax
@@ -17,6 +18,7 @@ data class SearchComicFilter(
     val order: ComicSearchOrderFilter = ComicSearchOrderFilter.NEWEST,
     val searchContent: String = "",
     val excludedTags: List<String> = emptyList(),
+    val blockedComicIds: List<Int> = emptyList(),
     val mainTag: Int = 0,
     val apiSource: String = "",
     val year: Int? = null,
@@ -30,7 +32,7 @@ class SearchComicPagingSource(
     private val tagFilter: ComicTagFilter? = null,
     private val tagSource: String = "default",
 ) : ComicRemotePagingSource() {
-    override val hasLocalFilters: Boolean get() = filter.excludedTags.isNotEmpty()
+    override val hasLocalFilters: Boolean get() = filter.excludedTags.isNotEmpty() || filter.blockedComicIds.isNotEmpty()
     override val remotePageSize: Int
         get() {
             val request = ComicSearchRequest.from(
@@ -61,7 +63,9 @@ class SearchComicPagingSource(
             is NetWorkResult.Success<ComicListResponse> -> {
                 if (data.data.redirect_aid != null) {
                     val redirectId = data.data.redirect_aid.toInt()
-                    val allowed = if (excludedTags.isEmpty()) {
+                    val allowed = if (redirectId in filter.blockedComicIds) {
+                        false
+                    } else if (excludedTags.isEmpty()) {
                         true
                     } else {
                         (tagFilter ?: ComicTagFilter(comicRepository::getComicDetail))
@@ -99,9 +103,10 @@ class SearchComicPagingSource(
         candidates: List<Comic>,
         excludedTags: List<String>
     ): List<Comic> {
-        if (candidates.isEmpty() || excludedTags.isEmpty()) return candidates
+        val afterComicFilter = candidates.filterBlockedComics(filter.blockedComicIds)
+        if (afterComicFilter.isEmpty() || excludedTags.isEmpty()) return afterComicFilter
 
-        val list = candidates.filterBlockedTags(excludedTags)
+        val list = afterComicFilter.filterBlockedTags(excludedTags)
         if (excludedTags.size <= 1 || list.isEmpty()) return list
 
         return (tagFilter ?: ComicTagFilter(comicRepository::getComicDetail))

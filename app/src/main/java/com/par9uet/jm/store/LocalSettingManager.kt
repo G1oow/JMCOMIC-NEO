@@ -1,5 +1,6 @@
 package com.par9uet.jm.store
 
+import com.par9uet.jm.data.models.BlockedComic
 import com.par9uet.jm.data.models.COVER_CACHE_MAX_DURATION_HOURS
 import com.par9uet.jm.data.models.LauncherDisguise
 import com.par9uet.jm.data.models.LocalSetting
@@ -12,6 +13,7 @@ import com.par9uet.jm.task.AppInitTask
 import com.par9uet.jm.task.AppTaskInfo
 import com.par9uet.jm.utils.LauncherDisguiseApplier
 import com.par9uet.jm.utils.log
+import com.par9uet.jm.utils.normalizeBlockedComicList
 import com.par9uet.jm.utils.normalizeBlockedTag
 import com.par9uet.jm.utils.normalizeBlockedTagList
 import com.par9uet.jm.utils.normalizeCommentFilterPresetIds
@@ -193,6 +195,25 @@ class LocalSettingManager(
                 }
             )
         }
+    }
+
+    fun addBlockedComic(comic: BlockedComic) {
+        val normalized = normalizeBlockedComicList(listOf(comic)).firstOrNull() ?: return
+        updateSetting { current ->
+            current.copy(
+                blockedComicList = listOf(normalized) + current.blockedComicList.filterNot { it.id == normalized.id }
+            )
+        }
+    }
+
+    fun removeBlockedComic(id: Int) {
+        updateSetting { current ->
+            current.copy(blockedComicList = current.blockedComicList.filterNot { it.id == id })
+        }
+    }
+
+    fun clearBlockedComics() {
+        updateSetting { it.copy(blockedComicList = emptyList()) }
     }
 
     fun updateAppLockEnabled(enabled: Boolean) =
@@ -434,6 +455,9 @@ class LocalSettingManager(
                 ),
                 chapterTransitionMode = normalizeChapterTransitionMode(
                     runCatching { setting.chapterTransitionMode }.getOrNull()
+                ),
+                blockedComicList = normalizeBlockedComicList(
+                    runCatching { setting.blockedComicList }.getOrNull()
                 ),
             )
         }

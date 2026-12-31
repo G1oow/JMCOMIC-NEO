@@ -28,6 +28,7 @@ import com.par9uet.jm.ui.components.ErrorState
 import com.par9uet.jm.ui.components.adaptiveComicGridCells
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.ui.viewModel.ComicViewModel
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.filterBlockedTags
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinActivityViewModel
@@ -42,8 +43,12 @@ fun ComicRelateListScreen(
     val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
     val blockedTagFilterState by comicViewModel.blockedTagFilterState.collectAsStateWithLifecycle()
     val blockedTags = localSetting.blockedTagList
-    val candidates = remember(comicDetailState.data, blockedTags) {
-        comicDetailState.data?.relateComicList?.filterBlockedTags(blockedTags) ?: emptyList()
+    val blockedComicIds = localSetting.blockedComicList.map { it.id }
+    val candidates = remember(comicDetailState.data, blockedTags, blockedComicIds) {
+        comicDetailState.data?.relateComicList
+            ?.filterBlockedTags(blockedTags)
+            ?.filterBlockedComics(blockedComicIds)
+            ?: emptyList()
     }
     val visibleComics = remember(candidates, blockedTagFilterState, blockedTags) {
         if (blockedTags.isEmpty()) {

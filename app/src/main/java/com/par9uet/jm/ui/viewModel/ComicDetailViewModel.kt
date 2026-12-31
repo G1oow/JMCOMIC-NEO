@@ -235,6 +235,31 @@ class ComicDetailViewModel(
         }
     }
 
+    // 列表长按菜单的快捷收藏：不改动 _comicDetailState，收藏结果由 quickCollectState 单独暴露
+    private val _quickCollectState = MutableStateFlow(QuickCollectState())
+    val quickCollectState = _quickCollectState.asStateFlow()
+
+    fun toggleQuickCollect(id: Int, currentlyCollected: Boolean) {
+        if (id in _quickCollectState.value.loadingIds) return
+        val target = !currentlyCollected
+        viewModelScope.launch {
+            _quickCollectState.update { it.copy(loadingIds = it.loadingIds + id) }
+            val result = if (target) comicRepository.collectComic(id) else comicRepository.unCollectComic(id)
+            when (result) {
+                is NetWorkResult.Error -> {
+                    toastManager.showAsync(result.message.ifBlank { "操作失败，请稍后重试" })
+                }
+                is NetWorkResult.Success<CollectComicResponse> -> {
+                    toastManager.showAsync(if (target) "收藏成功" else "取消收藏成功")
+                    _quickCollectState.update {
+                        it.copy(collectedOverrides = it.collectedOverrides + (id to target))
+                    }
+                }
+            }
+            _quickCollectState.update { it.copy(loadingIds = it.loadingIds - id) }
+        }
+    }
+
     // 收藏夹选择相关
     private val _folderList = MutableStateFlow<Map<String, String>>(emptyMap())
     val folderList = _folderList.asStateFlow()
@@ -439,3 +464,9 @@ class ComicDetailViewModel(
 /** 喜欢数增减：取消喜欢时不低于 0（服务端计数可能已经很低）。 */
 internal fun nextLikeCount(likeCount: Int, liked: Boolean): Int =
     if (liked) likeCount + 1 else (likeCount - 1).coerceAtLeast(0)
+
+/** 快捷收藏状态：独立于详情页 comicDetailState，供列表长按菜单使用，避免污染正在浏览的详情数据。 */
+data class QuickCollectState(
+    val loadingIds: Set<Int> = emptySet(),
+    val collectedOverrides: Map<Int, Boolean> = emptyMap(),
+)

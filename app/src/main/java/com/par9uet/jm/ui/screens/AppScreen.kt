@@ -89,6 +89,7 @@ fun AppScreen(
             appComposable(route = "appLockSetting") { ProvideSharedElementHost { AppLockSettingScreen() } }
             appComposable(route = "colorPalette") { ProvideSharedElementHost { ColorPaletteScreen() } }
             appComposable(route = "blockedTags") { ProvideSharedElementHost { BlockedTagsScreen() } }
+            appComposable(route = "blockedComics") { ProvideSharedElementHost { BlockedComicsScreen() } }
             appComposable(route = "accountBlockedTags") { ProvideSharedElementHost { AccountBlockedTagsScreen() } }
             appComposable(route = "commentFilterSetting") { ProvideSharedElementHost { CommentFilterSettingScreen() } }
             appComposable(route = "about") { ProvideSharedElementHost { AboutScreen() } }

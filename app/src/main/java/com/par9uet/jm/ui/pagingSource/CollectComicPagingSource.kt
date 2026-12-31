@@ -6,6 +6,7 @@ import com.par9uet.jm.data.models.TagFilterLogic
 import com.par9uet.jm.repository.UserRepository
 import com.par9uet.jm.retrofit.model.NetWorkResult
 import com.par9uet.jm.retrofit.model.UserCollectComicListResponse
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.filterBlockedTags
 
 class CollectComicPagingSource(
@@ -21,9 +22,10 @@ class CollectComicPagingSource(
     private val tagLogic: TagFilterLogic = TagFilterLogic.AND,
     private val preloadedFirstPage: UserCollectComicListResponse? = null,
     private val warmPage: (suspend (Int) -> NetWorkResult<UserCollectComicListResponse>)? = null,
+    private val blockedComicIds: List<Int> = listOf(),
 ) : ComicRemotePagingSource() {
     override val hasLocalFilters: Boolean
-        get() = blockedTagList.isNotEmpty() || searchText.isNotBlank() ||
+        get() = blockedTagList.isNotEmpty() || blockedComicIds.isNotEmpty() || searchText.isNotBlank() ||
             selectedTags.isNotEmpty() || selectedRoles.isNotEmpty() ||
             selectedAuthors.isNotEmpty() || selectedTypes.isNotEmpty()
 
@@ -64,6 +66,7 @@ class CollectComicPagingSource(
 
         val list = response.toComicList()
                 .filterBlockedTags(blockedTagList)
+                .filterBlockedComics(blockedComicIds)
                 .filter { comic ->
                     // 顶部搜索支持按漫画名、作者或标签匹配
                     query.isBlank() ||

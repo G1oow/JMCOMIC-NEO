@@ -101,6 +101,8 @@ data class LocalSetting(
     val showCacheMigrationNotification: Boolean = true,
     // 统一屏蔽标签：命中这些标签的漫画在全应用列表中隐藏
     val blockedTagList: List<String> = listOf(),
+    // 本地屏蔽漫画：命中 ID 的漫画在全应用列表中隐藏
+    val blockedComicList: List<BlockedComic> = listOf(),
     val appLockEnabled: Boolean = false,
     // 密码锁：空字符串表示未设置
     val appLockPassword: String = "",

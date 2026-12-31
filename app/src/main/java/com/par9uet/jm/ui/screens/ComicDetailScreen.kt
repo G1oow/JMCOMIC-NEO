@@ -112,6 +112,7 @@ import com.par9uet.jm.ui.theme.motionEasing
 import com.par9uet.jm.ui.theme.tabular
 import com.par9uet.jm.ui.viewModel.ComicDetailViewModel
 import com.par9uet.jm.utils.comicTitleScale
+import com.par9uet.jm.utils.filterBlockedComics
 import com.par9uet.jm.utils.formatKCount
 import com.par9uet.jm.utils.normalizeBlockedTag
 import com.par9uet.jm.utils.shimmer
@@ -732,8 +733,15 @@ private fun ComicChapterDirectoryCard(
 private fun ComicRelatedSection(
     comic: Comic,
     onMore: () -> Unit,
+    localSettingManager: LocalSettingManager = getKoin().get(),
 ) {
-    if (comic.relateComicList.isEmpty()) return
+    val localSetting by localSettingManager.localSettingState.collectAsStateWithLifecycle()
+    val visibleRelates = remember(comic.relateComicList, localSetting.blockedComicList) {
+        comic.relateComicList
+            .filterBlockedComics(localSetting.blockedComicList.map { it.id })
+            .take(8)
+    }
+    if (visibleRelates.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(
             title = "相关推荐",
@@ -744,7 +752,7 @@ private fun ComicRelatedSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            lazyRowItems(comic.relateComicList.take(8), key = { it.id }) { relate ->
+            lazyRowItems(visibleRelates, key = { it.id }) { relate ->
                 ComicCard(
                     comic = relate,
                     modifier = Modifier.width(100.dp),

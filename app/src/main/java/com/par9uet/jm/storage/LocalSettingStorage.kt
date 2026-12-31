@@ -23,6 +23,7 @@ import com.par9uet.jm.data.models.LocalSetting
 import com.par9uet.jm.data.models.normalizeChapterTransitionMode
 import com.par9uet.jm.utils.normalizeCommentFilterPresetIds
 import com.par9uet.jm.utils.normalizeCommentKeywordList
+import com.par9uet.jm.utils.normalizeBlockedComicList
 import com.par9uet.jm.utils.parseLegacyBlockedTags
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -133,6 +134,9 @@ class LocalSettingStorage(
                         LauncherDisguise.Default.id
                     },
                     blockedTagList = blockedTags,
+                    blockedComicList = normalizeBlockedComicList(
+                        runCatching { saved.blockedComicList }.getOrNull()
+                    ),
                     homeCategoryOrder = saved.homeCategoryOrder
                         .orEmpty()
                         .filter(String::isNotBlank)

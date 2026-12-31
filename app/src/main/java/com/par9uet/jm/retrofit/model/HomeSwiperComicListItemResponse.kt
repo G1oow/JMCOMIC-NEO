@@ -65,7 +65,7 @@ fun HomeSwiperComicListItemResponse.ListItem.toComic(): Comic {
         roleList = listOf(),
         workList = listOf(),
         isLike = false,
-        isCollect = false,
+        isCollect = is_favorite,
         relateComicList = listOf(),
         comicChapterList = listOf(),
         coverUrl = image,

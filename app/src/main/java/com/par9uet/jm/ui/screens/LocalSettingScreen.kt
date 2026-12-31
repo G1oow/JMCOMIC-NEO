@@ -329,10 +329,11 @@ fun LocalSettingScreen(
                     SettingsRow(
                         icon = Icons.Rounded.Block,
                         title = "屏蔽标签",
-                        value = if (localSetting.blockedTagList.isEmpty()) {
-                            "未设置"
-                        } else {
-                            "已屏蔽 ${localSetting.blockedTagList.size} 个标签"
+                        value = when {
+                            localSetting.blockedTagList.isEmpty() && localSetting.blockedComicList.isEmpty() -> "未设置"
+                            localSetting.blockedComicList.isEmpty() -> "已屏蔽 ${localSetting.blockedTagList.size} 个标签"
+                            localSetting.blockedTagList.isEmpty() -> "已屏蔽 ${localSetting.blockedComicList.size} 部漫画"
+                            else -> "标签 ${localSetting.blockedTagList.size} · 漫画 ${localSetting.blockedComicList.size}"
                         },
                     ) {
                         mainNavController.navigate("blockedTags")
