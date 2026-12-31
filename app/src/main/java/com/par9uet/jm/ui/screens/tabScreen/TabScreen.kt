@@ -17,7 +17,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -78,9 +80,15 @@ fun TabScreen(
     }
     val pageBackground = MaterialTheme.colorScheme.background
 
-    // 切 Tab 时把收起进度复位，回到首页或收藏时底栏先完整显示，之后随滚动再收起
+    // 切 Tab 时把收起进度复位，回到首页或收藏时底栏先完整显示，之后随滚动再收起；
+    // TabScreen 自身重建（如从详情/阅读器返回）时跳过首次执行，保留已恢复的进度
+    var lastRoute by remember { mutableStateOf(currentRoute) }
     LaunchedEffect(currentRoute) {
-        homeBarsCollapse.show()
+        val previous = lastRoute
+        lastRoute = currentRoute
+        if (previous != null && currentRoute != null && currentRoute != previous) {
+            homeBarsCollapse.show()
+        }
     }
 
     CompositionLocalProvider(

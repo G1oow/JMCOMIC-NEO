@@ -436,6 +436,8 @@ private fun HomeContent(
     }
     LaunchedEffect(currentGridState, homeBarsCollapse) {
         val collapseState = homeBarsCollapse ?: return@LaunchedEffect
+        // 当前分类的恢复列表尚未注册进 map 时不动底栏，避免 fallback 的顶部状态覆盖恢复出的收起进度
+        if (categories.isNotEmpty() && currentGridState === fallbackGridState) return@LaunchedEffect
         // 滚回当前分类列表顶部时把底栏展开；切 Tab 回来时的展开复位由 TabScreen 负责
         snapshotFlow {
             currentGridState.firstVisibleItemIndex == 0 && currentGridState.firstVisibleItemScrollOffset == 0
@@ -512,8 +514,9 @@ private fun HomeContent(
                 ) { pageIndex ->
                     val pageCategory = categories.getOrNull(pageIndex) ?: return@HorizontalPager
                     val pageCategoryId = pageCategory.id
-                    val pageGridState = remember(pageCategoryId) {
-                        categoryGridStates[pageCategoryId] ?: LazyGridState()
+                    // rememberSaveable 随外层 NavBackStackEntry 与 Pager item key 持久化，覆盖详情/阅读器往返与横滑离屏销毁
+                    val pageGridState = rememberSaveable(pageCategoryId, saver = LazyGridState.Saver) {
+                        LazyGridState()
                     }
                     SideEffect { if (categoryGridStates[pageCategoryId] !== pageGridState) categoryGridStates[pageCategoryId] = pageGridState }
                     HomeCategoryPage(
