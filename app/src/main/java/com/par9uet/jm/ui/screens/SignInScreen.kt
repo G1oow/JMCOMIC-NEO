@@ -1,5 +1,8 @@
 package com.par9uet.jm.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,10 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -74,6 +77,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,6 +106,8 @@ import com.par9uet.jm.store.UserManager
 import com.par9uet.jm.ui.components.DialogEnterAnimation
 import com.par9uet.jm.ui.models.CommonUIState
 import com.par9uet.jm.ui.theme.ExtendedTheme
+import com.par9uet.jm.ui.theme.LocalAppMotion
+import com.par9uet.jm.ui.theme.motionStandardEasing
 import com.par9uet.jm.ui.viewModel.UserViewModel
 import com.par9uet.jm.utils.FULL_SIGN_REWARD_HINT
 import com.par9uet.jm.utils.REWARD_CALENDAR_MONTH_COUNT
@@ -850,44 +856,30 @@ private fun LazyListScope.signInRewardHistoryItems(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
+                Text(
+                    text = "历年全签礼",
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = "历年全签礼",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "当月全签后可领全签礼，点击月份图片查看大图",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 if (optionsReady) {
-                    SingleChoiceSegmentedButtonRow {
-                        options.forEachIndexed { index, option ->
-                            SegmentedButton(
-                                selected = option.title == selectedYear,
-                                onClick = { onSelectYear(option.title) },
-                                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                                icon = {},
-                            ) {
-                                Text(
-                                    text = option.title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            }
-                        }
-                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    RewardYearSelector(
+                        options = options,
+                        selectedYear = selectedYear,
+                        onSelectYear = onSelectYear,
+                    )
                 }
             }
+            Text(
+                text = "当月全签后可领全签礼，点击月份图片查看大图",
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             when {
                 optionsState.isLoading -> HistoryStatusRow("正在加载年份…")
                 optionsState.isError -> HistoryErrorRow(
@@ -996,6 +988,78 @@ private fun LazyListScope.signInRewardHistoryItems(
                     repeat(REWARD_CALENDAR_COLUMNS - rowMonths.size) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RewardYearSelector(
+    options: List<SignInHistoryOption>,
+    selectedYear: String?,
+    onSelectYear: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val motion = LocalAppMotion.current
+    Surface(
+        modifier = modifier.selectableGroup(),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEach { option ->
+                val isSelected = option.title == selectedYear
+                val capsuleColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    animationSpec = if (motion.enabled) {
+                        tween(durationMillis = motion.exitMs, easing = motionStandardEasing)
+                    } else {
+                        snap()
+                    },
+                    label = "rewardYearCapsuleColor",
+                )
+                val capsuleTextColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = if (motion.enabled) {
+                        tween(durationMillis = motion.exitMs, easing = motionStandardEasing)
+                    } else {
+                        snap()
+                    },
+                    label = "rewardYearCapsuleTextColor",
+                )
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 46.dp, minHeight = 32.dp)
+                        .clip(CircleShape)
+                        .background(color = capsuleColor, shape = CircleShape)
+                        // 必须带 Role.Tab，读屏才会把 selected 播报为「已选中」而不是 checked。
+                        .selectable(
+                            selected = isSelected,
+                            interactionSource = null,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelectYear(option.title) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = option.title,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = capsuleTextColor,
+                    )
                 }
             }
         }
