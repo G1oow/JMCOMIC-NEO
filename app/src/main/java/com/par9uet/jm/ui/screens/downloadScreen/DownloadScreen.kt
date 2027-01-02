@@ -77,10 +77,19 @@ fun DownloadScreen(
     var completeExpanded by rememberSaveable { mutableStateOf(true) }
     var activeExpanded by rememberSaveable { mutableStateOf(true) }
     var errorExpanded by rememberSaveable { mutableStateOf(true) }
+    var actionGroup by remember { mutableStateOf<DownloadComicGroup?>(null) }
     val bottomClearance = LocalTabBottomContentPadding.current
     val completedColumns = completedGridColumns(localSetting.downloadGridColumns)
     val completedRows = remember(completeGroups, completedColumns) {
         completeGroups.chunked(completedColumns)
+    }
+
+    fun handleGroupLongClick(group: DownloadComicGroup) {
+        if (editState.editing) {
+            downloadViewModel.toggleSelected(group.itemIds)
+        } else {
+            actionGroup = group
+        }
     }
 
     val body: @Composable () -> Unit = {
@@ -152,7 +161,7 @@ fun DownloadScreen(
                                                 mainNavController.navigate("downloadComicDetail/${group.id}")
                                             }
                                         },
-                                        onLongClick = { downloadViewModel.enterEdit(group.itemIds) },
+                                        onLongClick = { handleGroupLongClick(group) },
                                         onCancel = { downloadViewModel.deleteMany(group.itemIds) }
                                     )
                                 }
@@ -189,9 +198,7 @@ fun DownloadScreen(
                                                         mainNavController.navigate("downloadComicDetail/${group.id}")
                                                     }
                                                 },
-                                                onLongClick = {
-                                                    downloadViewModel.enterEdit(group.itemIds)
-                                                }
+                                                onLongClick = { handleGroupLongClick(group) }
                                             )
                                         }
                                         repeat(completedColumns - row.size) {
@@ -227,7 +234,7 @@ fun DownloadScreen(
                                                 mainNavController.navigate("downloadComicDetail/${group.id}")
                                             }
                                         },
-                                        onLongClick = { downloadViewModel.enterEdit(group.itemIds) },
+                                        onLongClick = { handleGroupLongClick(group) },
                                         onCancel = { downloadViewModel.deleteMany(group.itemIds) }
                                     )
                                 }
@@ -250,6 +257,34 @@ fun DownloadScreen(
             )
             body()
         }
+    }
+
+    val sheetGroup = actionGroup
+    if (sheetGroup != null) {
+        DownloadGroupActionSheet(
+            group = sheetGroup,
+            onPause = {
+                downloadViewModel.pauseGroup(sheetGroup.itemIds)
+                actionGroup = null
+            },
+            onResume = {
+                downloadViewModel.resumeGroup(sheetGroup.itemIds)
+                actionGroup = null
+            },
+            onRedownload = {
+                downloadViewModel.redownloadOne(sheetGroup.id)
+                actionGroup = null
+            },
+            onEdit = {
+                downloadViewModel.enterEdit(sheetGroup.itemIds)
+                actionGroup = null
+            },
+            onDelete = {
+                downloadViewModel.deleteMany(sheetGroup.itemIds)
+                actionGroup = null
+            },
+            onDismiss = { actionGroup = null },
+        )
     }
 }
 
