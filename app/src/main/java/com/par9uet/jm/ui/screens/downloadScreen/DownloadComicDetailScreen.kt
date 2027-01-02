@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -277,14 +279,9 @@ fun DownloadComicDetailScreen(
             // Cancellation is not a cache error and must never become a dialog.
             throw error
         } catch (error: Exception) {
-            // Non-cancellation failures are real scan failures and remain
-            // actionable; only Compose cancellation is ignored above.
-            val ids = detailState.completeItems.mapTo(mutableSetOf()) { it.id }
-            CacheIntegrityResult(
-                brokenChapterIds = ids,
-                chapterIds = ids,
-                reason = "缓存完整性检查失败：${error.message ?: "无法读取缓存目录"}",
-            )
+            // 检查报错不代表内容损坏：如实提示失败原因，不再伪造「全部章节损坏」弹窗误导重新下载
+            toastManager.showAsync("缓存完整性检查失败：${error.message ?: "无法读取缓存目录"}")
+            CacheIntegrityResult()
         }
     }
 
@@ -292,7 +289,7 @@ fun DownloadComicDetailScreen(
     LaunchedEffect(forceIntegrityCheckToken) {
         if (forceIntegrityCheckToken == 0) return@LaunchedEffect
         forceIntegrityChecking = true
-        forcedIntegrityResult = try {
+        val checked = try {
             withContext(Dispatchers.IO) {
                 checkComicCacheIntegrity(
                     context = context,
@@ -303,12 +300,15 @@ fun DownloadComicDetailScreen(
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: Exception) {
-            val ids = detailState.completeItems.mapTo(mutableSetOf()) { it.id }
-            CacheIntegrityResult(
-                brokenChapterIds = ids,
-                chapterIds = ids,
-                reason = "缓存完整性检查失败：${error.message ?: "无法读取缓存目录"}",
-            )
+            // 检查报错与内容损坏区分开：不产出损坏结果，直接如实提示失败原因
+            toastManager.showAsync("缓存完整性检查失败：${error.message ?: "无法读取缓存目录"}")
+            null
+        }
+        if (checked != null) {
+            if (checked.isHealthy) {
+                toastManager.showAsync("缓存完整")
+            }
+            forcedIntegrityResult = checked
         }
         forceIntegrityChecking = false
     }
@@ -787,11 +787,20 @@ private fun LocalCacheSummaryCard(
                 enabled = !forceIntegrityChecking,
                 onClick = onCheckIntegrity,
             ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
+                if (forceIntegrityChecking) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
                 Text(if (forceIntegrityChecking) "检查中…" else "检查缓存完整性")
             }
             Text(
