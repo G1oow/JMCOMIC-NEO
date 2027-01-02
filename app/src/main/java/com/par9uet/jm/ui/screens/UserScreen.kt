@@ -29,9 +29,12 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -46,9 +49,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -151,6 +156,9 @@ private fun DataItem(
     }
 }
 
+private fun randomMaskedUsername(): String =
+    (1..10).map { "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".random() }.joinToString("")
+
 @Composable
 private fun UserHeader(
     user: User,
@@ -162,6 +170,8 @@ private fun UserHeader(
         0f
     }
     val hairline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
+    var usernameHidden by rememberSaveable(user.username) { mutableStateOf(false) }
+    var maskedUsername by rememberSaveable(user.username) { mutableStateOf("") }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -189,7 +199,7 @@ private fun UserHeader(
                 }
                 AsyncImage(
                     model = avatarModel,
-                    contentDescription = "${user.username}的头像",
+                    contentDescription = if (usernameHidden) "用户头像" else "${user.username}的头像",
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
@@ -199,14 +209,31 @@ private fun UserHeader(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = user.username,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.W700,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (usernameHidden) maskedUsername else user.username,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .then(if (usernameHidden) Modifier.blur(8.dp) else Modifier),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.W700,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        IconButton(
+                            onClick = {
+                                if (!usernameHidden) maskedUsername = randomMaskedUsername()
+                                usernameHidden = !usernameHidden
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (usernameHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (usernameHidden) "显示用户名" else "隐藏用户名",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Text(
                         text = "Lv.${user.level} ${user.levelName} · 经验 ${user.currentLevelExp}/${user.nextLevelExp}",
                         style = MaterialTheme.typography.bodySmall.tabular,
