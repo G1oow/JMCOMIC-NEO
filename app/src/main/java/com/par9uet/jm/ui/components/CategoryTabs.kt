@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.sp
 import com.par9uet.jm.ui.theme.LocalAppMotion
 import com.par9uet.jm.ui.theme.motionStandardEasing
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 /** 分类数量不超过该值时等分排布，保证每个分类名完整可见，不被边缘裁掉。 */
 private const val EVEN_TAB_MAX_COUNT = 5
@@ -82,6 +85,7 @@ fun CategoryTabs(
     // 分类项在根坐标系里的水平中心：选中项换人时用来把指示器滑过去，手动滚动分类栏时跟手
     val tabCenterInRoot = remember { mutableStateMapOf<String, Float>() }
     var containerLeftInRoot by remember { mutableFloatStateOf(0f) }
+    var containerWidthPx by remember { mutableFloatStateOf(0f) }
     val currentItems by rememberUpdatedState(items)
     val currentIndex by rememberUpdatedState(selectedIndex)
 
@@ -90,6 +94,32 @@ fun CategoryTabs(
     var shownIndex by remember { mutableStateOf(selectedIndex) }
 
     val currentPositionProvider by rememberUpdatedState(positionProvider)
+
+    // 内容区横滑或点击切换分类后，把选中项滚入分类栏可见范围；不超过 EVEN_TAB_MAX_COUNT 时等分布局无需滚动
+    LaunchedEffect(selectedIndex) {
+        val items = currentItems
+        if (items.size <= EVEN_TAB_MAX_COUNT) return@LaunchedEffect
+        val id = items.getOrNull(selectedIndex)?.first ?: return@LaunchedEffect
+        // 坐标与容器宽度首帧布局后才会上报，等待一次
+        val centerInRoot = snapshotFlow {
+            if (containerWidthPx > 0f) tabCenterInRoot[id] else null
+        }.filterNotNull().first()
+        val target = (scrollState.value + centerInRoot - containerLeftInRoot - containerWidthPx / 2f)
+            .roundToInt()
+            .coerceIn(0, scrollState.maxValue)
+        if (target == scrollState.value) return@LaunchedEffect
+        if (motion.enabled) {
+            scrollState.animateScrollTo(
+                value = target,
+                animationSpec = tween(
+                    durationMillis = motion.expandCollapseMs,
+                    easing = motionStandardEasing,
+                ),
+            )
+        } else {
+            scrollState.scrollTo(target)
+        }
+    }
 
     LaunchedEffect(motion.enabled) {
         if (currentPositionProvider != null) return@LaunchedEffect
@@ -128,7 +158,10 @@ fun CategoryTabs(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .onGloballyPositioned { containerLeftInRoot = it.positionInRoot().x },
+                .onGloballyPositioned {
+                    containerLeftInRoot = it.positionInRoot().x
+                    containerWidthPx = it.size.width.toFloat()
+                },
         ) {
             if (items.size <= EVEN_TAB_MAX_COUNT) {
                 Row(
