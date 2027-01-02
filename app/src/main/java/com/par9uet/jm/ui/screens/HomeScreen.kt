@@ -221,6 +221,12 @@ private val HOME_TITLE_BLOCK_BACKGROUND_OVERSCAN = 2.dp
 /** 搜索栏收起时额外多滑出的距离：搜索框底边框彻底越过裁剪线，不在分类行上缘留残线。 */
 private val HOME_SEARCH_COLLAPSE_OVERSCAN = 3.dp
 
+/**
+ * 顶栏展开一阶段的缓冲行程：滚动偏移先走完这段（顶栏仍只显示分类栏），
+ * 继续向下滑才进入二阶段把搜索栏与提取码滑入；展开行程因此压缩到剩余偏移里（约 1.25 倍速）。
+ */
+private val HOME_EXPAND_STAGE1_BUFFER = 24.dp
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeSkeleton() {
@@ -865,19 +871,34 @@ internal class HomeHeaderScrollGeometry(
     private val titleBlockPx: Float,
     private val searchRowPx: Float,
     private val collapseOverscanPx: Float,
+    private val stage1BufferPx: Float = 0f,
 ) {
     /** 顶栏整体滚出的行程：标题块 + 搜索栏。 */
     val travelPx: Float = titleBlockPx + searchRowPx
 
+    /**
+     * 展开二阶段：偏移先走完 [stage1BufferPx] 的一阶段缓冲（顶栏仍只显示分类栏），
+     * 越过缓冲后把剩余偏移按比例映射回完整展开行程，搜索栏+提取码作为第二阶段滑入。
+     */
+    private fun effectiveOffsetPx(offsetPx: Float): Float {
+        if (stage1BufferPx <= 0f) return offsetPx.coerceIn(0f, travelPx)
+        val revealTravelPx = travelPx - stage1BufferPx
+        return when {
+            offsetPx >= revealTravelPx -> travelPx
+            offsetPx <= 0f -> 0f
+            else -> travelPx * offsetPx / revealTravelPx
+        }
+    }
+
     /** 「发现」标题块的位移：滑满一个标题区块就钉住。 */
-    fun titleTranslationPx(offsetPx: Float): Float = offsetPx.coerceIn(0f, titleBlockPx)
+    fun titleTranslationPx(offsetPx: Float): Float = effectiveOffsetPx(offsetPx).coerceIn(0f, titleBlockPx)
 
     /** 搜索栏 + 分类行的位移：行程走完时分类行正好落到视口顶部。 */
-    fun barTranslationPx(offsetPx: Float): Float = offsetPx.coerceIn(0f, travelPx)
+    fun barTranslationPx(offsetPx: Float): Float = effectiveOffsetPx(offsetPx).coerceIn(0f, travelPx)
 
     /** 搜索框在行程走完后多滑出的一段：底边框彻底越过裁剪线，收起静止时不在分类行上缘留残线。 */
     fun searchOverscanPx(offsetPx: Float): Float =
-        if (offsetPx >= travelPx) collapseOverscanPx else 0f
+        if (effectiveOffsetPx(offsetPx) >= travelPx) collapseOverscanPx else 0f
 }
 
 /**
@@ -912,6 +933,7 @@ private fun HomeBarsOverlay(
                 titleBlockPx = HOME_TITLE_BLOCK_HEIGHT.toPx(),
                 searchRowPx = HOME_SEARCH_ROW_HEIGHT.toPx(),
                 collapseOverscanPx = HOME_SEARCH_COLLAPSE_OVERSCAN.toPx(),
+                stage1BufferPx = HOME_EXPAND_STAGE1_BUFFER.toPx(),
             )
         }
         }
