@@ -157,6 +157,20 @@ class DownloadViewModel(
         downloadManager.resumeDownloads(ids)
     }
 
+    /** 长按菜单直连操作：不进入编辑模式，直接暂停该漫画分组的缓存。 */
+    fun pauseGroup(ids: Set<Int>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            downloadComicDao.updateStatusByIds(ids.toList(), "paused")
+        }
+    }
+
+    /** 长按菜单直连操作：不进入编辑模式，直接恢复该漫画分组的缓存。 */
+    fun resumeGroup(ids: Set<Int>) {
+        if (ids.isEmpty()) return
+        downloadManager.resumeDownloads(ids.toList())
+    }
+
     private fun updateSelectedStatus(status: String) {
         val ids = _editState.value.selectedIds.toList()
         if (ids.isEmpty()) return

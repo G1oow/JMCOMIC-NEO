@@ -56,7 +56,7 @@ import org.koin.compose.getKoin
 import java.io.File
 
 @Composable
-private fun GroupCoverImage(
+internal fun GroupCoverImage(
     coverPath: String,
     title: String,
     modifier: Modifier = Modifier,

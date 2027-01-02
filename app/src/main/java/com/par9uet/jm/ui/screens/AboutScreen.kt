@@ -71,15 +71,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.par9uet.jm.R
 import com.par9uet.jm.store.AppRelease
 import com.par9uet.jm.store.AppUpdateDownloadManager
 import com.par9uet.jm.store.AppUpdateDownloadRequest
@@ -114,7 +117,6 @@ fun AboutScreen() {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val mainNavController = LocalMainNavController.current
-    val appIcon = remember(context) { loadAppIconBitmap(context) }
     val appVersion = remember(context) { appVersionName(context) }
     val versionCode = remember(context) { appVersionCode(context) }
 
@@ -124,7 +126,7 @@ fun AboutScreen() {
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { AppHeaderCard(appIcon, appVersion, versionCode) }
+            item { AppHeaderCard(appVersion, versionCode) }
             item { CheckUpdateCard(onClick = { mainNavController.navigate("checkUpdate") }) }
             item { RepoCard(onOpenRepo = { uriHandler.openUri(APP_UPDATE_REPO_URL) }) }
             item { TechCard() }
@@ -191,7 +193,6 @@ private fun CheckUpdateCard(onClick: () -> Unit) {
 
 @Composable
 private fun AppHeaderCard(
-    appIcon: android.graphics.Bitmap?,
     appVersion: String,
     versionCode: String,
 ) {
@@ -208,19 +209,7 @@ private fun AppHeaderCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            appIcon?.let {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(88.dp)
-                ) {
-                    Image(
-                        bitmap = it.asImageBitmap(),
-                        contentDescription = "应用图标",
-                        modifier = Modifier.size(88.dp)
-                    )
-                }
-            }
+            AppIconTile()
             Text(
                 text = "JMcomic",
                 style = MaterialTheme.typography.headlineSmall,
@@ -235,6 +224,32 @@ private fun AppHeaderCard(
                 InfoChip(text = "($versionCode)")
             }
         }
+    }
+}
+
+/** 与 logo_background.xml 一致的 Material 3 深色 surface，作为图标磁贴底色 */
+private val AppIconTileBackground = Color(0xFF141218)
+
+@Composable
+private fun AppIconTile() {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = AppIconTileBackground,
+        modifier = Modifier.size(88.dp)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.logo_foreground),
+            contentDescription = "应用图标",
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // 前景矢量在 108dp 画布中徽章只占 53.5dp，放大到接近铺满外壳并留一点边距：
+                    // 自适应图标经系统圆形遮罩裁剪，直接放进圆角方形外壳会在四角露出外壳底色
+                    val scale = 108f / 53.5f * 0.9f
+                    scaleX = scale
+                    scaleY = scale
+                }
+        )
     }
 }
 
