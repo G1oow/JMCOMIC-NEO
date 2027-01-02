@@ -102,6 +102,7 @@ import com.par9uet.jm.data.models.BlockedComic
 import com.par9uet.jm.data.models.Comic
 import com.par9uet.jm.data.models.HomeComicSwiperItem
 import com.par9uet.jm.network.ComicCoverUrlResolver
+import com.par9uet.jm.store.DownloadManager
 import com.par9uet.jm.store.LocalSettingManager
 import com.par9uet.jm.store.ToastManager
 import com.par9uet.jm.store.RemoteSettingManager
@@ -348,6 +349,7 @@ private fun HomeContent(
     userManager: UserManager = getKoin().get(),
     localSettingManager: LocalSettingManager = getKoin().get(),
     remoteSettingManager: RemoteSettingManager = getKoin().get(),
+    downloadManager: DownloadManager = getKoin().get(),
 ) {
     val mainNavController = LocalMainNavController.current
     val homeComicState by comicViewModel.homeComicState.collectAsStateWithLifecycle()
@@ -609,6 +611,10 @@ private fun HomeContent(
                     } else {
                         comicDetailViewModel.toggleQuickCollect(sheetComic.id, isCollected)
                     }
+                },
+                onDownload = {
+                    downloadManager.downloadComic(sheetComic)
+                    actionComic = null
                 },
                 onBlock = {
                     localSettingManager.addBlockedComic(
